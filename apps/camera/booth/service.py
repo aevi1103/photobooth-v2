@@ -113,7 +113,9 @@ class Booth:
             raise BoothError("busy", "A photo is already being taken.")
         try:
             with self._usb:
-                return self._capture(id, kind)
+                photo = self._capture(id, kind)
+            log.info("photo %s saved", id)
+            return photo
         except CameraError as error:
             if error.code != "not_fired":
                 self._info = None
@@ -130,8 +132,7 @@ class Booth:
             with self._usb:
                 self._connect()
         except CameraError as error:
-            self._disconnected(error)
-            raise BoothError(error.code, str(error)) from error
+            self._fail(error.code, str(error))
         finally:
             self._capturing.release()
 
@@ -143,6 +144,7 @@ class Booth:
             changed = new.exposure != self.settings.exposure
             self._settings_store.save(new)
             self.settings = new
+            log.info("settings saved")
             if changed:
                 with self._usb:
                     self.camera.exposure = new.exposure
@@ -275,6 +277,7 @@ class Booth:
         self.camera.close()
         self._info = self.camera.connect()
         self._model = self._info.model
+        log.info("connected to %s", self._model)
 
     def _disconnected(self, error: CameraError) -> None:
         if self._info is not None or self._last_error is None or self._last_error["code"] != error.code:

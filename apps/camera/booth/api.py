@@ -1,6 +1,7 @@
 """HTTP API. Only the web app may call it; browsers are refused."""
 
 import io
+import logging
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -20,6 +21,7 @@ from . import event_image
 from .camera import SimulatedCamera
 from .compress import require_ffmpeg
 from .db import Database
+from .logs import RecentLogs
 from .service import Booth, BoothError
 from .settings import CHOICES, FILTER_ID, Settings
 from .store import Photo, PhotoStore
@@ -66,11 +68,17 @@ async def read_limited(request: Request) -> bytes | None:
 
 
 def create_app(booth: Booth) -> FastAPI:
+    logs = RecentLogs()
+
     @asynccontextmanager
     async def lifespan(_):
+        logger = logging.getLogger("booth")
+        logger.setLevel(logging.INFO)
+        logger.addHandler(logs)
         booth.start()
         yield
         await run_in_threadpool(booth.stop)
+        logger.removeHandler(logs)
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -95,6 +103,10 @@ def create_app(booth: Booth) -> FastAPI:
     @app.get("/status")
     def status() -> dict:
         return booth.status()
+
+    @app.get("/logs")
+    def recent_logs() -> dict:
+        return {"started_at": logs.started_at, "entries": logs.newest_first()}
 
     @app.get("/preview")
     async def preview() -> StreamingResponse:
@@ -217,6 +229,7 @@ def create_app(booth: Booth) -> FastAPI:
 
 
 def from_env() -> FastAPI:
+    logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s")
     require_ffmpeg()
     kind = os.environ.get("BOOTH_CAMERA", "fake")
     try:

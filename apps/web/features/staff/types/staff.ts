@@ -14,6 +14,10 @@ export type Status = {
   photo_count: number;
   last_error: { message: string; at: string } | null;
 };
+export type ServiceLog = {
+  started_at: string;
+  entries: { at: string; level: string; message: string }[];
+};
 export type Photo = {
   id: string;
   created_at: string;

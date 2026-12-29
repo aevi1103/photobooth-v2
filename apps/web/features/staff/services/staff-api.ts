@@ -1,4 +1,4 @@
-import type { BoothSettings, Choices, Photo, Status } from "../types/staff";
+import type { BoothSettings, Choices, Photo, ServiceLog, Status } from "../types/staff";
 
 export const SIGNED_OUT = "signed-out";
 
@@ -17,6 +17,11 @@ export async function loadBooth(): Promise<
     responses.map((response) => response?.json().catch(() => null)),
   );
   return status && photos ? { status, photos } : null;
+}
+
+export async function loadLog(): Promise<ServiceLog | null> {
+  const response = await request("logs");
+  return response?.ok ? response.json().catch(() => null) : null;
 }
 
 export async function loadSettings(): Promise<{

@@ -8,6 +8,7 @@ import * as filtered from "@/app/api/photos/[id]/filtered/route";
 import * as original from "@/app/api/photos/[id]/original/route";
 import * as addEventImage from "@/app/api/staff/event-image/route";
 import * as login from "@/app/api/staff/login/route";
+import * as logs from "@/app/api/staff/logs/route";
 import * as staffFiltered from "@/app/api/staff/photos/[id]/filtered/route";
 import * as thumbnail from "@/app/api/staff/photos/[id]/thumbnail/route";
 import * as photos from "@/app/api/staff/photos/route";
@@ -164,6 +165,7 @@ test("staff routes need a sign-in", async () => {
   const responses = await Promise.all([
     status.GET(send("GET")),
     photos.GET(send("GET")),
+    logs.GET(send("GET")),
     testShot.POST(send("POST")),
     reconnect.POST(send("POST")),
     thumbnail.GET(send("GET"), params(ID)),
@@ -172,7 +174,7 @@ test("staff routes need a sign-in", async () => {
     settings.PUT(send("PUT", "{}")),
     addEventImage.POST(send("POST", "x")),
   ]);
-  expect(responses.map((response) => response.status)).toEqual(Array(9).fill(401));
+  expect(responses.map((response) => response.status)).toEqual(Array(10).fill(401));
   expect(camera).not.toHaveBeenCalled();
 });
 

@@ -56,6 +56,8 @@ Hold the top right corner of the start screen for 3 seconds, then enter `STAFF_P
   - For full-size strips choose 4x6 paper and borderless in the print window
 - **Photos** tab: touch a photo or collage to see it large, print it on 4x6 inch paper or download it. A photo has the guest's filter; the untouched original stays in `data/photos/`
 
+- **Logs** tab: what the camera service did, newest first: connections, photos, refused camera settings and errors. It keeps the last 200 lines and starts over when the service restarts. **Camera service** next to it shows whether the service answers; **Camera** shows whether it reaches the camera
+
 The staff screen closes after a minute without a touch or a key, and unsaved changes are dropped. Changes reach guests after **Save**. They are kept in the database.
 
 ## Photos

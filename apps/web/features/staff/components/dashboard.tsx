@@ -7,13 +7,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageTheme } from "@/features/theme/components/page-theme";
 import { useBoothStatus } from "../hooks/use-booth-status";
 import { useSettings } from "../hooks/use-settings";
+import { LogPanel } from "./log-panel";
 import { PhotoGrid } from "./photo-grid";
 import { SaveActions } from "./save-actions";
 import { SettingsPanels } from "./settings-panels";
 import { StaffHeader } from "./staff-header";
 import { StatusPanel } from "./status-panel";
 
-const TABS = ["Photos", "Camera", "Filters", "Event", "Theme", "Collage"];
+const TABS = ["Photos", "Camera", "Filters", "Event", "Theme", "Collage", "Logs"];
 const FULL_WIDTH_TABS = ["filters", "theme", "collage"];
 
 export function Dashboard({
@@ -45,7 +46,7 @@ export function Dashboard({
                 <TabsTrigger
                   key={name}
                   value={name.toLowerCase()}
-                  className="px-3 text-xl 2xl:px-6"
+                  className="px-2 text-xl 2xl:px-6"
                 >
                   {name}
                 </TabsTrigger>
@@ -56,6 +57,9 @@ export function Dashboard({
           {settings.error && <ErrorAlert>{settings.error}</ErrorAlert>}
           <TabsContent value="photos" className="min-h-0">
             <PhotoGrid photos={booth.photos} takesCollages={Boolean(draft?.collage.enabled)} />
+          </TabsContent>
+          <TabsContent value="logs" className="min-h-0">
+            <LogPanel />
           </TabsContent>
           {draft && choices && (
             <SettingsPanels

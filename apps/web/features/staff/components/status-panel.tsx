@@ -5,9 +5,19 @@ import { formatTime } from "../lib/format-time";
 import type { Status } from "../types/staff";
 import { Fact } from "./fact";
 
+function ServiceFact({ running }: { running: boolean }) {
+  return (
+    <Fact name="Camera service">
+      <span className={running ? undefined : "text-destructive"}>
+        {running ? "Running" : "Not answering"}
+      </span>
+    </Fact>
+  );
+}
+
 function StatusFacts({ status, connected }: { status: Status; connected: boolean }) {
   return (
-    <dl>
+    <>
       <Fact name="Camera">
         <span className={connected ? undefined : "text-destructive"}>
           {connected ? "Connected" : "Not connected"}
@@ -16,7 +26,7 @@ function StatusFacts({ status, connected }: { status: Status; connected: boolean
       <Fact name="Battery">{status.battery === null ? "Unknown" : `${status.battery}%`}</Fact>
       <Fact name="Free storage">{(status.free_bytes / 1e9).toFixed(0)} GB</Fact>
       <Fact name="Photos">{status.photo_count}</Fact>
-    </dl>
+    </>
   );
 }
 
@@ -32,7 +42,10 @@ export function StatusPanel({
       <div className="aspect-3/2 w-full shrink-0">
         <Preview />
       </div>
-      {status && <StatusFacts status={status} connected={status.connected && !unreachable} />}
+      <dl>
+        {(status || unreachable) && <ServiceFact running={!unreachable} />}
+        {status && <StatusFacts status={status} connected={status.connected && !unreachable} />}
+      </dl>
       {unreachable && <ErrorAlert>The camera service is not answering.</ErrorAlert>}
       {status?.storage_low && (
         <ErrorAlert>Storage is almost full. New photos are refused.</ErrorAlert>

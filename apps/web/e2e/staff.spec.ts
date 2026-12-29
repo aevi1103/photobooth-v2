@@ -108,7 +108,9 @@ test("wrong PINs are refused, then the pad locks", async ({ page }) => {
 test("shows the booth's state and takes a test shot", async ({ page, request }) => {
   await signIn(page);
   const { photo_count: before } = await status(request);
-  const value = (name: string) => page.locator("dt", { hasText: name }).locator("+ dd");
+  const value = (name: string) =>
+    page.getByText(name, { exact: true }).and(page.locator("dt")).locator("+ dd");
+  await expect(value("Camera service")).toHaveText("Running");
   await expect(value("Camera")).toHaveText("Connected");
   await expect(value("Battery")).toHaveText("100%");
   await expect(value("Free storage")).toHaveText(/GB/);
@@ -178,6 +180,25 @@ test("shows the last error, and Reconnect brings the camera back", async ({ page
   await simulate(request, "ok");
   await button(page, "Reconnect camera").click();
   await expect(page.getByText("Connected", { exact: true })).toBeVisible({ timeout: 4_000 });
+});
+
+test("the Logs tab tells what the camera service did", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signIn(page);
+  await tab(page, "Logs").click();
+  await expect(page.getByText(/^Running since /)).toBeVisible();
+  await simulate(request, "offline");
+  await button(page, "Reconnect camera").click();
+  const newest = page.getByRole("log").getByRole("listitem").first();
+  await expect(newest).toContainText("The camera is not connected.");
+  await expect(newest).toContainText("warning");
+  await expectFits(page);
+  await page.screenshot({ path: "test-results/screens/logs.png" });
+
+  await page.route("**/api/staff/{status,logs}", (route) => route.fulfill({ status: 503 }));
+  const service = page.getByText("Camera service", { exact: true }).locator("+ dd");
+  await expect(service).toHaveText("Not answering", { timeout: 10_000 });
+  await expect(newest).toContainText("The camera is not connected."); // the last known log stays
 });
 
 test("returns to the booth after a minute without a touch", async ({ page }) => {
