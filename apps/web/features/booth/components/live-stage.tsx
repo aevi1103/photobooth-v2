@@ -5,9 +5,16 @@ import { PatternWaves } from "@/components/ui/pattern-waves";
 export function LiveStage({ posing, covered }: { posing: boolean; covered: boolean }) {
   return (
     <div className="absolute inset-0 isolate grid place-items-center">
-      <div className="absolute inset-0">
-        <PatternWaves fade="none" interactive={false} paused={covered} />
-        <div className="absolute inset-0 bg-primary mix-blend-multiply" />
+      <div className="absolute inset-0 bg-neutral-950">
+        <PatternWaves
+          color="#a3a3a3"
+          backgroundColor="transparent"
+          opacity={0.35}
+          shine={0.3}
+          fade="none"
+          interactive={false}
+          paused={covered}
+        />
       </div>
       <div
         className={cn(
@@ -15,8 +22,8 @@ export function LiveStage({ posing, covered }: { posing: boolean; covered: boole
           posing ? "scale-100" : "scale-90",
         )}
       >
-        <div className="absolute inset-0 rounded-[calc(var(--radius)*2)] shadow-[0_0_5rem_var(--primary)] motion-safe:animate-pulse" />
-        <div className="relative h-full overflow-hidden rounded-[calc(var(--radius)*2)] border-8 border-white shadow-2xl 2xl:border-12">
+        <div className="absolute inset-0 rounded-[3rem] shadow-[0_0_5rem_rgb(255_255_255/25%)] motion-safe:animate-pulse" />
+        <div className="relative h-full overflow-hidden rounded-[3rem] border-8 border-white shadow-2xl 2xl:border-12">
           <Preview />
         </div>
       </div>
