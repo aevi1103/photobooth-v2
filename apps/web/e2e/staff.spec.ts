@@ -8,6 +8,7 @@ import {
   mine,
   openBooth,
   photos,
+  printedPaper,
   ready,
   reviewing,
   settings,
@@ -16,6 +17,7 @@ import {
   status,
   tab,
   test,
+  watchPrinting,
 } from "./booth";
 
 test.beforeEach(({ request }) => ready(request));
@@ -106,6 +108,52 @@ test("shows the booth's state and takes a test shot", async ({ page, request }) 
   await expect
     .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(100);
+});
+
+test("a photo opens as the guest left it, to print or download", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await watchPrinting(page);
+  await openBooth(page);
+  await button(page, "Touch to start").click();
+  await reviewing(page);
+  await button(page, "Mono").click();
+  await button(page, "Done").click();
+  await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({ timeout: 15_000 });
+  const [{ id }] = await photos(request);
+
+  await signIn(page);
+  const tile = page.getByRole("listitem").first();
+  const zoom = () => tile.getByRole("img").evaluate((image) => getComputedStyle(image).scale);
+  expect(await zoom()).toBe("none");
+  await tile.hover();
+  await expect.poll(zoom).toBe("1.1");
+  await tile.getByRole("button", { name: /^Photo taken at/ }).click();
+
+  const photo = page.getByRole("img", { name: "Photo", exact: true });
+  await expect
+    .poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(1_000);
+  await expectFits(page);
+  const { width, height } = (await photo.boundingBox())!;
+  expect(width / height).toBeCloseTo(3 / 2, 1);
+  expect(width).toBeGreaterThan(800);
+  const spread = await photo.evaluate((image: HTMLImageElement) => {
+    const context = new OffscreenCanvas(1, 1).getContext("2d")!;
+    context.drawImage(image, 0, 0, 1, 1);
+    const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+    return Math.max(r, g, b) - Math.min(r, g, b);
+  });
+  expect(spread).toBeLessThanOrEqual(4); // black and white, as the guest chose
+  await page.screenshot({ path: "test-results/screens/photo-dialog.png" });
+
+  await expect(page.getByRole("link", { name: "Download" })).toHaveAttribute(
+    "href",
+    `/api/staff/photos/${id}/filtered`,
+  );
+  await button(page, "Print").click();
+  expect(await printedPaper(page)).toEqual([432, 288]);
+  await button(page, "Close").click();
+  await expect(button(page, "Print")).toHaveCount(0);
 });
 
 test("shows the last error, and Reconnect brings the camera back", async ({ page, request }) => {

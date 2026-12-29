@@ -5,6 +5,7 @@ import {
   mine,
   openBooth,
   photos,
+  printedPaper,
   ready,
   reviewing,
   settings,
@@ -13,6 +14,7 @@ import {
   status,
   tab,
   test,
+  watchPrinting,
 } from "./booth";
 
 test.beforeEach(({ request }) => ready(request));
@@ -38,13 +40,7 @@ const near = (color: number[], wanted: number[]) =>
 test("staff set up a collage, a guest takes it, and staff print it", async ({ page, request }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.addInitScript(() => {
-    window.print = () => window.top!.postMessage("printed");
-    window.addEventListener(
-      "message",
-      ({ data }) => data === "printed" && document.body.setAttribute("data-printed", ""),
-    );
-  });
+  await watchPrinting(page);
   await signIn(page);
   await tab(page, "Event").click();
   await page.getByLabel("Title", { exact: true }).fill("Ana & Ben");
@@ -111,16 +107,7 @@ test("staff set up a collage, a guest takes it, and staff print it", async ({ pa
     `/api/photos/${collage.id}/original`,
   );
   await button(page, "Print").click();
-  await expect(page.locator("body")).toHaveAttribute("data-printed", "");
-  // What the printer gets: one page of 4x6 inches (288x432 points).
-  const paper = await page.context().newPage();
-  await paper.goto("/");
-  await paper.setContent((await page.locator("iframe").getAttribute("srcdoc"))!);
-  const pdf = (await paper.pdf({ preferCSSPageSize: true })).toString("latin1");
-  expect(pdf.match(/\/MediaBox ?\[.*?\]/g)).toEqual([
-    expect.stringMatching(/\[0 0 288(\.\d+)? 432(\.\d+)?\]/),
-  ]);
-  await paper.close();
+  expect(await printedPaper(page)).toEqual([288, 432]);
   await button(page, "Close").click();
   await expect(button(page, "Print")).toHaveCount(0);
 });

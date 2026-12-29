@@ -103,3 +103,26 @@ export async function signIn(page: Page) {
   await enter(page, "2468");
   await expect(page.getByRole("heading", { name: "Staff", exact: true })).toBeVisible();
 }
+
+/** Call before the first page: printing only leaves a mark, so no print window opens. */
+export const watchPrinting = (page: Page) =>
+  page.addInitScript(() => {
+    window.print = () => window.top!.postMessage("printed");
+    window.addEventListener(
+      "message",
+      ({ data }) => data === "printed" && document.body.setAttribute("data-printed", ""),
+    );
+  });
+
+/** Width and height in points (72 per inch) of the only page that the printer gets. */
+export async function printedPaper(page: Page) {
+  await expect(page.locator("body")).toHaveAttribute("data-printed", "");
+  const paper = await page.context().newPage();
+  await paper.goto("/");
+  await paper.setContent((await page.locator("iframe").getAttribute("srcdoc"))!);
+  const pdf = (await paper.pdf({ preferCSSPageSize: true })).toString("latin1");
+  await paper.close();
+  const pages = [...pdf.matchAll(/\/MediaBox ?\[0 0 ([\d.]+) ([\d.]+)\]/g)];
+  expect(pages).toHaveLength(1);
+  return pages[0].slice(1).map((points) => Math.round(Number(points)));
+}

@@ -19,4 +19,6 @@ export type Photo = {
   created_at: string;
   kind: "guest" | "staff" | "recovered" | "collage";
   filter: string | null;
+  width: number;
+  height: number;
 };

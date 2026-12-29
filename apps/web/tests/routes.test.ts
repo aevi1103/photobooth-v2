@@ -8,6 +8,7 @@ import * as filtered from "@/app/api/photos/[id]/filtered/route";
 import * as original from "@/app/api/photos/[id]/original/route";
 import * as addEventImage from "@/app/api/staff/event-image/route";
 import * as login from "@/app/api/staff/login/route";
+import * as staffFiltered from "@/app/api/staff/photos/[id]/filtered/route";
 import * as thumbnail from "@/app/api/staff/photos/[id]/thumbnail/route";
 import * as photos from "@/app/api/staff/photos/route";
 import * as reconnect from "@/app/api/staff/reconnect/route";
@@ -145,11 +146,12 @@ test("staff routes need a sign-in", async () => {
     testShot.POST(send("POST")),
     reconnect.POST(send("POST")),
     thumbnail.GET(send("GET"), params(ID)),
+    staffFiltered.GET(send("GET"), params(ID)),
     settings.GET(send("GET")),
     settings.PUT(send("PUT", "{}")),
     addEventImage.POST(send("POST", "x")),
   ]);
-  expect(responses.map((response) => response.status)).toEqual(Array(8).fill(401));
+  expect(responses.map((response) => response.status)).toEqual(Array(9).fill(401));
   expect(camera).not.toHaveBeenCalled();
 });
 
@@ -160,6 +162,12 @@ test("staff sign in, then take a test shot", async () => {
   expect(cookie).toMatch(/SameSite=Strict/i);
   const headers = { cookie: cookie.split(";")[0] };
   expect((await status.GET(send("GET", undefined, headers))).status).toBe(200);
+  camera.mockClear();
+  expect((await staffFiltered.GET(send("GET", undefined, headers), params("../x"))).status).toBe(
+    400,
+  );
+  await staffFiltered.GET(send("GET", undefined, headers), params(ID));
+  expect(call().url).toBe(`http://camera.invalid/photos/${ID}/filtered`);
   camera.mockClear();
   await testShot.POST(send("POST", undefined, headers));
   expect(call().body.kind).toBe("staff");
