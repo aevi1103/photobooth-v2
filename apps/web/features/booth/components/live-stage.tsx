@@ -23,7 +23,7 @@ export function LiveStage({ posing, covered }: { posing: boolean; covered: boole
         )}
       >
         <div className="absolute inset-0 rounded-[3rem] shadow-[0_0_5rem_rgb(255_255_255/25%)] motion-safe:animate-pulse" />
-        <div className="relative h-full overflow-hidden rounded-[3rem] border-8 border-white shadow-2xl 2xl:border-12">
+        <div className="relative h-full overflow-hidden rounded-[3rem] shadow-2xl">
           <Preview />
         </div>
       </div>
