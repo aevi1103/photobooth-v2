@@ -75,13 +75,13 @@ function drawTitle(
   context.font = font(size);
   context.textAlign = "center";
   context.textBaseline = "middle";
-  lines.forEach((line, i) =>
+  for (const [i, line] of lines.entries()) {
     context.fillText(
       line,
       box.x + box.width / 2,
       box.y + box.height / 2 + (i - (lines.length - 1) / 2) * size * 1.25,
-    ),
-  );
+    );
+  }
 }
 
 /** Fills the whole canvas, whatever its size. `photo(i)` is asked for one photo at a time, so they can share a canvas. */
@@ -98,7 +98,7 @@ export function drawCollage(
   context.imageSmoothingQuality = "high";
   context.fillStyle = collage.color;
   context.fillRect(0, 0, PAPER.width, PAPER.height);
-  layout.photos.forEach(({ x, y, width, height }, i) => {
+  for (const [i, { x, y, width, height }] of layout.photos.entries()) {
     const source = photo(i);
     const scale = Math.max(width / source.width, height / source.height);
     const [w, h] = [width / scale, height / scale];
@@ -123,7 +123,7 @@ export function drawCollage(
       context.lineWidth = 8;
       context.strokeRect(x + 40, y + 40, width - 80, height - 80);
     }
-  });
+  }
   context.fillStyle = textOn(collage.color);
   if (collage.design === "film") {
     const x = (layout.photos[0].x - 60) / 2;

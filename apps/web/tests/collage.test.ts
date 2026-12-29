@@ -25,14 +25,14 @@ test("every setting gives a strip that fits, with the photos apart and room for 
           );
           expect(photos, name).toHaveLength(count);
           const gap = (border * 600) / 25.4;
-          photos.forEach((photo, i) => {
+          for (const [i, photo] of photos.entries()) {
             expect(photo.x, name).toBeGreaterThanOrEqual(gap);
             expect(photo.x * 2 + photo.width, name).toBeCloseTo(STRIP); // in the middle
             expect(photo.y, name).toBeGreaterThanOrEqual(gap - 0.01);
             expect(photo.width / photo.height, name).toBeGreaterThanOrEqual(0.99); // little is cut off the sides
             expect(photo.width / photo.height, name).toBeLessThanOrEqual(1.51);
             if (i) expect(photo.y - photos[i - 1].y - photo.height, name).toBeCloseTo(gap);
-          });
+          }
           const last = photos[count - 1];
           expect(last.y + last.height + gap, name).toBeLessThanOrEqual(PAPER.height + 0.01);
           if (titled) {

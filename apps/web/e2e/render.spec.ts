@@ -59,9 +59,8 @@ test("filters change the photo and Original does not", async ({ page }) => {
   const filters = ["none", "vivid", "warm", "mono", "vintage", "polaroid", "grain", "cinematic"];
   const results = await render(page, { width: 600, height: 400, filters });
   const [none, ...others] = results;
-  [200, 80, 40].forEach((value, i) =>
-    expect(Math.abs(none.middle[i] - value)).toBeLessThanOrEqual(2),
-  );
+  for (const [i, value] of [200, 80, 40].entries())
+    expect(Math.abs(none.middle[i] - value)).toBeLessThanOrEqual(2);
   expect(none.corner[2]).toBeGreaterThan(200); // not upside down or mirrored
   for (const { filter, middle } of others) {
     const change = Math.max(...middle.map((value, i) => Math.abs(value - none.middle[i])));
@@ -113,7 +112,8 @@ function measure(page: Page, look: object) {
 test("highlight, shadow and dynamic range bend only their part of the photo", async ({ page }) => {
   await openRenderer(page);
   const plain = await measure(page, {});
-  plain.ramp.forEach((value, i) => expect(Math.abs(value - i * 25.5)).toBeLessThanOrEqual(1));
+  for (const [i, value] of plain.ramp.entries())
+    expect(Math.abs(value - i * 25.5)).toBeLessThanOrEqual(1);
   const tone = (change: object) =>
     measure(page, { tone: { highlight: 0, shadow: 0, range: 0, ...change } });
   const highlight = await tone({ highlight: -2 });

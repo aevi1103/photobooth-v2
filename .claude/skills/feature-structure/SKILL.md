@@ -47,6 +47,12 @@ A feature has only these folders, and only the ones it needs:
 - Declarative: a component describes what is on the screen. Logic goes to `lib/`, `services/` or a hook.
 - At most 80 lines per component or hook. Split longer ones by what the parts mean.
 
+# All code
+
+- `for...of` instead of `forEach`. With an index: `for (const [i, item] of items.entries())`.
+
 # Check
+
+Run `pnpm lint` after every change, before calling it done.
 
 `pnpm lint` checks all of this except the choice between shared and feature code. `pnpm --filter web format` fixes formatting. The rules are in `lint/` and `biome.json`, their tests in `tests/lint-rules.test.ts`.

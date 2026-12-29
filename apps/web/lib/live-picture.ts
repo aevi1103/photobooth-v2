@@ -14,6 +14,10 @@ async function openCamera() {
   });
 }
 
+function stopTracks(stream: MediaStream | null) {
+  for (const track of stream?.getTracks() ?? []) track.stop();
+}
+
 /** Keeps the camera's picture in `video`, and opens it again after a break. Returns how to stop. */
 export function showLivePicture(
   video: HTMLVideoElement,
@@ -22,7 +26,6 @@ export function showLivePicture(
   let stream: MediaStream | null = null;
   let stopped = false;
   let opening = false;
-  const close = () => stream?.getTracks().forEach((track) => track.stop());
 
   async function check() {
     if (opening) return;
@@ -33,8 +36,8 @@ export function showLivePicture(
       // Labels are hidden until the first permission, so the Cam Link may only show up on a later check.
       if (live && (isCamLink(track.label) || !(await findCamLink()))) return;
       const next = await openCamera();
-      close();
-      if (stopped) return next.getTracks().forEach((unused) => unused.stop());
+      stopTracks(stream);
+      if (stopped) return stopTracks(next);
       stream = next;
       stream.getVideoTracks()[0].addEventListener("ended", () => onAvailable(false));
       video.srcObject = stream;
@@ -53,6 +56,6 @@ export function showLivePicture(
   return () => {
     stopped = true;
     clearInterval(timer);
-    close();
+    stopTracks(stream);
   };
 }

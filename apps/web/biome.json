@@ -25,6 +25,9 @@
       "playwright": "recommended"
     },
     "rules": {
+      "complexity": {
+        "noForEach": "error"
+      },
       "performance": {
         "noImgElement": "off"
       },

@@ -26,7 +26,7 @@ export const noComments = defineRule({
     if (!/\/(components|hooks)\//.test(filePath)) return;
     const visit = (element) => {
       if (element.childrenWithTokens) {
-        element.childrenWithTokens().forEach(visit);
+        for (const child of element.childrenWithTokens()) visit(child);
         return;
       }
       for (const comment of [...element.leadingComments(), ...element.trailingComments()]) {

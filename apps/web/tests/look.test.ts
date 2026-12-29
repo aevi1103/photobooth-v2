@@ -39,7 +39,7 @@ test("guests get only the filters that are on, and always the original", () => {
 });
 
 test("a neutral custom filter changes nothing", () => {
-  custom({}).forEach((value, i) => expect(value).toBeCloseTo(skin[i]));
+  for (const [i, value] of custom({}).entries()) expect(value).toBeCloseTo(skin[i]);
   expect(toLook(newFilter([]))).toMatchObject({ vignette: 0, grain: 0 });
 });
 
