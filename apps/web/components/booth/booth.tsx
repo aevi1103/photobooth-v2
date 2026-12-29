@@ -5,12 +5,14 @@ import { Countdown } from "@/components/booth/countdown";
 import { MessageScreen } from "@/components/booth/message-screen";
 import { Preview } from "@/components/booth/preview";
 import { Review } from "@/components/booth/review";
+import { StartScreen } from "@/components/booth/start-screen";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { CornerHold } from "@/components/staff/corner-hold";
 import { type Event, reduce, type State } from "@/lib/booth-machine";
-import type { BoothLook } from "@/lib/look";
+import type { GuestSettings } from "@/lib/booth-settings";
+import { applyTheme } from "@/lib/theme";
 import { useIdle } from "@/lib/use-idle";
 
 const HEALTH_MS = 3_000;
@@ -59,14 +61,25 @@ function useHealth(screen: State["name"], dispatch: (event: Event) => void) {
   return simulated;
 }
 
+const NOT_LOADED: GuestSettings = {
+  brightness: 0,
+  filters: [],
+  hidden: [],
+  event: { title: "", details: "", image: null },
+  theme: { color: "default", mode: "dark" },
+};
+
 /** What staff chose, read again before each guest. If that fails, the last known look stays. */
 function useLook(screen: State["name"]) {
-  const [look, setLook] = useState<BoothLook>({ brightness: 0, filters: [] });
+  const [look, setLook] = useState(NOT_LOADED);
   useEffect(() => {
     if (screen !== "start") return;
     fetch("/api/look")
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`look: ${response.status}`))))
-      .then(setLook)
+      .then((next: GuestSettings) => {
+        setLook(next);
+        applyTheme(next.theme);
+      })
       .catch((error) => console.error(error));
   }, [screen]);
   return look;
@@ -105,15 +118,7 @@ export function Booth() {
       <Preview />
 
       {state.name === "start" && (
-        <button
-          type="button"
-          onClick={() => dispatch({ type: "START", id: newId() })}
-          className="group absolute inset-0 flex items-end justify-center bg-linear-to-t from-black/70 to-transparent to-50% pb-16 outline-none"
-        >
-          <span className="rounded-full bg-white px-16 py-8 font-heading text-6xl font-bold text-black shadow-2xl group-focus-visible:ring-8 group-focus-visible:ring-ring group-active:scale-95 motion-safe:transition-transform">
-            Touch to start
-          </span>
-        </button>
+        <StartScreen event={look.event} onStart={() => dispatch({ type: "START", id: newId() })} />
       )}
 
       {state.name === "countdown" && <Countdown onDone={countdownDone} />}

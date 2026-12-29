@@ -65,7 +65,8 @@ export type CustomFilter = {
   vignette: number;
   grain: number;
 };
-export type BoothLook = { brightness: number; filters: CustomFilter[] };
+/** `hidden` holds the ids of filters that are off, so a new filter is on. */
+export type BoothLook = { brightness: number; filters: CustomFilter[]; hidden: string[] };
 
 export const NEUTRAL: Omit<CustomFilter, "id" | "name"> = {
   brightness: 0,
@@ -139,6 +140,10 @@ export function findFilter(id: string, custom: CustomFilter[]): Look & { name: s
   if (mine) return { name: mine.name, ...toLook(mine) };
   return FILTERS.find((filter) => filter.id === id) ?? FILTERS[0];
 }
+
+/** The original photo is always offered, whatever `hidden` says. */
+export const guestFilters = ({ filters, hidden }: Pick<BoothLook, "filters" | "hidden">) =>
+  [...FILTERS, ...filters].filter(({ id }) => id === "none" || !hidden.includes(id));
 
 export function newFilter(existing: CustomFilter[]): CustomFilter {
   let number = 1;

@@ -1,7 +1,9 @@
+import io
 import json
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from booth.api import create_app, from_env
 from booth.camera import SimulatedCamera
@@ -41,7 +43,8 @@ def current(client) -> dict:
 def test_defaults_and_choices(client):
     body = client.get("/settings").json()
     assert body["settings"] == {
-        "exposure": {"shutter": "1/125", "aperture": "f/5.6", "iso": "200"}, "brightness": 0, "filters": [],
+        "exposure": {"shutter": "1/125", "aperture": "f/5.6", "iso": "200"}, "brightness": 0, "filters": [], "hidden": [],
+        "event": {"title": "", "details": "", "image": None}, "theme": {"color": "default", "mode": "dark"},
     }  # fmt: skip
     assert body["choices"]["shutter"][0] == "1/30"
     assert body["choices"]["shutter"][-1] == "1/250"  # faster than the flash can follow
@@ -50,7 +53,11 @@ def test_defaults_and_choices(client):
 
 
 def test_settings_reach_the_camera_and_survive_a_restart(client, cam, store):
-    new = {"exposure": {"shutter": "1/60", "aperture": "f/8", "iso": "800"}, "brightness": 25, "filters": [SOFT]}
+    new = {
+        "exposure": {"shutter": "1/60", "aperture": "f/8", "iso": "800"}, "brightness": 25, "filters": [SOFT],
+        "hidden": ["mono", SOFT["id"]], "event": {"title": "Ana & Ben", "details": "June 5\nGarden", "image": None},
+        "theme": {"color": "rose", "mode": "light"},
+    }  # fmt: skip
     assert client.put("/settings", json=new).status_code == 200
     assert cam.exposure == Exposure(shutter="1/60", aperture="f/8", iso="800")
     assert cam.exposures_applied == 1
@@ -109,6 +116,13 @@ def test_exposure_cannot_change_during_a_photo(client, booth):
         {"filters": [{**SOFT, "sharpness": 5}]},
         {"filters": [{**SOFT, "noise": -5}]},
         {"filters": [SOFT, SOFT]},
+        {"hidden": ["none"]},  # the original photo is always offered
+        {"hidden": ["../status"]},
+        {"event": {"title": "x" * 61}},
+        {"event": {"details": "x" * 201}},
+        {"event": {"image": "../status"}},
+        {"theme": {"color": "beige", "mode": "dark"}},
+        {"theme": {"color": "rose", "mode": "dim"}},
         {"filters": [{**SOFT, "id": f"custom-{i:08}"} for i in range(21)]},
     ],
 )
@@ -178,3 +192,48 @@ def test_a_photo_can_be_saved_with_a_custom_filter(client):
     original = client.get(f"/photos/{id}/original").content
     saved = client.put(f"/photos/{id}/filtered?filter=custom-0a1b2c3d", content=original)
     assert saved.json()["filter"] == "custom-0a1b2c3d"
+
+
+def picture(size=(3000, 1500), mode="RGB", format="JPEG") -> bytes:
+    out = io.BytesIO()
+    Image.new(mode, size).save(out, format)
+    return out.getvalue()
+
+
+def upload(client, data) -> str:
+    response = client.post("/event-images", content=data)
+    assert response.status_code == 200
+    return response.json()["id"]
+
+
+def with_image(client, id) -> dict:
+    return {**current(client), "event": {"title": "", "details": "", "image": id}}
+
+
+def test_an_event_image_is_made_smaller_and_keeps_its_transparency(client):
+    image = client.get(f"/event-images/{upload(client, picture())}")
+    assert image.headers["content-type"] == "image/webp"
+    with Image.open(io.BytesIO(image.content)) as small:
+        assert small.size == (1920, 960)
+    logo = client.get(f"/event-images/{upload(client, picture((300, 200), 'RGBA', 'PNG'))}")
+    with Image.open(io.BytesIO(logo.content)) as small:
+        assert (small.size, small.mode) == ((300, 200), "RGBA")
+
+
+def test_saving_removes_event_images_that_are_no_longer_used(client):
+    first, second = upload(client, picture()), upload(client, picture())
+    assert client.put("/settings", json=with_image(client, first)).status_code == 200
+    assert client.get(f"/event-images/{first}").status_code == 200
+    assert client.get(f"/event-images/{second}").status_code == 404
+    assert client.put("/settings", json=with_image(client, None)).status_code == 200
+    assert client.get(f"/event-images/{first}").status_code == 404
+
+
+@pytest.mark.parametrize("data", [b"", b"not a picture", picture()[:200], picture(format="GIF")])
+def test_refuses_an_event_image_it_cannot_use(client, data):
+    assert client.post("/event-images", content=data).status_code == 415
+
+
+def test_refuses_an_event_image_that_is_too_large(client, monkeypatch):
+    monkeypatch.setattr("booth.api.MAX_UPLOAD", 100)
+    assert client.post("/event-images", content=picture()).status_code == 413

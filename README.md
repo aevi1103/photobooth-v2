@@ -4,7 +4,7 @@ Guests take a real flash photo with a Fujifilm X-T3, pick a filter and finish by
 
 - `apps/web`: guest and staff screens, filters (Next.js)
 - `apps/camera`: camera, photo files and database records (Python)
-- PostgreSQL in Docker: compressed photos and their records, camera settings and custom filters
+- PostgreSQL in Docker: compressed photos and their records, camera settings, custom filters, the event and the theme
 
 ## Start with a simulated camera
 
@@ -44,18 +44,22 @@ docker compose -f compose.yaml -f compose.mac-usb.yaml up --build
 Hold the top right corner of the start screen for 3 seconds, then enter `STAFF_PIN`. It shows the camera, battery, storage and newest photos, and has **Test shot** and **Reconnect camera**.
 
 - **Camera** tab: aperture, ISO, shutter (up to 1/250, the fastest that works with flash) and brightness. Brightness is added by the app to what guests see and save, never to the original
-- **Filters** tab: up to 20 custom filters with Fujifilm recipe settings (Film Simulation, Dynamic Range, Grain Effect, Color Chrome Effect, WB, Highlight, Shadow, Color, Sharpness, Noise Reduction, Exposure Compensation), previewed on the newest photo. Guests see them after the built-in ones and swipe sideways for more
-  - Double-tap a slider to set it to 0, or type a value in its box. **Reset all** clears every setting of the selected filter
+- **Filters** tab: every filter with a preview on the newest photo. The checkbox decides whether guests can pick it at this event; Original is always on. Touch a row to open its preview and settings
+  - Up to 20 custom filters with Fujifilm recipe settings (Film Simulation, Dynamic Range, Grain Effect, Color Chrome Effect, WB, Highlight, Shadow, Color, Sharpness, Noise Reduction, Exposure Compensation). Guests see them after the built-in ones and swipe sideways for more
+  - Double-tap a slider to set it to 0, or type a value in its box. **Reset all** clears every setting of that filter
   - The looks are the app's own estimates, applied to the finished JPEG. They are not Fujifilm's processing. Keep the camera itself on Provia/Standard and Auto WB, or its look is added twice
 
-Changes reach guests after **Save**. They are kept in the database.
+- **Event** tab: a title, details and an image (JPEG, PNG or WebP) for the start screen. With an image, the event covers the live picture until a guest touches the screen. Without one, the text goes over the live picture
+- **Theme** tab: dark or light, and nine colors, for the guest and staff screens. The colors are the official [shadcn/ui](https://ui.shadcn.com/docs/theming) themes, in `apps/web/app/themes.css`
+
+The staff screen closes after a minute without a touch or a key, and unsaved changes are dropped. Changes reach guests after **Save**. They are kept in the database.
 
 ## Photos
 
 | Where | What |
 |---|---|
 | `data/photos/` | The untouched full-size original of every photo, as a backup |
-| Database | A compressed copy of every photo (up to 3600x2400, made with ffmpeg) with the guest's filter; time, type and filter; camera settings and custom filters |
+| Database | A compressed copy of every photo (up to 3600x2400, made with ffmpeg) with the guest's filter; time, type and filter; camera settings, custom filters, the event with its image, and the theme |
 
 Nothing is deleted automatically. Below 2 GB free, the booth stops taking photos.
 

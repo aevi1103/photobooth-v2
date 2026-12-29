@@ -5,8 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { FILTERS } from "@/lib/filters";
-import { type BoothLook, findFilter, withBrightness } from "@/lib/look";
+import { type BoothLook, findFilter, guestFilters, withBrightness } from "@/lib/look";
 import { createRenderer } from "@/lib/render";
 
 type Props = {
@@ -141,12 +140,12 @@ export function Review({ id, filter, look, saving, canRetake, onPick, onRetake, 
             disabled={saving || photo === "failed"}
             className="grid w-max auto-cols-[minmax(9rem,max-content)] grid-flow-col grid-rows-2 pr-24"
           >
-            {[...FILTERS, ...look.filters].map(({ id: value, name }) => (
+            {guestFilters(look).map(({ id: value, name }) => (
               <ToggleGroupItem
                 key={value}
                 value={value}
                 variant="outline"
-                className="h-16 px-4 text-xl whitespace-nowrap aria-pressed:bg-foreground aria-pressed:text-background"
+                className="h-16 px-4 text-xl whitespace-nowrap aria-pressed:bg-primary aria-pressed:text-primary-foreground"
               >
                 {name}
               </ToggleGroupItem>

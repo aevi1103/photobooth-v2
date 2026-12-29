@@ -1,4 +1,4 @@
-"""The PostgreSQL database: photo records, a compressed copy of each photo, and settings. Originals stay on disk."""
+"""The PostgreSQL database: photo records, a compressed copy of each photo, settings and the event image. Originals stay on disk."""
 
 import logging
 import os
@@ -29,6 +29,10 @@ CREATE TABLE IF NOT EXISTS settings (
     id boolean PRIMARY KEY DEFAULT true CHECK (id), -- one row only
     value jsonb NOT NULL,
     updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS event_images (
+    id uuid PRIMARY KEY,
+    webp bytea NOT NULL
 );
 """
 

@@ -16,6 +16,7 @@ from PIL import Image
 from pydantic import BaseModel, ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from . import event_image
 from .camera import SimulatedCamera
 from .compress import require_ffmpeg
 from .db import Database
@@ -50,6 +51,16 @@ def problem(status: int, code: str, message: str) -> JSONResponse:
 
 
 NOT_FOUND = "There is no such photo."
+
+
+async def read_limited(request: Request) -> bytes | None:
+    """None if the body is larger than MAX_UPLOAD."""
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > MAX_UPLOAD:
+            return None
+    return bytes(data)
 
 
 def create_app(booth: Booth) -> FastAPI:
@@ -141,17 +152,32 @@ def create_app(booth: Booth) -> FastAPI:
 
     @app.put("/photos/{id}/filtered")
     async def save_filtered(id: UUID, filter: Annotated[str, Query(pattern="^([a-z]{1,20}|custom-[0-9a-f]{8})$")], request: Request):
-        data = bytearray()
-        async for chunk in request.stream():
-            data += chunk
-            if len(data) > MAX_UPLOAD:
-                return problem(413, "too_large", "The photo is larger than 30 MB.")
+        data = await read_limited(request)
+        if data is None:
+            return problem(413, "too_large", "The photo is larger than 30 MB.")
         try:
-            return await run_in_threadpool(booth.store.save_filtered, str(id), bytes(data), filter)
+            return await run_in_threadpool(booth.store.save_filtered, str(id), data, filter)
         except KeyError:
             return problem(404, "not_found", NOT_FOUND)
         except ValueError:
             return problem(415, "not_jpeg", "The file is not a complete JPEG.")
+
+    @app.post("/event-images")
+    async def add_event_image(request: Request):
+        data = await read_limited(request)
+        if data is None:
+            return problem(413, "too_large", "The image is larger than 30 MB.")
+        try:
+            return {"id": await run_in_threadpool(event_image.add, booth.store.db, data)}
+        except ValueError:
+            return problem(415, "not_image", "Use a JPEG, PNG or WebP image.")
+
+    @app.get("/event-images/{id}")
+    def get_event_image(id: UUID):
+        data = event_image.get(booth.store.db, str(id))
+        if not data:
+            return problem(404, "not_found", "There is no such image.")
+        return Response(data, media_type="image/webp")
 
     if booth.camera.simulated:
 

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Figtree, Inter } from "next/font/google";
 import "./globals.css";
+import "./themes.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 const figtree = Figtree({ subsets: ["latin"], variable: "--font-heading" });

@@ -4,13 +4,16 @@ import { ArrowLeft, Camera, RefreshCw, TriangleAlert } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Preview } from "@/components/booth/preview";
 import { CameraPanel } from "@/components/staff/camera-panel";
+import { EventPanel } from "@/components/staff/event-panel";
 import { FiltersPanel } from "@/components/staff/filters-panel";
+import { ThemePanel } from "@/components/staff/theme-panel";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "cn";
 import type { BoothSettings, Choices } from "@/lib/booth-settings";
+import { applyTheme } from "@/lib/theme";
 
 const POLL_MS = 3_000;
 
@@ -62,7 +65,7 @@ function PhotoTile({ photo }: { photo: Photo }) {
   );
 }
 
-/** One draft for both tabs, so one Save covers everything. */
+/** One draft for all tabs, so one Save covers everything. */
 function useSettings(onSignedOut: () => void) {
   const [saved, setSaved] = useState<BoothSettings | null>(null);
   const [draft, setDraft] = useState<BoothSettings | null>(null);
@@ -79,16 +82,24 @@ function useSettings(onSignedOut: () => void) {
     setChoices(body.choices);
   }, []);
 
+  /** Whether it worked. */
   async function save() {
     setSaving(true);
     const response = await fetch("/api/staff/settings", { method: "PUT", body: JSON.stringify(draft) }).catch(() => null);
     setSaving(false);
-    if (response?.status === 401) return onSignedOut();
+    if (response?.status === 401) {
+      onSignedOut();
+      return false;
+    }
     const body = await response?.json().catch(() => null);
-    if (!response?.ok) return setError(`Not saved. ${body?.message ?? "Try again."}`);
+    if (!response?.ok) {
+      setError(`Not saved. ${body?.message ?? "Try again."}`);
+      return false;
+    }
     setError("");
     setSaved(body);
     setDraft(body);
+    return true;
   }
 
   return {
@@ -143,6 +154,11 @@ export function Dashboard({ onSignedOut, onLeave }: { onSignedOut: () => void; o
      
     if (missing) load(); // status is a new object on every poll, so this tries again until it works
   }, [missing, status, load]);
+
+  const theme = draft?.theme;
+  useEffect(() => {
+    if (theme) applyTheme(theme); // the start screen puts the saved one back
+  }, [theme]);
 
   async function command(path: string) {
     setWorking(true);
@@ -208,8 +224,8 @@ export function Dashboard({ onSignedOut, onLeave }: { onSignedOut: () => void; o
         <Tabs value={tab} onValueChange={setTab} className="min-h-0 min-w-0 gap-4">
           <div className="flex items-center gap-3">
             <TabsList className="mr-auto group-data-horizontal/tabs:h-[4.5rem]">
-              {["Photos", "Camera", "Filters"].map((name) => (
-                <TabsTrigger key={name} value={name.toLowerCase()} className="px-6 text-xl">
+              {["Photos", "Camera", "Filters", "Event", "Theme"].map((name) => (
+                <TabsTrigger key={name} value={name.toLowerCase()} className="px-3 text-xl 2xl:px-6">
                   {name}
                 </TabsTrigger>
               ))}
@@ -249,7 +265,30 @@ export function Dashboard({ onSignedOut, onLeave }: { onSignedOut: () => void; o
             )}
           </TabsContent>
           <TabsContent value="filters" className="min-h-0 overflow-y-auto">
-            {draft && <FiltersPanel settings={draft} photoId={photos[0]?.id} onChange={settings.edit} />}
+            {draft && (
+              <FiltersPanel
+                settings={draft}
+                photoId={photos[0]?.id}
+                saving={settings.saving}
+                error={settings.error}
+                onChange={settings.edit}
+                onSave={settings.save}
+              />
+            )}
+          </TabsContent>
+          <TabsContent value="event" className="min-h-0 overflow-y-auto">
+            {draft && (
+              <EventPanel
+                event={draft.event}
+                onChange={(part) =>
+                  settings.edit((current) => current && { ...current, event: { ...current.event, ...part } })
+                }
+                onSignedOut={onSignedOut}
+              />
+            )}
+          </TabsContent>
+          <TabsContent value="theme" className="min-h-0 overflow-y-auto">
+            {draft && <ThemePanel theme={draft.theme} onChange={(theme) => settings.edit({ ...draft, theme })} />}
           </TabsContent>
         </Tabs>
       </div>

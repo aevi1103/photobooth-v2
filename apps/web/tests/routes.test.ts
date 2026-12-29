@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import * as capture from "@/app/api/capture/route";
+import * as eventImage from "@/app/api/event-image/[id]/route";
 import * as health from "@/app/api/health/route";
 import * as filtered from "@/app/api/photos/[id]/filtered/route";
 import * as look from "@/app/api/look/route";
 import * as original from "@/app/api/photos/[id]/original/route";
+import * as addEventImage from "@/app/api/staff/event-image/route";
 import * as login from "@/app/api/staff/login/route";
 import * as photos from "@/app/api/staff/photos/route";
 import * as reconnect from "@/app/api/staff/reconnect/route";
@@ -83,12 +85,28 @@ test("a photo can be saved with a custom filter", async () => {
   expect(String(camera.mock.calls[0][0])).toMatch(/filter=custom-0a1b2c3d$/);
 });
 
-test("guests get the brightness and filters, not the camera settings", async () => {
-  const body = { settings: { exposure: { iso: "200" }, brightness: 10, filters: [] }, choices: {} };
+test("guests get the look, event and theme, not the camera settings", async () => {
+  const shown = {
+    brightness: 10,
+    filters: [],
+    hidden: ["mono"],
+    event: { title: "Ana & Ben", details: "", image: null },
+    theme: { color: "rose", mode: "dark" },
+  };
+  const body = { settings: { exposure: { iso: "200" }, ...shown }, choices: {} };
   camera.mockResolvedValueOnce(Response.json(body));
-  expect(await (await look.GET(send("GET"))).json()).toEqual({ brightness: 10, filters: [] });
+  expect(await (await look.GET(send("GET"))).json()).toEqual(shown);
   camera.mockRejectedValueOnce(new TypeError("fetch failed"));
   expect((await look.GET(send("GET"))).status).toBe(503);
+});
+
+test("the event image may stay in the browser's cache, unlike an error", async () => {
+  expect((await eventImage.GET(send("GET"), params("../../status"))).status).toBe(400);
+  const cache = async () => (await eventImage.GET(send("GET"), params(ID))).headers.get("cache-control");
+  expect(await cache()).toContain("immutable");
+  expect(String(camera.mock.calls[0][0])).toBe(`http://camera.invalid/event-images/${ID}`);
+  camera.mockResolvedValueOnce(Response.json({}, { status: 404 }));
+  expect(await cache()).toBe("no-store");
 });
 
 test("other websites are refused on every route", async () => {
@@ -102,8 +120,10 @@ test("other websites are refused on every route", async () => {
     status.GET(send("GET", undefined, evil)),
     look.GET(send("GET", undefined, evil)),
     settings.PUT(send("PUT", "{}", evil)),
+    eventImage.GET(send("GET", undefined, evil), params(ID)),
+    addEventImage.POST(send("POST", "x", evil)),
   ]);
-  expect(responses.map((response) => response.status)).toEqual(Array(8).fill(403));
+  expect(responses.map((response) => response.status)).toEqual(Array(10).fill(403));
   expect(camera).not.toHaveBeenCalled();
 });
 
@@ -116,8 +136,9 @@ test("staff routes need a sign-in", async () => {
     thumbnail.GET(send("GET"), params(ID)),
     settings.GET(send("GET")),
     settings.PUT(send("PUT", "{}")),
+    addEventImage.POST(send("POST", "x")),
   ]);
-  expect(responses.map((response) => response.status)).toEqual(Array(7).fill(401));
+  expect(responses.map((response) => response.status)).toEqual(Array(8).fill(401));
   expect(camera).not.toHaveBeenCalled();
 });
 

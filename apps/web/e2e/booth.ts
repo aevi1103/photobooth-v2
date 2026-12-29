@@ -26,7 +26,7 @@ export const settings = async (request: APIRequestContext) =>
 
 export const resetSettings = async (request: APIRequestContext) => {
   const exposure = { shutter: "1/125", aperture: "f/5.6", iso: "200" };
-  const data = { exposure, brightness: 0, filters: [] };
+  const data = { exposure, brightness: 0, filters: [] }; // the rest has defaults
   // Refused while the previous test's photo is still being taken.
   await expect.poll(async () => (await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
 };

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { FILTERS } from "@/lib/filters";
-import { type CustomFilter, FILMS, findFilter, NEUTRAL, newFilter, toLook, withBrightness } from "@/lib/look";
+import { type CustomFilter, FILMS, findFilter, guestFilters, NEUTRAL, newFilter, toLook, withBrightness } from "@/lib/look";
 
 /** What the shader does to one colour, without the vignette and grain. */
 const apply = (rows: readonly number[], rgb: number[]) =>
@@ -10,6 +10,14 @@ const custom = (change: Partial<CustomFilter>) =>
   apply(toLook({ id: "custom-00000000", name: "Test", ...NEUTRAL, ...change }).rows, skin);
 const mean = (rgb: number[]) => (rgb[0] + rgb[1] + rgb[2]) / 3;
 const spread = (rgb: number[]) => Math.max(...rgb) - Math.min(...rgb);
+
+test("guests get only the filters that are on, and always the original", () => {
+  const party = { ...newFilter([]), name: "Party" };
+  const names = (hidden: string[]) => guestFilters({ filters: [party], hidden }).map(({ name }) => name);
+  expect(names([])).toEqual([...FILTERS.map(({ name }) => name), "Party"]);
+  expect(names(["vivid", "warm", party.id])).toEqual(["Original", "Mono", "Vintage", "Polaroid", "Grain", "Cinematic"]);
+  expect(names([...FILTERS.map(({ id }) => id), party.id])).toEqual(["Original"]);
+});
 
 test("a neutral custom filter changes nothing", () => {
   custom({}).forEach((value, i) => expect(value).toBeCloseTo(skin[i]));

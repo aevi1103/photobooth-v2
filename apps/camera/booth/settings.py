@@ -1,4 +1,4 @@
-"""What staff can change from the app: exposure, brightness and custom filters. Kept in the database."""
+"""What staff can change from the app: exposure, brightness, filters, the event and the theme. Kept in the database."""
 
 import logging
 import os
@@ -74,10 +74,32 @@ class CustomFilter(BaseModel):
     grain: Amount
 
 
+class Event(BaseModel):
+    """Shown on the start screen."""
+
+    title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] = ""
+    details: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+    image: Annotated[str, StringConstraints(pattern="^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")] | None = None
+
+
+class Theme(BaseModel):
+    """The colors themselves are in apps/web/app/themes.css."""
+
+    color: Literal["default", "red", "rose", "pink", "violet", "blue", "teal", "emerald", "amber"] = "default"
+    mode: Literal["dark", "light"] = "dark"
+
+
 class Settings(BaseModel):
     exposure: Exposure = Field(default_factory=Exposure)
     brightness: Signed = 0
     filters: Annotated[list[CustomFilter], Field(max_length=20)] = []
+    # Filters that guests do not get. The unfiltered photo ("none") cannot be hidden.
+    hidden: Annotated[
+        list[Annotated[str, StringConstraints(pattern="^([a-z]{1,20}|custom-[0-9a-f]{8})$")]],
+        Field(max_length=100),
+    ] = []
+    event: Event = Field(default_factory=Event)
+    theme: Theme = Field(default_factory=Theme)
 
     @field_validator("filters")
     @classmethod
@@ -85,6 +107,13 @@ class Settings(BaseModel):
         if len({filter.id for filter in filters}) != len(filters):
             raise ValueError("two filters share an id")
         return filters
+
+    @field_validator("hidden")
+    @classmethod
+    def original_stays(cls, hidden):
+        if "none" in hidden:
+            raise ValueError("the unfiltered photo cannot be hidden")
+        return hidden
 
 
 class SettingsStore:
@@ -106,7 +135,10 @@ class SettingsStore:
         return Settings()
 
     def save(self, settings: Settings) -> None:
+        """Also removes event images that are no longer used, in the same statement."""
         self._db.run(
-            "INSERT INTO settings (value) VALUES (%s) ON CONFLICT (id) DO UPDATE SET value = excluded.value, updated_at = now()",
-            (Jsonb(settings.model_dump()),),
+            "WITH unused AS (DELETE FROM event_images WHERE id IS DISTINCT FROM %s::uuid)"
+            " INSERT INTO settings (value) VALUES (%s)"
+            " ON CONFLICT (id) DO UPDATE SET value = excluded.value, updated_at = now()",
+            (settings.event.image, Jsonb(settings.model_dump())),
         )
