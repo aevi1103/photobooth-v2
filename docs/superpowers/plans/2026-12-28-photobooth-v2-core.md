@@ -35,7 +35,9 @@
 | Test | Result |
 |---|---|
 | 5 shots | 5/5, about 1.2s each including download |
-| 50 shots, 5s apart | **49/50**. Shot 22 never fired: camera busy before the shutter, and the script did not wait. Script changed since; the 50-shot run has not been repeated |
+| 50 shots, 5s apart | **49/50**. Shot 22 never fired: camera busy before the shutter, and the script did not wait. Fixed |
+| 50 shots, manual flash | **49/50**. Autofocus errors on 36-38; 36 and 37 recovered on the second try. Shot 38 never fired: the script compared against a cached shutter count and withheld the retry. Fixed |
+| 50 shots, after both fixes | **50/50**, average 1.1s. Shot 45 hit the same error and recovered in 4.0s |
 | Unplug and reconnect | Reconnected by itself in 6.5s, then 2/2. The first shot, before unplugging, did not fire; probably autofocus found no lock |
 | Cam Link preview during capture | 5/5; preview stayed at 60 frames/s, longest pause 26 ms, 1920x1080 |
 | Photos lost | None: the camera's shutter counter matches the photos received |
@@ -46,9 +48,11 @@
 - **Set property `d359` (exposure preview) to `3`.** At its default `1`, the preview goes nearly black with flash exposure settings (brightness 6 against 57)
 - **After a failed capture, release the shutter button:** set `d208` to `4`, then `opcode` to `0x100e,0x0,0x0`. Otherwise every later capture fails, even after reconnecting. A release error is normal when autofocus found no lock
 - `GP_ERROR_CAMERA_BUSY` (-110) before firing: wait and ask again. On `exit()` it is harmless
-- Decide "fired or not" from `shuttercounter` plus the camera's file list, read after the 2s cache expires
+- Decide "fired or not" from `shuttercounter` plus the camera's file list, read after the 2s cache expires. This applies to the "before" reading too: leave at least 2.5s after the previous reading, or a safe retry is refused
+- Expect an autofocus error about once in 25 to 50 shots. Retry by itself when nothing fired; the guest waits about 4s instead of 1s
 - Keep the `CameraFile` object alive while copying its data; otherwise the bytes are garbage
-- EXIF "flash fired" is not proof of a good flash: 2 of 50 photos were much darker with the flash in TTL. Use manual flash
+- Ignore the EXIF flash field. It said yes for 2 much darker TTL photos, and no for all 99 manual-flash photos, which were clearly lit. Judge by brightness
+- Use manual flash: brightness stayed within 162-173 across 99 photos, against 40-122 in the TTL run. The test power overexposed close objects, so set power and aperture at the venue
 - `capturemode` reads "Self-timer" although no delay is active (`capturedelay` is 0), so do not warn on it; check `capturedelay`
 
 ## Review Focus
@@ -91,7 +95,7 @@ compose.yaml, compose.mac-usb.yaml, compose.pi.yaml, README.md, docs/pi-setup.md
 - [x] **Step 1:** Ask the user to set 3:2, single drive, 1/125s, ISO 200, about f/5.6, mechanical shutter, and manual flash at low power
 - [x] **Step 2:** Write `mac-camera.sh`, and `camera_check.py --shots N --interval S --out DIR` using one open connection. Per shot: capture, download, check the JPEG decodes, delete the camera's copy. Print seconds per shot, size, flash fired, and SHA-256 duplicates; exit 1 on any miss
 - [x] **Step 3:** With the user's OK, run `scripts/mac-camera.sh uv run --with gphoto2==2.6.4 --with pillow==13.0.0 scripts/camera_check.py --shots 5 --interval 5 --out /tmp/xt3`. Expected: `5/5 ok, 0 duplicates, flash 5/5`, 6240x4160
-- [ ] **Step 4 (49/50, repeat needed with manual flash):** Same with `--shots 50 --interval 5`. Expected `50/50 ok`. The user confirms the flash really fired throughout
+- [x] **Step 4:** Same with `--shots 50 --interval 5`. Expected `50/50 ok`. The user confirms the flash really fired throughout
 - [x] **Step 5:** User unplugs and reconnects USB; run 1 shot. Expected `1/1 ok`
 - [x] **Step 6:** Open the Cam Link in a browser preview and run 5 shots. The user confirms the preview stays live
 - [x] **Step 7:** Record the results in this plan and commit. **If steps 3-5 fail, stop and ask the user. If only step 6 fails, test USB preview and ask**

@@ -134,7 +134,7 @@ def shoot(camera, out, index, seen):
     duplicate = digest in seen
     seen.add(digest)
     camera.file_delete(path.folder, path.name)
-    # Mean brightness exposes a flash that EXIF claims fired but did not.
+    # Judge the flash by mean brightness: EXIF said yes for weak flashes and no for manual ones.
     mean = sum(image.convert("L").resize((64, 43)).tobytes()) / (64 * 43)
     print(f"{index:3} ok {path.name} {image.width}x{image.height} {len(data) / 1e6:.1f}MB "
           f"shutter {fired - start:.2f}s download {done - fired:.2f}s flash={'yes' if flash else 'NO'} "
@@ -174,7 +174,8 @@ def main():
             for name in SETTINGS:
                 print(f"  {name}: {when_ready(lambda: camera.get_single_config(name)).get_value()}", flush=True)
         elif index < args.shots:
-            time.sleep(max(0, args.interval - (time.monotonic() - start)))
+            # At least 2.5s, so the next shot's "before" counter is not libgphoto2's cached one.
+            time.sleep(max(2.5, args.interval - (time.monotonic() - start)))
     try:
         camera.exit()
     except gp.GPhoto2Error as error:  # seen on every X-T3 disconnect after a capture; photos are already saved
