@@ -1,0 +1,120 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import * as capture from "@/app/api/capture/route";
+import * as health from "@/app/api/health/route";
+import * as filtered from "@/app/api/photos/[id]/filtered/route";
+import * as original from "@/app/api/photos/[id]/original/route";
+import * as login from "@/app/api/staff/login/route";
+import * as photos from "@/app/api/staff/photos/route";
+import * as reconnect from "@/app/api/staff/reconnect/route";
+import * as status from "@/app/api/staff/status/route";
+import * as testShot from "@/app/api/staff/test-shot/route";
+import { resetAttempts } from "@/lib/staff-auth";
+
+const ID = "0b0e8c5a-6a39-4a52-9d9d-0a7c2f6f1a11";
+const local = { host: "localhost:3000", origin: "http://localhost:3000" };
+const send = (method: string, body?: BodyInit, headers = {}, url = "http://localhost:3000/api") =>
+  new Request(url, { method, body, headers: { ...local, ...headers } });
+const params = (id: string) => ({ params: Promise.resolve({ id }) });
+
+const camera = vi.fn<typeof fetch>();
+beforeEach(() => {
+  resetAttempts();
+  camera.mockReset();
+  camera.mockResolvedValue(Response.json({ connected: true, storage_low: false, simulated: true, battery: 80 }));
+  vi.stubGlobal("fetch", camera);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const call = () => {
+  const [url, init] = camera.mock.calls[0];
+  return { url: String(url), body: init?.body ? JSON.parse(String(init.body)) : undefined };
+};
+
+test("health tells guests only what the screen needs", async () => {
+  const response = await health.GET(send("GET"));
+  expect(await response.json()).toEqual({ ready: true, simulated: true });
+});
+
+test("health is not ready when storage is low or the service is down", async () => {
+  camera.mockResolvedValueOnce(Response.json({ connected: true, storage_low: true, simulated: false }));
+  expect(await (await health.GET(send("GET"))).json()).toEqual({ ready: false, simulated: false });
+  camera.mockRejectedValueOnce(new TypeError("fetch failed"));
+  expect(await (await health.GET(send("GET"))).json()).toEqual({ ready: false, simulated: false });
+});
+
+test("guests cannot choose the kind of photo", async () => {
+  await capture.POST(send("POST", JSON.stringify({ id: ID, kind: "staff" })));
+  expect(call()).toEqual({ url: "http://camera.invalid/capture", body: { id: ID, kind: "guest" } });
+});
+
+test.each(["{", "{}", '{"id":"../status"}'])("refuses capture body %s", async (body) => {
+  expect((await capture.POST(send("POST", body))).status).toBe(400);
+  expect(camera).not.toHaveBeenCalled();
+});
+
+test("camera errors keep their status and code", async () => {
+  camera.mockResolvedValue(Response.json({ code: "not_fired", message: "No photo" }, { status: 502 }));
+  const response = await capture.POST(send("POST", JSON.stringify({ id: ID })));
+  expect(response.status).toBe(502);
+  expect((await response.json()).code).toBe("not_fired");
+});
+
+test("an unreachable camera service is reported as offline", async () => {
+  camera.mockRejectedValue(new TypeError("fetch failed"));
+  const response = await capture.POST(send("POST", JSON.stringify({ id: ID })));
+  expect(response.status).toBe(503);
+  expect((await response.json()).code).toBe("offline");
+});
+
+test("photo routes refuse ids and filters that are not real", async () => {
+  expect((await original.GET(send("GET"), params("../../status"))).status).toBe(400);
+  expect((await filtered.PUT(send("PUT", "x"), params("../../status"))).status).toBe(400);
+  const url = "http://localhost:3000/api?filter=nope";
+  expect((await filtered.PUT(send("PUT", "x", {}, url), params(ID))).status).toBe(400);
+  expect(camera).not.toHaveBeenCalled();
+});
+
+test("other websites are refused on every route", async () => {
+  const evil = { host: "evil.example", origin: "http://evil.example" };
+  const responses = await Promise.all([
+    health.GET(send("GET", undefined, evil)),
+    capture.POST(send("POST", JSON.stringify({ id: ID }), evil)),
+    original.GET(send("GET", undefined, evil), params(ID)),
+    filtered.PUT(send("PUT", "x", evil), params(ID)),
+    login.POST(send("POST", '{"pin":"2468"}', evil)),
+    status.GET(send("GET", undefined, evil)),
+  ]);
+  expect(responses.map((response) => response.status)).toEqual(Array(6).fill(403));
+  expect(camera).not.toHaveBeenCalled();
+});
+
+test("staff routes need a sign-in", async () => {
+  const responses = await Promise.all([
+    status.GET(send("GET")),
+    photos.GET(send("GET")),
+    testShot.POST(send("POST")),
+    reconnect.POST(send("POST")),
+  ]);
+  expect(responses.map((response) => response.status)).toEqual([401, 401, 401, 401]);
+  expect(camera).not.toHaveBeenCalled();
+});
+
+test("staff sign in, then take a test shot", async () => {
+  const signedIn = await login.POST(send("POST", '{"pin":"2468"}'));
+  const cookie = signedIn.headers.get("set-cookie") ?? "";
+  expect(cookie).toMatch(/HttpOnly/i);
+  expect(cookie).toMatch(/SameSite=Strict/i);
+  const headers = { cookie: cookie.split(";")[0] };
+  expect((await status.GET(send("GET", undefined, headers))).status).toBe(200);
+  camera.mockClear();
+  await testShot.POST(send("POST", undefined, headers));
+  expect(call().body.kind).toBe("staff");
+});
+
+test("a wrong PIN is refused and then locked", async () => {
+  for (let i = 0; i < 4; i++) expect((await login.POST(send("POST", '{"pin":"1111"}'))).status).toBe(401);
+  const locked = await login.POST(send("POST", '{"pin":"1111"}'));
+  expect(locked.status).toBe(429);
+  expect(await locked.json()).toMatchObject({ retryAfter: 60 });
+  expect((await login.POST(send("POST", "[]"))).status).toBe(400);
+});
