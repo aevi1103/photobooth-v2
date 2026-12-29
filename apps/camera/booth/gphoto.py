@@ -90,6 +90,8 @@ class GPhotoCamera:
         def read(camera):
             found = []
             for storage in camera.get_storageinfo():
+                if storage.type != gp.GP_STORAGEINFO_ST_FIXED_RAM:
+                    continue  # a memory card: its photos belong to the owner, and the booth empties what it lists
                 listing = camera.folder_list_files(storage.basedir)
                 found += [f"{storage.basedir}/{listing.get_name(i)}" for i in range(listing.count())]
             return found

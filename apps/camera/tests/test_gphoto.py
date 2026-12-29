@@ -18,7 +18,9 @@ class Widget:
 
 
 class Storage:
-    basedir = "/store_1"
+    def __init__(self, basedir="/store_1", type=gp.GP_STORAGEINFO_ST_FIXED_RAM):
+        self.basedir = basedir
+        self.type = type
 
 
 class Files:
@@ -244,3 +246,10 @@ def test_connect_frees_a_shutter_left_half_pressed(xt3):
     xt3.config["d208"] = "512"
     GPhotoCamera().connect()
     assert xt3.writes[:2] == [("d208", "4"), ("opcode", "0x100e,0x0,0x0")]
+
+
+def test_memory_card_photos_are_never_touched(camera, xt3, monkeypatch):
+    card = Storage("/card", gp.GP_STORAGEINFO_ST_REMOVABLE_RAM)
+    monkeypatch.setattr(xt3, "get_storageinfo", lambda: [Storage(), card])
+    xt3.files = ["a.jpg"]
+    assert camera.list_files() == ["/store_1/a.jpg"]
