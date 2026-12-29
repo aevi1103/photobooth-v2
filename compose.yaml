@@ -1,0 +1,21 @@
+# Both apps with a simulated camera.
+name: photobooth
+services:
+  web:
+    build: { context: ., dockerfile: apps/web/Dockerfile }
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      STAFF_PIN: ${STAFF_PIN:?Copy .env.example to .env and set STAFF_PIN}
+      CAMERA_URL: http://camera:8000
+    init: true
+    depends_on:
+      camera: { condition: service_healthy }
+
+  # Not published: only the web app may reach it.
+  camera:
+    build: { context: ., dockerfile: apps/camera/Dockerfile }
+    environment:
+      BOOTH_CAMERA: fake
+    volumes: ["${BOOTH_DATA_DIR:-./data}:/data"]
+    init: true
+    stop_grace_period: 60s # a photo being saved is finished first

@@ -1,0 +1,9 @@
+# The web app in Docker, with the real camera on a Mac: Docker Desktop cannot reach USB devices.
+# How to start it: README.md
+services:
+  web:
+    environment:
+      CAMERA_URL: http://host.docker.internal:8000
+    depends_on: !reset {}
+  camera:
+    profiles: ["off"]

@@ -1,0 +1,16 @@
+**
+!apps
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+**/node_modules
+**/.next
+**/.venv
+**/.env*
+**/__pycache__
+**/.*_cache
+**/.turbo
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+**/.DS_Store

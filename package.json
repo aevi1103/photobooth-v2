@@ -6,7 +6,9 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "test": "turbo run test",
-    "lint": "turbo run lint"
+    "lint": "turbo run lint",
+    "smoke": "scripts/docker-smoke.sh",
+    "camera:mac": "BOOTH_CAMERA=gphoto scripts/mac-camera.sh uv run --directory apps/camera --env-file ../../.env uvicorn --factory booth.api:from_env --host 127.0.0.1 --port 8000"
   },
   "devDependencies": {
     "turbo": "2.11.18"
