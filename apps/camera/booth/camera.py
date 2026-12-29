@@ -48,7 +48,8 @@ class SimulatedCamera:
     simulated = True
     MODES = ("ok", "offline", "not_fired", "download_fails_once", "lost", "slow")
 
-    def __init__(self):
+    def __init__(self, size: tuple[int, int] = (6240, 4160)):
+        self.size = size
         self.mode = "ok"
         self.shots_fired = 0
         self.files: dict[str, bytes] = {}
@@ -75,7 +76,7 @@ class SimulatedCamera:
 
     def press_shutter_button(self) -> str:
         path = f"/store/DSCF{self._next_file:04}.JPG"
-        self.files[path] = draw_photo(self._next_file)
+        self.files[path] = draw_photo(self._next_file, self.size)
         self._next_file += 1
         return path
 
@@ -105,17 +106,17 @@ class SimulatedCamera:
             self.fail("offline")
 
 
-def draw_photo(number: int) -> bytes:
+def draw_photo(number: int, size: tuple[int, int]) -> bytes:
     image = Image.merge(
         "RGB",
         [
-            Image.linear_gradient("L").resize((6240, 4160)),
-            Image.radial_gradient("L").resize((6240, 4160)),
-            Image.new("L", (6240, 4160), number * 47 % 256),
+            Image.linear_gradient("L").resize(size),
+            Image.radial_gradient("L").resize(size),
+            Image.new("L", size, number * 47 % 256),
         ],
     )
-    font = ImageFont.load_default(700)
-    ImageDraw.Draw(image).text((3120, 2080), f"Simulated {number}", font=font, fill="white", anchor="mm")
+    font = ImageFont.load_default(size[1] // 6)
+    ImageDraw.Draw(image).text((size[0] // 2, size[1] // 2), f"Simulated {number}", font=font, fill="white", anchor="mm")
     out = io.BytesIO()
     image.save(out, "JPEG", quality=90)
     return out.getvalue()

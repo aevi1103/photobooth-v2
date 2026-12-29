@@ -13,7 +13,7 @@ ID = "0b0e8c5a-6a39-4a52-9d9d-0a7c2f6f1a11"
 
 @pytest.fixture
 def cam():
-    return SimulatedCamera()
+    return SimulatedCamera((600, 400))
 
 
 @pytest.fixture
@@ -27,7 +27,9 @@ def failure(booth, id=ID) -> str:
     return error.value.code
 
 
-def test_capture_saves_a_full_size_photo_and_clears_the_camera(booth, cam, store):
+def test_capture_saves_a_full_size_photo_and_clears_the_camera(store):
+    cam = SimulatedCamera()
+    booth = Booth(cam, store)
     photo = booth.capture(ID)
     assert (photo.id, photo.state, photo.kind) == (ID, "saved", "guest")
     assert (photo.width, photo.height) == (6240, 4160)
@@ -194,3 +196,9 @@ def test_non_photo_is_downloaded_once_and_leaves_no_record(booth, cam, store, mo
         booth.idle_check()
     assert download.call_count == 1
     assert list((store.root / "photos").iterdir()) == []
+
+
+def test_shutter_fired_without_a_file_is_reported_as_lost(booth, cam, store, monkeypatch):
+    monkeypatch.setattr(cam, "fire", lambda: cam.fail("download_failed"))
+    assert failure(booth) == "lost"
+    assert store.get(ID).state == "lost"

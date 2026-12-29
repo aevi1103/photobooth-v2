@@ -14,7 +14,7 @@ ID = "0b0e8c5a-6a39-4a52-9d9d-0a7c2f6f1a11"
 
 @pytest.fixture
 def cam():
-    return SimulatedCamera()
+    return SimulatedCamera((600, 400))
 
 
 @pytest.fixture
@@ -114,7 +114,7 @@ def test_simulate_is_absent_with_a_real_camera(store):
     class RealCamera(SimulatedCamera):
         simulated = False
 
-    with TestClient(create_app(Booth(RealCamera(), store)), base_url="http://localhost") as client:
+    with TestClient(create_app(Booth(RealCamera((600, 400)), store)), base_url="http://localhost") as client:
         assert client.post("/simulate", json={"mode": "ok"}).status_code == 404
 
 

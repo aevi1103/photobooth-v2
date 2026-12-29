@@ -138,7 +138,7 @@ class Booth:
         except CameraError as error:
             if error.code == "raw_mode":
                 raise
-            path = self._find_new_file(already_there, error)
+            path = self._find_new_file(id, already_there, error)
         self._last_shot = (id, path)
         try:
             photo = self._save(id, path)
@@ -148,11 +148,13 @@ class Booth:
         self._delete(path)
         return photo
 
-    def _find_new_file(self, already_there: set[str], error: CameraError) -> str:
+    def _find_new_file(self, id: str, already_there: set[str], error: CameraError) -> str:
         """The shutter may have worked even though firing reported an error."""
         if error.code == "offline":
             self._connect()
         new = [path for path in self.camera.list_files() if path not in already_there]
+        if not new and error.code == "download_failed":
+            self._lost(id)
         if not new:
             raise error
         return new[0]
