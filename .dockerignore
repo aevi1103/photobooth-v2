@@ -11,6 +11,8 @@
 **/.*_cache
 **/.turbo
 **/test-results
+**/coverage
+**/.coverage
 **/playwright-report
 **/*.tsbuildinfo
 **/.DS_Store

@@ -83,6 +83,7 @@ pnpm install
 pnpm dev      # both apps, simulated camera, PIN 1234; needs .env and Docker
 pnpm lint     # Biome, the app's own rules and formatting; pnpm --filter web format fixes what it can
 pnpm test     # all tests, including the browser tests; needs Docker
+pnpm coverage # code coverage of the unit tests; open apps/web/coverage/index.html and apps/camera/coverage/index.html
 pnpm smoke    # the Docker setup; needs port 3000 free
 ```
 
