@@ -43,7 +43,7 @@ docker compose -f compose.yaml -f compose.mac-usb.yaml up --build
 Hold the top right corner of the start screen for 3 seconds, then enter `STAFF_PIN`. It shows the camera, battery, storage and newest photos, and has **Test shot** and **Reconnect camera**.
 
 - **Camera** tab: aperture, ISO, shutter (up to 1/250, the fastest that works with flash) and brightness. Brightness is added by the app to what guests see and save, never to the original
-- **Filters** tab: up to 8 custom filters, previewed on the newest photo. Guests see them after the built-in ones
+- **Filters** tab: up to 8 custom filters, with a Fujifilm-style white balance shift (red, green, blue, -9 to +9), previewed on the newest photo. Guests see them after the built-in ones
 
 Changes reach guests after **Save**. They are kept in `data/settings.json`.
 

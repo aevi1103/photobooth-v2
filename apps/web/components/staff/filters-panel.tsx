@@ -14,13 +14,16 @@ import type { BoothSettings } from "@/lib/booth-settings";
 
 const MAX_FILTERS = 8;
 const SLIDERS = [
-  { key: "brightness", name: "Brightness", min: -100 },
-  { key: "contrast", name: "Contrast", min: -100 },
-  { key: "saturation", name: "Color", min: -100 },
-  { key: "warmth", name: "Warmth", min: -100 },
-  { key: "fade", name: "Fade", min: 0 },
-  { key: "vignette", name: "Dark edges", min: 0 },
-  { key: "grain", name: "Grain", min: 0 },
+  { key: "red", name: "WB Red", min: -9, max: 9, step: 1 },
+  { key: "green", name: "WB Green", min: -9, max: 9, step: 1 },
+  { key: "blue", name: "WB Blue", min: -9, max: 9, step: 1 },
+  { key: "warmth", name: "Warmth", min: -100, max: 100, step: 5 },
+  { key: "brightness", name: "Brightness", min: -100, max: 100, step: 5 },
+  { key: "contrast", name: "Contrast", min: -100, max: 100, step: 5 },
+  { key: "saturation", name: "Color", min: -100, max: 100, step: 5 },
+  { key: "fade", name: "Fade", min: 0, max: 100, step: 5 },
+  { key: "vignette", name: "Dark edges", min: 0, max: 100, step: 5 },
+  { key: "grain", name: "Grain", min: 0, max: 100, step: 5 },
 ] as const;
 
 type Props = {
@@ -75,7 +78,7 @@ export function FiltersPanel({ settings, photoId, onChange }: Props) {
         </ToggleGroup>
       </div>
       {selected ? (
-        <div className="grid gap-1">
+        <div className="grid">
           <div className="mb-2 flex items-center gap-3">
             <Label htmlFor="filter-name" className="text-lg">
               Name
@@ -97,7 +100,7 @@ export function FiltersPanel({ settings, photoId, onChange }: Props) {
               <Trash2 className="size-6" aria-hidden />
             </Button>
           </div>
-          {SLIDERS.map(({ key, name, min }) => (
+          {SLIDERS.map(({ key, name, min, max, step }) => (
             <div key={key} className="grid grid-cols-[7rem_1fr_3rem] items-center gap-3">
               <span id={`slider-${key}`} className="text-lg">
                 {name}
@@ -105,12 +108,13 @@ export function FiltersPanel({ settings, photoId, onChange }: Props) {
               <Slider
                 aria-labelledby={`slider-${key}`}
                 min={min}
-                step={5}
+                max={max}
+                step={step}
                 value={[selected[key]]}
                 onValueChange={(value) => change({ [key]: Array.isArray(value) ? value[0] : value })}
-                className="[&_[data-slot=slider-control]]:h-14 [&_[data-slot=slider-thumb]]:size-9"
+                className="[&_[data-slot=slider-control]]:h-12 [&_[data-slot=slider-thumb]]:size-9"
               />
-              <output className="text-right text-lg tabular-nums">{selected[key]}</output>
+              <output className="text-right text-lg tabular-nums">{min < 0 && selected[key] > 0 ? `+${selected[key]}` : selected[key]}</output>
             </div>
           ))}
         </div>

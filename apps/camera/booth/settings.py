@@ -24,6 +24,7 @@ ISOS = (
 CHOICES = {"shutter": SHUTTERS, "aperture": APERTURES, "iso": ISOS}
 
 Signed = Annotated[int, Field(ge=-100, le=100)]
+Shift = Annotated[int, Field(ge=-9, le=9)]  # the range of a Fujifilm white balance shift
 Amount = Annotated[int, Field(ge=0, le=100)]
 
 
@@ -48,6 +49,9 @@ class CustomFilter(BaseModel):
     contrast: Signed
     saturation: Signed
     warmth: Signed
+    red: Shift = 0
+    green: Shift = 0
+    blue: Shift = 0
     fade: Amount
     vignette: Amount
     grain: Amount

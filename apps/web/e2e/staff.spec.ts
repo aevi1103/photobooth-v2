@@ -172,9 +172,12 @@ test("a new filter and the brightness reach the guest's saved photo", async ({ p
   await page.getByLabel("Name").fill("");
   await expect(button(page, "Save")).toBeDisabled();
   await page.getByLabel("Name").fill("Party");
+  await slide(page, "Red", 2);
+  await slide(page, "Blue", 4, "ArrowLeft");
   await slide(page, "Color", 1, "Home"); // no color
   await button(page, "Save").click();
   await expect(button(page, "Save")).toHaveCount(0);
+  expect((await settings(request)).filters).toMatchObject([{ name: "Party", red: 2, green: 0, blue: -4 }]);
   await tab(page, "Camera").click();
   for (let i = 0; i < 4; i++) await button(page, "Brightness: brighter").click();
   await button(page, "Save").click();

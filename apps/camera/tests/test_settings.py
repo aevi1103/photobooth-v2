@@ -10,7 +10,7 @@ from booth.settings import Exposure, Settings, SettingsStore
 
 SOFT = {
     "id": "custom-0a1b2c3d", "name": "Soft", "brightness": 10, "contrast": -20, "saturation": 5,
-    "warmth": 30, "fade": 15, "vignette": 20, "grain": 0,
+    "warmth": 30, "red": 2, "green": 0, "blue": -4, "fade": 15, "vignette": 20, "grain": 0,
 }  # fmt: skip
 
 
@@ -97,6 +97,7 @@ def test_exposure_cannot_change_during_a_photo(client, booth):
         {"filters": [{**SOFT, "name": "  "}]},
         {"filters": [{**SOFT, "name": "x" * 13}]},
         {"filters": [{**SOFT, "contrast": 1000}]},
+        {"filters": [{**SOFT, "red": 10}]},
         {"filters": [SOFT, SOFT]},
         {"filters": [{**SOFT, "id": f"custom-0000000{i}"} for i in range(9)]},
     ],
@@ -105,6 +106,13 @@ def test_refuses_bad_settings(client, change):
     before = current(client)
     assert client.put("/settings", json={**before, **change}).status_code == 422
     assert current(client) == before
+
+
+def test_filters_saved_before_white_balance_existed_still_load(store):
+    old = {key: value for key, value in SOFT.items() if key not in ("red", "green", "blue")}
+    (store.root / "settings.json").write_text(json.dumps({"filters": [old]}))
+    [loaded] = SettingsStore(store.root).load().filters
+    assert (loaded.name, loaded.red, loaded.green, loaded.blue) == ("Soft", 0, 0, 0)
 
 
 @pytest.mark.parametrize("damaged", ["{", '{"brightness": 900}'])

@@ -29,6 +29,15 @@ test("each slider does what its name says", () => {
   expect(toLook({ ...newFilter([]), vignette: 100, grain: 100 })).toMatchObject({ vignette: 0.6, grain: 0.2 });
 });
 
+test("white balance shifts one color at a time, like a Fujifilm recipe", () => {
+  const recipe = custom({ red: 9, blue: -9 });
+  expect(recipe[0] / skin[0]).toBeCloseTo(1.18);
+  expect(recipe[1]).toBeCloseTo(skin[1]);
+  expect(recipe[2] / skin[2]).toBeCloseTo(0.82);
+  expect(custom({ green: -5 })[1] / skin[1]).toBeCloseTo(0.9);
+  expect(spread(custom({ red: 9, saturation: -100 }))).toBeCloseTo(0); // black and white stays neutral
+});
+
 test("photo brightness works with every filter, and 0 leaves it alone", () => {
   for (const filter of FILTERS) {
     expect(withBrightness(filter, 0)).toBe(filter);
