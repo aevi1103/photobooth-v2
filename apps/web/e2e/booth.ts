@@ -1,0 +1,46 @@
+import { type APIRequestContext, test as base, expect, type Page } from "@playwright/test";
+
+export const BOOTHS = 3;
+
+export const booth = (index: number) => ({
+  web: `http://localhost:${3010 + index}`,
+  camera: `http://127.0.0.1:${8010 + index}`,
+  data: `test-results/data-${index}`,
+});
+
+/** The booth that belongs to the worker running this test. */
+export const mine = () => booth(base.info().parallelIndex);
+
+export const test = base.extend({
+  baseURL: async ({}, provide) => provide(mine().web),
+});
+
+export const simulate = async (request: APIRequestContext, mode: string) =>
+  expect((await request.post(`${mine().camera}/simulate`, { data: { mode } })).status()).toBe(204);
+
+export const status = async (request: APIRequestContext) => (await request.get(`${mine().camera}/status`)).json();
+
+export const photos = async (request: APIRequestContext) => (await request.get(`${mine().camera}/photos?limit=1`)).json();
+
+export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+/** Everything fits without scrolling and every button is large enough for a finger. */
+export async function expectFits(page: Page, minimum = 64) {
+  const problems = await page.evaluate((minimum) => {
+    const root = document.scrollingElement!;
+    const found = [];
+    if (root.scrollHeight > innerHeight || root.scrollWidth > innerWidth) found.push("page scrolls");
+    for (const element of document.querySelectorAll("button")) {
+      const box = element.getBoundingClientRect();
+      const outside = box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight;
+      if (box.height < minimum || box.width < minimum || outside) {
+        found.push(`${element.textContent} ${JSON.stringify(box)}`);
+      }
+    }
+    return found;
+  }, minimum);
+  expect(problems).toEqual([]);
+}
+
+export const reviewing = (page: Page) =>
+  expect(page.getByRole("heading", { name: "Pick a filter" })).toBeVisible({ timeout: 15_000 });

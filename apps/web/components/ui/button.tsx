@@ -28,6 +28,7 @@ const buttonVariants = cva(
         "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-3",
         "icon-sm": "size-8",
         "icon-lg": "size-10",
+        touch: "h-20 min-w-20 gap-3 px-10 text-2xl [&_svg:not([class*='size-'])]:size-7",
       },
     },
     defaultVariants: {

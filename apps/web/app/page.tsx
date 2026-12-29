@@ -1,1 +1,5 @@
-export default function Page() { return <main>Photo Booth</main>; }
+import { Booth } from "@/components/booth/booth";
+
+export default function Page() {
+  return <Booth />;
+}
