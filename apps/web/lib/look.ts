@@ -1,6 +1,36 @@
-import { chain, contrast, FILTERS, lift, type Look, saturation, tint } from "./filters";
+import { chain, contrast, FILTERS, lift, type Look, saturation, sepia, tint } from "./filters";
 
-/** Made by staff. Sliders run from -100 to 100; fade, vignette and grain from 0; red, green and blue from -9 to 9. */
+/** Blue leans to cyan and red loses some green, for Classic Chrome. Each row adds up to 1, so gray stays gray. */
+const chromeColors = [1.04, -0.02, -0.02, 0, 0, 0.94, 0.06, 0, 0, 0.06, 0.94, 0];
+
+/**
+ * The X-T3's film simulations. shortcut: estimates by eye, not Fujifilm's own tables;
+ * replace the rows with values measured from camera JPEGs if a film looks wrong.
+ */
+export const FILMS = {
+  "as-shot": { name: "Provia/Standard", rows: chain(), highlight: 0, shadow: 0 },
+  velvia: { name: "Velvia/Vivid", rows: chain(saturation(1.4), contrast(1.08)), highlight: 0, shadow: 1 },
+  astia: { name: "Astia/Soft", rows: chain(saturation(1.12), tint(1.01, 1, 1)), highlight: -1, shadow: 0 },
+  "classic-chrome": { name: "Classic Chrome", rows: chain(saturation(0.75), chromeColors), highlight: 0, shadow: 1 },
+  "pro-neg-hi": { name: "PRO Neg. Hi", rows: chain(saturation(0.9), contrast(1.04)), highlight: 0, shadow: 0 },
+  "pro-neg-std": { name: "PRO Neg. Std", rows: chain(saturation(0.85), contrast(0.96)), highlight: -1, shadow: -1 },
+  eterna: { name: "Eterna/Cinema", rows: chain(saturation(0.7), contrast(0.88)), highlight: -1, shadow: -1 },
+  acros: { name: "Acros", rows: chain(saturation(0), contrast(1.06)), highlight: 0, shadow: 1 },
+  monochrome: { name: "Monochrome", rows: chain(saturation(0)), highlight: 0, shadow: 0 },
+  sepia: { name: "Sepia", rows: sepia, highlight: 0, shadow: 0 },
+};
+
+/** Compared with the camera's automatic white balance under flash, which is close to daylight. Also estimates. */
+export const WHITE_BALANCES = {
+  auto: { name: "Auto", rows: chain() },
+  daylight: { name: "Daylight", rows: tint(1.02, 1, 0.97) },
+  shade: { name: "Shade", rows: tint(1.1, 1, 0.82) },
+  incandescent: { name: "Incandescent", rows: tint(0.78, 1, 1.3) },
+};
+
+export const CHROME = { off: { name: "Off", amount: 0 }, weak: { name: "Weak", amount: 0.5 }, strong: { name: "Strong", amount: 1 } };
+
+/** Made by staff, checked by apps/camera/booth/settings.py. */
 export type CustomFilter = {
   id: string;
   name: string;
@@ -11,13 +41,21 @@ export type CustomFilter = {
   red: number;
   green: number;
   blue: number;
+  film: keyof typeof FILMS;
+  dynamic_range: 100 | 200 | 400;
+  chrome: keyof typeof CHROME;
+  wb: keyof typeof WHITE_BALANCES;
+  highlight: number;
+  shadow: number;
+  sharpness: number;
+  noise: number;
   fade: number;
   vignette: number;
   grain: number;
 };
 export type BoothLook = { brightness: number; filters: CustomFilter[] };
 
-export const NEUTRAL = {
+export const NEUTRAL: Omit<CustomFilter, "id" | "name"> = {
   brightness: 0,
   contrast: 0,
   saturation: 0,
@@ -25,6 +63,14 @@ export const NEUTRAL = {
   red: 0,
   green: 0,
   blue: 0,
+  film: "as-shot",
+  dynamic_range: 100,
+  chrome: "off",
+  wb: "auto",
+  highlight: 0,
+  shadow: 0,
+  sharpness: 0,
+  noise: 0,
   fade: 0,
   vignette: 0,
   grain: 0,
@@ -45,10 +91,13 @@ export function toLook(filter: CustomFilter): Look {
   const warmth = filter.warmth / 500;
   const fade = filter.fade / 100;
   const keep = 1 - 0.25 * fade;
+  const film = FILMS[filter.film];
   return {
     rows: chain(
       gain(filter.brightness),
+      WHITE_BALANCES[filter.wb].rows,
       tint(shift(filter.red), shift(filter.green), shift(filter.blue)),
+      film.rows,
       contrast(1 + filter.contrast / 170),
       saturation(1 + filter.saturation / 100),
       tint(1 + warmth, 1, 1 - warmth),
@@ -57,6 +106,14 @@ export function toLook(filter: CustomFilter): Look {
     ),
     vignette: (filter.vignette / 100) * 0.6,
     grain: (filter.grain / 100) * 0.2,
+    tone: {
+      highlight: filter.highlight + film.highlight,
+      shadow: filter.shadow + film.shadow,
+      range: { 100: 0, 200: 0.5, 400: 1 }[filter.dynamic_range],
+    },
+    chrome: CHROME[filter.chrome].amount,
+    sharpness: filter.sharpness,
+    noise: filter.noise,
   };
 }
 

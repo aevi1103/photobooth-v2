@@ -9,6 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "cn";
 import type { BoothSettings, Choices } from "@/lib/booth-settings";
 
 const POLL_MS = 3_000;
@@ -112,6 +113,7 @@ export function Dashboard({ onSignedOut, onLeave }: { onSignedOut: () => void; o
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [unreachable, setUnreachable] = useState(false);
   const [working, setWorking] = useState(false);
+  const [tab, setTab] = useState("photos");
   const settings = useSettings(onSignedOut);
   const { draft, choices, load } = settings;
 
@@ -173,35 +175,37 @@ export function Dashboard({ onSignedOut, onLeave }: { onSignedOut: () => void; o
           Back to booth
         </Button>
       </header>
-      <div className="grid min-h-0 grid-cols-[minmax(20rem,1fr)_2.4fr] gap-6">
-        <section className="flex min-h-0 flex-col gap-4 overflow-y-auto">
-          <div className="aspect-3/2 w-full shrink-0">
-            <Preview />
-          </div>
-          {status && (
-            <dl>
-              <Fact name="Camera">
-                <span className={connected ? undefined : "text-destructive"}>{connected ? "Connected" : "Not connected"}</span>
-              </Fact>
-              <Fact name="Battery">{status.battery === null ? "Unknown" : `${status.battery}%`}</Fact>
-              <Fact name="Free storage">{(status.free_bytes / 1e9).toFixed(0)} GB</Fact>
-              <Fact name="Photos">{status.photo_count}</Fact>
-            </dl>
-          )}
-          {problems.map((problem) => (
-            <Alert key={String(problem)} variant="destructive">
-              <TriangleAlert />
-              <AlertTitle className="text-base">{problem}</AlertTitle>
-            </Alert>
-          ))}
-          {status?.last_error && (
-            <Alert>
-              <AlertTitle className="text-base">Last error, {time(status.last_error.at)}</AlertTitle>
-              <AlertDescription className="text-base">{status.last_error.message}</AlertDescription>
-            </Alert>
-          )}
-        </section>
-        <Tabs defaultValue="photos" className="min-h-0 gap-4">
+      <div className={cn("grid min-h-0 gap-6", tab !== "filters" && "grid-cols-[minmax(20rem,1fr)_2.4fr]")}>
+        {tab !== "filters" && ( // the filter settings need the whole width
+          <section className="flex min-h-0 flex-col gap-4 overflow-y-auto">
+            <div className="aspect-3/2 w-full shrink-0">
+              <Preview />
+            </div>
+            {status && (
+              <dl>
+                <Fact name="Camera">
+                  <span className={connected ? undefined : "text-destructive"}>{connected ? "Connected" : "Not connected"}</span>
+                </Fact>
+                <Fact name="Battery">{status.battery === null ? "Unknown" : `${status.battery}%`}</Fact>
+                <Fact name="Free storage">{(status.free_bytes / 1e9).toFixed(0)} GB</Fact>
+                <Fact name="Photos">{status.photo_count}</Fact>
+              </dl>
+            )}
+            {problems.map((problem) => (
+              <Alert key={String(problem)} variant="destructive">
+                <TriangleAlert />
+                <AlertTitle className="text-base">{problem}</AlertTitle>
+              </Alert>
+            ))}
+            {status?.last_error && (
+              <Alert>
+                <AlertTitle className="text-base">Last error, {time(status.last_error.at)}</AlertTitle>
+                <AlertDescription className="text-base">{status.last_error.message}</AlertDescription>
+              </Alert>
+            )}
+          </section>
+        )}
+        <Tabs value={tab} onValueChange={setTab} className="min-h-0 min-w-0 gap-4">
           <div className="flex items-center gap-3">
             <TabsList className="mr-auto group-data-horizontal/tabs:h-[4.5rem]">
               {["Photos", "Camera", "Filters"].map((name) => (

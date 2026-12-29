@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { FILTERS } from "@/lib/filters";
-import { type CustomFilter, findFilter, NEUTRAL, newFilter, toLook, withBrightness } from "@/lib/look";
+import { type CustomFilter, FILMS, findFilter, NEUTRAL, newFilter, toLook, withBrightness } from "@/lib/look";
 
 /** What the shader does to one colour, without the vignette and grain. */
 const apply = (rows: readonly number[], rgb: number[]) =>
@@ -36,6 +36,29 @@ test("white balance shifts one color at a time, like a Fujifilm recipe", () => {
   expect(recipe[2] / skin[2]).toBeCloseTo(0.82);
   expect(custom({ green: -5 })[1] / skin[1]).toBeCloseTo(0.9);
   expect(spread(custom({ red: 9, saturation: -100 }))).toBeCloseTo(0); // black and white stays neutral
+});
+
+test("Shade warms the photo and Incandescent cools it", () => {
+  const warmth = ([r, , b]: number[]) => r / b;
+  expect(warmth(custom({ wb: "shade" }))).toBeGreaterThan(warmth(skin));
+  expect(warmth(custom({ wb: "incandescent" }))).toBeLessThan(warmth(skin));
+});
+
+test("every film simulation is its own look and keeps gray gray, except Sepia", () => {
+  const looks = Object.keys(FILMS).map((film) => custom({ film: film as CustomFilter["film"] }).map((v) => v.toFixed(3)).join());
+  expect(new Set(looks).size).toBe(looks.length);
+  for (const film of Object.keys(FILMS) as CustomFilter["film"][]) {
+    const gray = apply(toLook({ ...newFilter([]), film }).rows, [0.5, 0.5, 0.5]);
+    if (film !== "sepia") expect(spread(gray), film).toBeLessThan(0.03);
+  }
+  expect(spread(custom({ film: "acros" }))).toBeCloseTo(0);
+  expect(spread(custom({ film: "classic-chrome" }))).toBeLessThan(spread(skin));
+  expect(spread(custom({ film: "velvia" }))).toBeGreaterThan(spread(skin));
+});
+
+test("the tone settings of the film and the recipe add up", () => {
+  const { tone } = toLook({ ...newFilter([]), film: "classic-chrome", highlight: -2, shadow: 1, dynamic_range: 400 });
+  expect(tone).toEqual({ highlight: -2, shadow: 1 + FILMS["classic-chrome"].shadow, range: 1 });
 });
 
 test("photo brightness works with every filter, and 0 leaves it alone", () => {

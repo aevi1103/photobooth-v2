@@ -60,6 +60,82 @@ test("filters change the photo and Original does not", async ({ page }) => {
   expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThanOrEqual(2);
 });
 
+/** Draws a gray ramp, a hard edge and a red patch with one look, and reads them back. */
+function measure(page: Page, look: object) {
+  return page.evaluate(async (look) => {
+    const load = (name: string) => import(`/__render/${name}`);
+    const { createRenderer } = await load("render");
+    const source = new OffscreenCanvas(1100, 300);
+    const context = source.getContext("2d")!;
+    for (let i = 0; i <= 10; i++) {
+      context.fillStyle = `rgb(${i * 25.5}, ${i * 25.5}, ${i * 25.5})`;
+      context.fillRect(i * 100, 0, 100, 100);
+    }
+    context.fillStyle = "rgb(100, 100, 100)";
+    context.fillRect(0, 100, 550, 100);
+    context.fillStyle = "rgb(130, 130, 130)";
+    context.fillRect(550, 100, 550, 100);
+    context.fillStyle = "rgb(200, 30, 30)";
+    context.fillRect(0, 200, 1100, 100);
+    const canvas = document.createElement("canvas");
+    const renderer = createRenderer(canvas);
+    const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
+    renderer.draw(source.transferToImageBitmap(), { rows: identity, vignette: 0, grain: 0, ...look });
+    const out = new OffscreenCanvas(1100, 300).getContext("2d")!;
+    out.drawImage(canvas, 0, 0);
+    const at = (x: number, y: number) => out.getImageData(x, y, 1, 1).data[0];
+    const result = {
+      ramp: Array.from({ length: 11 }, (_, i) => at(i * 100 + 50, 50)),
+      edge: at(550, 150) - at(549, 150),
+      red: at(500, 250),
+    };
+    renderer.destroy();
+    return result;
+  }, look);
+}
+
+test("highlight, shadow and dynamic range bend only their part of the photo", async ({ page }) => {
+  await openRenderer(page);
+  const plain = await measure(page, {});
+  plain.ramp.forEach((value, i) => expect(Math.abs(value - i * 25.5)).toBeLessThanOrEqual(1));
+  const tone = (change: object) => measure(page, { tone: { highlight: 0, shadow: 0, range: 0, ...change } });
+  const highlight = await tone({ highlight: -2 });
+  expect(highlight.ramp[7]).toBeLessThan(plain.ramp[7] - 5);
+  expect(Math.abs(highlight.ramp[1] - plain.ramp[1])).toBeLessThanOrEqual(2);
+  const shadow = await tone({ shadow: 1 });
+  expect(shadow.ramp[3]).toBeLessThan(plain.ramp[3] - 2);
+  expect(Math.abs(shadow.ramp[9] - plain.ramp[9])).toBeLessThanOrEqual(2);
+  const range = await tone({ range: 1 });
+  expect(range.ramp[9]).toBeLessThan(plain.ramp[9] - 5);
+  expect(Math.abs(range.ramp[5] - plain.ramp[5])).toBeLessThanOrEqual(1);
+  // Even the strongest mix never turns a brighter part darker than a darker one.
+  for (const extreme of [{ highlight: 4, shadow: 5, range: 1 }, { highlight: -3, shadow: -3, range: 1 }]) {
+    const { ramp } = await tone(extreme);
+    expect([...ramp].sort((a, b) => a - b)).toEqual(ramp);
+  }
+});
+
+test("dynamic range brings back highlights that extra exposure would lose", async ({ page }) => {
+  await openRenderer(page);
+  const rows = [1.2, 0, 0, 0, 0, 1.2, 0, 0, 0, 0, 1.2, 0];
+  const lost = await measure(page, { rows });
+  const kept = await measure(page, { rows, tone: { highlight: 0, shadow: 0, range: 1 } });
+  expect(lost.ramp[10] - lost.ramp[9]).toBe(0);
+  expect(kept.ramp[10] - kept.ramp[9]).toBeGreaterThan(3);
+});
+
+test("sharpness, noise reduction and color chrome", async ({ page }) => {
+  await openRenderer(page);
+  const plain = await measure(page, {});
+  expect((await measure(page, { sharpness: 4 })).edge).toBeGreaterThan(plain.edge + 5);
+  expect((await measure(page, { sharpness: -4 })).edge).toBeLessThan(plain.edge - 5);
+  expect((await measure(page, { noise: 4 })).edge).toBeLessThan(plain.edge);
+  expect((await measure(page, { noise: -4 })).edge).toBeGreaterThan(plain.edge);
+  const chrome = await measure(page, { chrome: 1 });
+  expect(chrome.red).toBeLessThan(plain.red - 10); // deeper color
+  expect(chrome.ramp).toEqual(plain.ramp); // gray stays
+});
+
 test("a full-size photo stays large enough to print", async ({ page }) => {
   await openRenderer(page);
   const [result] = await render(page, { width: 6240, height: 4160, filters: ["warm"] });

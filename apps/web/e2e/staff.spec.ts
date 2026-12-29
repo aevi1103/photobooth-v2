@@ -118,8 +118,8 @@ test("returns to the booth after a minute without a touch", async ({ page }) => 
 
 const tab = (page: Page, name: string) => page.getByRole("tab", { name });
 const slide = (page: Page, name: string, times: number, key = "ArrowRight") =>
-  page.getByRole("slider", { name }).press(key).then(async () => {
-    for (let i = 1; i < times; i++) await page.getByRole("slider", { name }).press(key);
+  page.getByRole("slider", { name, exact: true }).press(key).then(async () => {
+    for (let i = 1; i < times; i++) await page.getByRole("slider", { name, exact: true }).press(key);
   });
 
 /** The average brightness of the middle of a saved photo. */
@@ -153,6 +153,96 @@ test("changes the camera settings, and Undo drops unsaved ones", async ({ page, 
   });
 });
 
+const slider = (page: Page, name: string) => page.getByRole("slider", { name, exact: true });
+const box = (page: Page, name: string) => page.getByRole("textbox", { name: `${name} value`, exact: true });
+
+async function pick(page: Page, name: string, option: string) {
+  await page.getByRole("combobox", { name, exact: true }).click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+}
+
+test("copies a whole Fujifilm recipe", async ({ page, request }) => {
+  await signIn(page);
+  await tab(page, "Filters").click();
+  await button(page, "Add filter").click();
+  await page.getByLabel("Name", { exact: true }).fill("Classic Kodak");
+  await pick(page, "Film Simulation", "Classic Chrome");
+  await pick(page, "Dynamic Range", "DR400");
+  await pick(page, "Grain Effect", "Strong");
+  await pick(page, "WB", "Shade");
+  for (const [name, value] of [
+    ["WB Red", "-1"],
+    ["WB Blue", "+2"],
+    ["Highlight", "-2"],
+    ["Shadow", "+1"],
+    ["Color", "+4"],
+    ["Sharpness", "-1"],
+    ["Noise Reduction/ High ISO NR", "-4"],
+    ["Exposure Compensation", "0.7"],
+  ]) {
+    await box(page, name).fill(value);
+    await box(page, name).press("Enter");
+  }
+  await button(page, "Save").click();
+  await expect(button(page, "Undo")).toHaveCount(0);
+  expect((await settings(request)).filters).toMatchObject([
+    {
+      name: "Classic Kodak", film: "classic-chrome", dynamic_range: 400, grain: 40, chrome: "off", wb: "shade",
+      red: -1, green: 0, blue: 2, highlight: -2, shadow: 1, saturation: 40, sharpness: -1, noise: -4, brightness: 35,
+    },
+  ]);
+  await page.screenshot({ path: "test-results/screens/recipe.png" });
+
+  await button(page, "Reset all").click();
+  await button(page, "Save").click();
+  await expect(button(page, "Undo")).toHaveCount(0);
+  expect((await settings(request)).filters).toMatchObject([
+    { name: "Classic Kodak", film: "as-shot", dynamic_range: 100, grain: 0, wb: "auto", blue: 0, noise: 0, brightness: 0 },
+  ]);
+});
+
+test("a typed value that is not valid is explained and never used", async ({ page }) => {
+  await signIn(page);
+  await tab(page, "Filters").click();
+  await button(page, "Add filter").click();
+  await box(page, "WB Red").fill("3");
+  await box(page, "WB Red").fill("12");
+  await expect(page.getByText("Use -9 to 9")).toBeVisible();
+  await expect(box(page, "WB Red")).toHaveAttribute("aria-invalid", "true");
+  await box(page, "WB Red").fill("1.5");
+  await expect(page.getByText("Use a whole number")).toBeVisible();
+  await box(page, "Shadow").focus();
+  await expect(box(page, "WB Red")).toHaveValue("+3"); // back to the last valid value
+  await expect(slider(page, "WB Red")).toHaveValue("3");
+});
+
+test.describe("on a touchscreen", () => {
+  test.use({ hasTouch: true });
+
+  test("a double tap or double click sets a slider back to 0", async ({ page }) => {
+    await signIn(page);
+    await tab(page, "Filters").click();
+    await button(page, "Add filter").click();
+    const track = page.locator("[data-slot=slider]").first();
+    const { x, y, width, height } = (await track.boundingBox())!;
+    const [right, middle] = [x + width * 0.9, y + height / 2];
+    await page.mouse.click(right, middle);
+    await expect(slider(page, "WB Red")).not.toHaveValue("0"); // one click only moves it
+    await page.waitForTimeout(500);
+    await page.mouse.dblclick(right, middle);
+    await expect(slider(page, "WB Red")).toHaveValue("0");
+    await page.waitForTimeout(500);
+    await page.touchscreen.tap(right, middle);
+    await expect(slider(page, "WB Red")).not.toHaveValue("0");
+    await page.waitForTimeout(500);
+    await page.touchscreen.tap(right, middle);
+    await page.touchscreen.tap(right, middle);
+    await expect(slider(page, "WB Red")).toHaveValue("0");
+    await page.waitForTimeout(300);
+    await expect(slider(page, "WB Red")).toHaveValue("0");
+  });
+});
+
 test("says so when settings cannot be saved", async ({ page }) => {
   await signIn(page);
   await tab(page, "Camera").click();
@@ -169,11 +259,11 @@ test("a new filter and the brightness reach the guest's saved photo", async ({ p
   await signIn(page);
   await tab(page, "Filters").click();
   await button(page, "Add filter").click();
-  await page.getByLabel("Name").fill("");
+  await page.getByLabel("Name", { exact: true }).fill("");
   await expect(button(page, "Save")).toBeDisabled();
-  await page.getByLabel("Name").fill("Party");
-  await slide(page, "Red", 2);
-  await slide(page, "Blue", 4, "ArrowLeft");
+  await page.getByLabel("Name", { exact: true }).fill("Party");
+  await slide(page, "WB Red", 2);
+  await slide(page, "WB Blue", 4, "ArrowLeft");
   await slide(page, "Color", 1, "Home"); // no color
   await button(page, "Save").click();
   await expect(button(page, "Undo")).toHaveCount(0);
@@ -228,9 +318,12 @@ for (const [width, height] of [
     await page.screenshot({ path: `test-results/screens/camera-${width}.png` });
     await tab(page, "Filters").click();
     for (let i = 0; i < 8; i++) await button(page, "Add filter").click();
+    await page.getByLabel("Name", { exact: true }).fill("Warm Portra 400X"); // the longest name allowed
     await slide(page, "Warmth", 10);
     await page.waitForTimeout(1_000);
     await expectFits(page);
+    await expect(page.getByLabel("Name", { exact: true })).toBeInViewport({ ratio: 1 }); // all settings without scrolling
+    await expect(box(page, "Dark edges")).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: `test-results/screens/filters-${width}.png` });
     await button(page, "Save").click();
     await expect(button(page, "Undo")).toHaveCount(0);
@@ -239,6 +332,8 @@ for (const [width, height] of [
     await reviewing(page);
     await page.waitForTimeout(800);
     await expectFits(page);
+    const longest = button(page, "Warm Portra 400X");
+    expect(await longest.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     await page.screenshot({ path: `test-results/screens/review-custom-${width}.png` });
   });
 }

@@ -129,7 +129,7 @@ export function Review({ id, filter, look, saving, canRetake, onPick, onRetake, 
                 key={value}
                 value={value}
                 variant="outline"
-                className="h-16 px-5 text-xl aria-pressed:bg-foreground aria-pressed:text-background"
+                className="h-16 min-w-0 px-3 text-xl whitespace-nowrap aria-pressed:bg-foreground aria-pressed:text-background"
               >
                 {name}
               </ToggleGroupItem>

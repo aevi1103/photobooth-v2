@@ -14,13 +14,56 @@ uniform vec4 filterRows[3];
 uniform float vignette;
 uniform float grain;
 uniform vec2 canvasSize;
+uniform vec3 tone; // highlight, shadow, dynamic range
+uniform float chrome;
+uniform vec2 detail; // sharpness, noise reduction
+
+vec3 at(vec2 offset) {
+  float scale = max(1.0, canvasSize.y / 2400.0); // the same look at preview and at full size
+  return texture2D(photo, vec2(uv.x, 1.0 - uv.y) + offset * scale / canvasSize).rgb;
+}
+
+vec3 withDetail(vec3 color) {
+  vec3 blurred = color;
+  vec3 smooth_ = color; // like blurred, but keeps edges
+  float weights = 1.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      if (x == 0 && y == 0) continue;
+      vec3 near = at(vec2(float(x), float(y)));
+      vec3 difference = near - color;
+      float weight = exp(-dot(difference, difference) * 40.0);
+      blurred += near;
+      smooth_ += near * weight;
+      weights += weight;
+    }
+  }
+  return color + (color - blurred / 9.0) * detail.x * 0.25 + (smooth_ / weights - color) * detail.y * 0.2;
+}
+
+vec3 withTone(vec3 x) {
+  x = max(x, 0.0);
+  if (tone.z > 0.0) {
+    // A soft shoulder: from the knee up, highlights are squeezed instead of cut off.
+    float knee = 1.0 - 0.35 * tone.z;
+    float top = (1.0 + 0.15 * tone.z - knee) / (1.0 - knee);
+    vec3 over = max(x - knee, 0.0) / (1.0 - knee);
+    x = min(x, knee) + (1.0 - knee) * over * (1.0 + over / (top * top)) / (1.0 + over);
+  }
+  x = min(x, 1.0);
+  return x + 0.15 * (tone.x * x * x * (1.0 - x) - tone.y * x * (1.0 - x) * (1.0 - x));
+}
+
 void main() {
-  vec3 color = texture2D(photo, vec2(uv.x, 1.0 - uv.y)).rgb;
-  color = clamp(vec3(
+  vec3 color = at(vec2(0.0));
+  if (detail != vec2(0.0)) color = withDetail(color);
+  color = withTone(vec3(
     dot(filterRows[0].xyz, color) + filterRows[0].w,
     dot(filterRows[1].xyz, color) + filterRows[1].w,
     dot(filterRows[2].xyz, color) + filterRows[2].w
-  ), 0.0, 1.0);
+  ));
+  float vivid = max(color.r, max(color.g, color.b)) - min(color.r, min(color.g, color.b));
+  color *= 1.0 - chrome * 0.25 * smoothstep(0.2, 0.8, vivid);
   color *= 1.0 - vignette * smoothstep(0.3, 0.85, distance(uv, vec2(0.5)));
   if (grain > 0.0) {
     // Grain cells scale with the canvas; mod keeps the sin hash precise on weaker GPUs.
@@ -106,6 +149,10 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.uniform4fv(uniform("filterRows"), look.rows);
       gl.uniform1f(uniform("vignette"), look.vignette);
       gl.uniform1f(uniform("grain"), look.grain);
+      const { highlight, shadow, range } = look.tone ?? { highlight: 0, shadow: 0, range: 0 };
+      gl.uniform3f(uniform("tone"), highlight, shadow, range);
+      gl.uniform1f(uniform("chrome"), look.chrome ?? 0);
+      gl.uniform2f(uniform("detail"), look.sharpness ?? 0, look.noise ?? 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       if (gl.getError() !== gl.NO_ERROR || gl.isContextLost()) throw new Error("Could not apply the photo filter.");
     },

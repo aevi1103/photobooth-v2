@@ -27,6 +27,8 @@ CHOICES = {"shutter": SHUTTERS, "aperture": APERTURES, "iso": ISOS}
 
 Signed = Annotated[int, Field(ge=-100, le=100)]
 Shift = Annotated[int, Field(ge=-9, le=9)]  # the range of a Fujifilm white balance shift
+Tone = Annotated[int, Field(ge=-2, le=4)]
+Step = Annotated[int, Field(ge=-4, le=4)]
 Amount = Annotated[int, Field(ge=0, le=100)]
 
 
@@ -45,8 +47,10 @@ class Exposure(BaseModel):
 
 
 class CustomFilter(BaseModel):
+    """Names and ranges follow Fujifilm recipes. Everything with a default was added later, so older filters still load."""
+
     id: Annotated[str, StringConstraints(pattern="^custom-[0-9a-f]{8}$")]
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12)]
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=16)]
     brightness: Signed
     contrast: Signed
     saturation: Signed
@@ -54,6 +58,16 @@ class CustomFilter(BaseModel):
     red: Shift = 0
     green: Shift = 0
     blue: Shift = 0
+    film: Literal[
+        "as-shot", "velvia", "astia", "classic-chrome", "pro-neg-hi", "pro-neg-std", "eterna", "acros", "monochrome", "sepia"
+    ] = "as-shot"
+    dynamic_range: Literal[100, 200, 400] = 100
+    chrome: Literal["off", "weak", "strong"] = "off"
+    wb: Literal["auto", "daylight", "shade", "incandescent"] = "auto"
+    highlight: Tone = 0
+    shadow: Tone = 0
+    sharpness: Step = 0
+    noise: Step = 0
     fade: Amount
     vignette: Amount
     grain: Amount

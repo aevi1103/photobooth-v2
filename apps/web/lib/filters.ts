@@ -57,7 +57,7 @@ export const lift = (r: number, g: number, b: number): Affine => [
 	1,
 	b,
 ];
-const sepia: Affine = [
+export const sepia: Affine = [
 	0.393, 0.769, 0.189, 0, 0.349, 0.686, 0.168, 0, 0.272, 0.534, 0.131, 0,
 ];
 
@@ -129,4 +129,15 @@ export const FILTERS = [
 	},
 ] as const;
 
-export type Look = { rows: readonly number[]; vignette: number; grain: number };
+export type Look = {
+	rows: readonly number[];
+	vignette: number;
+	grain: number;
+	/** Highlight and shadow in Fujifilm steps; range from 0 (DR100) to 1 (DR400). */
+	tone?: { highlight: number; shadow: number; range: number };
+	/** Color Chrome Effect, 0 to 1. */
+	chrome?: number;
+	/** Fujifilm steps, -4 to 4. */
+	sharpness?: number;
+	noise?: number;
+};

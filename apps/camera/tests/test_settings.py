@@ -11,6 +11,8 @@ from booth.settings import Exposure, Settings, SettingsStore
 SOFT = {
     "id": "custom-0a1b2c3d", "name": "Soft", "brightness": 10, "contrast": -20, "saturation": 5,
     "warmth": 30, "red": 2, "green": 0, "blue": -4, "fade": 15, "vignette": 20, "grain": 0,
+    "film": "classic-chrome", "dynamic_range": 400, "chrome": "weak", "wb": "shade", "highlight": -2, "shadow": 1,
+    "sharpness": -1, "noise": -4,
 }  # fmt: skip
 
 
@@ -95,9 +97,17 @@ def test_exposure_cannot_change_during_a_photo(client, booth):
         {"brightness": 101},
         {"filters": [{**SOFT, "id": "mono"}]},
         {"filters": [{**SOFT, "name": "  "}]},
-        {"filters": [{**SOFT, "name": "x" * 13}]},
+        {"filters": [{**SOFT, "name": "x" * 17}]},
         {"filters": [{**SOFT, "contrast": 1000}]},
         {"filters": [{**SOFT, "red": 10}]},
+        {"filters": [{**SOFT, "film": "kodachrome"}]},
+        {"filters": [{**SOFT, "dynamic_range": 300}]},
+        {"filters": [{**SOFT, "chrome": "maximum"}]},
+        {"filters": [{**SOFT, "wb": "candle"}]},
+        {"filters": [{**SOFT, "highlight": -3}]},
+        {"filters": [{**SOFT, "shadow": 5}]},
+        {"filters": [{**SOFT, "sharpness": 5}]},
+        {"filters": [{**SOFT, "noise": -5}]},
         {"filters": [SOFT, SOFT]},
         {"filters": [{**SOFT, "id": f"custom-0000000{i}"} for i in range(9)]},
     ],
@@ -108,11 +118,15 @@ def test_refuses_bad_settings(client, change):
     assert current(client) == before
 
 
-def test_filters_saved_before_white_balance_existed_still_load(store):
-    old = {key: value for key, value in SOFT.items() if key not in ("red", "green", "blue")}
+def test_filters_saved_before_the_recipe_settings_still_load(store):
+    first = ("id", "name", "brightness", "contrast", "saturation", "warmth", "fade", "vignette", "grain")
+    old = {key: SOFT[key] for key in first}
     (store.root / "settings.json").write_text(json.dumps({"filters": [old]}))
     [loaded] = SettingsStore(store.root, store.db).load().filters
-    assert (loaded.name, loaded.red, loaded.green, loaded.blue) == ("Soft", 0, 0, 0)
+    assert loaded.model_dump() == {
+        **old, "red": 0, "green": 0, "blue": 0, "film": "as-shot", "dynamic_range": 100, "chrome": "off", "wb": "auto",
+        "highlight": 0, "shadow": 0, "sharpness": 0, "noise": 0,
+    }  # fmt: skip
 
 
 def test_settings_file_from_before_the_database_is_imported_once(store):
