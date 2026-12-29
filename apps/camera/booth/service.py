@@ -1,0 +1,232 @@
+"""Takes photos without losing one or firing twice for the same press."""
+
+import logging
+import threading
+import uuid
+from datetime import UTC, datetime
+from typing import NoReturn
+
+from .camera import Camera, CameraError, CameraInfo
+from .store import Photo, PhotoStore, jpeg_size
+
+log = logging.getLogger(__name__)
+
+IDLE_SECONDS = 5
+
+
+class BoothError(Exception):
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+
+
+class Booth:
+    def __init__(self, camera: Camera, store: PhotoStore):
+        self.camera = camera
+        self.store = store
+        self._capturing = threading.Lock()  # one photo at a time; a second press is refused
+        self._usb = threading.Lock()  # held for every camera call; a press waits for it
+        self._stopping = threading.Event()
+        self._info: CameraInfo | None = None  # None while disconnected
+        self._model = ""
+        self._last_error: dict | None = None
+        self._last_shot: tuple[str, str] | None = None  # photo id and its path, until deleted from the camera
+        self._skipped: set[str] = set()  # files on the camera that are not usable photos
+
+    # --- background check ---
+
+    def start(self) -> None:
+        threading.Thread(target=self._run, daemon=True, name="camera-check").start()
+
+    def stop(self) -> None:
+        self._stopping.set()
+        with self._usb:
+            self.camera.close()
+
+    def _run(self) -> None:
+        while not self._stopping.is_set():
+            try:
+                self.idle_check()
+            except Exception:
+                log.exception("camera check failed")
+            self._stopping.wait(IDLE_SECONDS)
+
+    def idle_check(self) -> None:
+        """Reconnect after a drop and collect stranded photos. Never fires."""
+        if self._capturing.locked() or not self._usb.acquire(blocking=False):
+            return
+        try:
+            if self._stopping.is_set():
+                return
+            if self._info is None:
+                self._connect()
+            else:
+                self._info = self.camera.check()
+            self._collect()
+        except CameraError as error:
+            self._disconnected(error)
+        except OSError as error:
+            self._note("storage_low", f"The photo could not be written to disk: {error}")
+        finally:
+            self._usb.release()
+
+    # --- commands ---
+
+    def capture(self, id: str, kind: str = "guest") -> Photo:
+        photo = self.store.get(id)
+        if photo and photo.state == "saved":
+            return photo
+        if photo is None and not self.store.has_space():
+            self._fail("storage_low", "Storage is almost full. Free some space before taking more photos.")
+        if not self._capturing.acquire(blocking=False):
+            raise BoothError("busy", "A photo is already being taken.")
+        try:
+            with self._usb:
+                return self._capture(id, kind)
+        except CameraError as error:
+            if error.code != "not_fired":
+                self._info = None
+            self._fail(error.code, str(error))
+        except OSError as error:
+            self._fail("storage_low", f"The photo could not be written to disk: {error}")
+        finally:
+            self._capturing.release()
+
+    def reconnect(self) -> None:
+        if not self._capturing.acquire(blocking=False):
+            raise BoothError("busy", "A photo is being taken.")
+        try:
+            with self._usb:
+                self._connect()
+        except CameraError as error:
+            self._disconnected(error)
+            raise BoothError(error.code, str(error)) from error
+        finally:
+            self._capturing.release()
+
+    def status(self) -> dict:
+        """Uses only remembered values, so it answers at once during a capture."""
+        info = self._info
+        return {
+            "connected": info is not None,
+            "busy": self._capturing.locked(),
+            "model": self._model,
+            "battery": info.battery if info else None,
+            "warnings": info.warnings if info else [],
+            "simulated": self.camera.simulated,
+            "free_bytes": self.store.free_bytes(),
+            "storage_low": not self.store.has_space(),
+            "photo_count": self.store.count(),
+            "last_error": self._last_error,
+        }
+
+    # --- steps; all of these run with the USB lock held ---
+
+    def _capture(self, id: str, kind: str) -> Photo:
+        if self._info is None:
+            self._connect()
+        self._collect()  # from here on, any new file on the camera belongs to this press
+        photo = self.store.get(id)
+        if photo and photo.state == "saved":
+            return photo
+        if photo:
+            self._lost(id)
+        already_there = set(self.camera.list_files())
+        self.store.begin(id, kind)
+        try:
+            path = self.camera.fire()
+        except CameraError as error:
+            if error.code == "raw_mode":
+                raise
+            path = self._find_new_file(already_there, error)
+        self._last_shot = (id, path)
+        try:
+            photo = self._save(id, path)
+        except (CameraError, ValueError) as error:
+            log.warning("download of %s failed, reconnecting: %s", path, error)
+            photo = self._save_after_reconnect(id, path)
+        self._delete(path)
+        return photo
+
+    def _find_new_file(self, already_there: set[str], error: CameraError) -> str:
+        """The shutter may have worked even though firing reported an error."""
+        if error.code == "offline":
+            self._connect()
+        new = [path for path in self.camera.list_files() if path not in already_there]
+        if not new:
+            raise error
+        return new[0]
+
+    def _save(self, id: str, path: str) -> Photo:
+        return self.store.save_original(id, self.camera.download(path))
+
+    def _save_after_reconnect(self, id: str, path: str) -> Photo:
+        self._connect()  # if this fails, the idle check collects the photo later
+        try:
+            if path in self.camera.list_files():
+                return self._save(id, path)
+        except ValueError as error:
+            log.error("photo %s is damaged on the camera: %s", id, error)
+        self._lost(id)
+
+    def _lost(self, id: str) -> NoReturn:
+        self.store.mark_lost(id)
+        self._fail("lost", "The photo could not be recovered from the camera.")
+
+    def _collect(self) -> None:
+        """Save photos still on the camera: a stranded guest photo, or someone pressing its own button."""
+        for path in self.camera.list_files():
+            if path in self._skipped:
+                continue
+            id, last_path = self._last_shot or (None, None)
+            try:
+                data = self.camera.download(path)
+                if path == last_path and self.store.get(id).state == "saved":
+                    if self.store.original_path(id).read_bytes() != data:
+                        self._save_recovered(data)
+                elif path == last_path:
+                    self.store.save_original(id, data)
+                else:
+                    self._save_recovered(data)
+            except (CameraError, ValueError) as error:
+                if isinstance(error, CameraError) and error.code != "download_failed":
+                    raise
+                log.warning("leaving %s on the camera: %s", path, error)
+                self._skipped.add(path)
+                continue
+            self._delete(path)
+
+    def _save_recovered(self, data: bytes) -> None:
+        jpeg_size(data)  # refuse a video or damaged file before making a record for it
+        id = str(uuid.uuid4())
+        self.store.begin(id, "recovered")
+        self.store.save_original(id, data)
+
+    def _delete(self, path: str) -> None:
+        try:
+            self.camera.delete(path)
+        except CameraError as error:
+            log.warning("%s is saved but still on the camera: %s", path, error)
+            return
+        if self._last_shot and self._last_shot[1] == path:
+            self._last_shot = None
+
+    def _connect(self) -> None:
+        self._info = None
+        self._skipped.clear()
+        self.camera.close()
+        self._info = self.camera.connect()
+        self._model = self._info.model
+
+    def _disconnected(self, error: CameraError) -> None:
+        if self._info is not None or self._last_error is None or self._last_error["code"] != error.code:
+            self._note(error.code, str(error))
+        self._info = None
+
+    def _note(self, code: str, message: str) -> None:
+        log.warning("%s: %s", code, message)
+        self._last_error = {"code": code, "message": message, "at": datetime.now(UTC).isoformat()}
+
+    def _fail(self, code: str, message: str) -> NoReturn:
+        self._note(code, message)
+        raise BoothError(code, message)

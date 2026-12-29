@@ -1,0 +1,134 @@
+"""HTTP API. Only the web app may call it; browsers are refused."""
+
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import FastAPI, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from .camera import SimulatedCamera
+from .service import Booth, BoothError
+from .store import Photo, PhotoStore
+
+MAX_UPLOAD = 30_000_000
+STATUS_CODES = {
+    "busy": 409,
+    "raw_mode": 409,
+    "lost": 410,
+    "not_fired": 502,
+    "download_failed": 502,
+    "offline": 503,
+    "storage_low": 507,
+}
+
+
+class CaptureRequest(BaseModel):
+    id: UUID
+    kind: Literal["guest", "staff"] = "guest"
+
+
+class SimulateRequest(BaseModel):
+    mode: Literal[SimulatedCamera.MODES]
+
+
+def problem(status: int, code: str, message: str) -> JSONResponse:
+    return JSONResponse({"code": code, "message": message}, status)
+
+
+NOT_FOUND = "There is no such photo."
+
+
+def create_app(booth: Booth) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(_):
+        booth.start()
+        yield
+        await run_in_threadpool(booth.stop)
+
+    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.middleware("http")
+    async def refuse_browsers(request: Request, call_next):
+        if "origin" in request.headers:
+            return problem(403, "forbidden", "Browsers may not call the camera service.")
+        return await call_next(request)
+
+    app.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "camera", "host.docker.internal"]
+    )
+
+    @app.exception_handler(BoothError)
+    def booth_error(_, error: BoothError):
+        return problem(STATUS_CODES[error.code], error.code, str(error))
+
+    @app.exception_handler(RequestValidationError)
+    def invalid(_, error: RequestValidationError):
+        return problem(422, "invalid", "The request is not valid.")
+
+    @app.get("/status")
+    def status() -> dict:
+        return booth.status()
+
+    @app.post("/capture")
+    def capture(request: CaptureRequest) -> Photo:
+        return booth.capture(str(request.id), request.kind)
+
+    @app.post("/reconnect")
+    def reconnect() -> dict:
+        booth.reconnect()
+        return booth.status()
+
+    @app.get("/photos")
+    def photos(limit: Annotated[int, Query(ge=1, le=100)] = 12) -> list[Photo]:
+        return booth.store.recent(limit)
+
+    @app.get("/photos/{id}/{version}")
+    def photo_file(id: UUID, version: Literal["original", "filtered"]):
+        store = booth.store
+        path = store.original_path(str(id)) if version == "original" else store.filtered_path(str(id))
+        if not path.exists():
+            return problem(404, "not_found", NOT_FOUND)
+        return FileResponse(path, media_type="image/jpeg")
+
+    @app.put("/photos/{id}/filtered")
+    async def save_filtered(id: UUID, filter: Annotated[str, Query(pattern="^[a-z]{1,20}$")], request: Request):
+        data = bytearray()
+        async for chunk in request.stream():
+            data += chunk
+            if len(data) > MAX_UPLOAD:
+                return problem(413, "too_large", "The photo is larger than 30 MB.")
+        try:
+            return await run_in_threadpool(booth.store.save_filtered, str(id), bytes(data), filter)
+        except KeyError:
+            return problem(404, "not_found", NOT_FOUND)
+        except ValueError:
+            return problem(415, "not_jpeg", "The file is not a complete JPEG.")
+
+    if booth.camera.simulated:
+
+        @app.post("/simulate", status_code=204)
+        def simulate(request: SimulateRequest) -> Response:
+            booth.camera.mode = request.mode
+            return Response(status_code=204)
+
+    return app
+
+
+def from_env() -> FastAPI:
+    kind = os.environ.get("BOOTH_CAMERA", "fake")
+    if kind == "fake":
+        camera = SimulatedCamera()
+    elif kind == "gphoto":
+        from .gphoto import GPhotoCamera
+
+        camera = GPhotoCamera()
+    else:
+        raise SystemExit(f"BOOTH_CAMERA must be fake or gphoto, not {kind!r}")
+    return create_app(Booth(camera, PhotoStore(Path(os.environ.get("BOOTH_DATA", "../../data")))))
