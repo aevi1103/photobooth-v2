@@ -8,7 +8,7 @@ It is for **paid events where guests use the booth without staff beside it**. Gu
 Success: a stranger can walk up, take a flash photo, choose a filter and finish without help, all through an event, with no lost photos.
 
 ## What you decided
-- New software project in `/Users/aevi/repo/3d-prints/photobooth-v2`; the old app and the printed case are out of scope
+- New software project in `/Users/aevi/repo/photobooth-v2`; the old app and the printed case are out of scope
 - Turborepo with two apps, both running in Docker
 - Web app: Next.js, TypeScript, shadcn/ui, Tailwind; filters are applied here
 - Camera service: Python
