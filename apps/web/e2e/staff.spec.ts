@@ -158,6 +158,7 @@ test("changes the camera settings, and Undo drops unsaved ones", async ({ page, 
   expect(await settings(request)).toEqual({
     exposure: { shutter: "1/100", aperture: "f/6.4", iso: "250" },
     brightness: 10,
+    countdown: 3,
     filters: [],
     hidden: [],
     event: { title: "", details: "", image: null },
@@ -453,11 +454,11 @@ test("the start screen shows the event in its theme", async ({ page, request }) 
   await expect(button(page, "Undo")).toHaveCount(0);
   expect((await settings(request)).theme).toEqual({ ...PLAIN, color: "#c70036" });
 
+  const image = page.locator("img");
   for (const [width, height] of [[1280, 800], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await expect(html).toHaveClass(/theme-color/);
-    const image = page.locator("img");
     await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1500);
     await expect(page.getByText("The Garden House")).toBeInViewport({ ratio: 1 });
     await expectFits(page);
@@ -467,6 +468,12 @@ test("the start screen shows the event in its theme", async ({ page, request }) 
   await expect(page.getByText("Ana & Ben")).toHaveCount(0); // only while waiting for a guest
   await reviewing(page);
   await page.screenshot({ path: "test-results/screens/review-rose.png" });
+  await button(page, "Done").click();
+  await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({ timeout: 15_000 });
+  await expect(image).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("timer")).toHaveText("Next photo in 5");
+  await page.screenshot({ path: "test-results/screens/done-event.png" });
+  await expect(button(page, "Touch to start")).toBeVisible({ timeout: 7_000 });
 });
 
 test("staff can pick any color", async ({ page, request }) => {
@@ -512,6 +519,41 @@ test("staff can pick any color", async ({ page, request }) => {
   await expect(start).toHaveCSS("color", "rgb(0, 0, 0)");
 });
 
+test("staff set the countdown, and guests hear it", async ({ page, request }) => {
+  await page.addInitScript(() => {
+    const heard: number[] = [];
+    Object.assign(window, { heard });
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (when) {
+      if (this.context.state === "running") heard.push(this.frequency.value);
+      start.call(this, when);
+    };
+  });
+  await signIn(page);
+  await tab(page, "Camera").click();
+  await expect(button(page, "Countdown: shorter")).toBeDisabled(); // 3 is the least
+  await button(page, "Countdown: longer").click();
+  await button(page, "Countdown: longer").click();
+  await expectFits(page);
+  await page.screenshot({ path: "test-results/screens/countdown-setting.png" });
+  await button(page, "Save").click();
+  await expect(button(page, "Undo")).toHaveCount(0);
+  expect((await settings(request)).countdown).toBe(5);
+
+  const before = (await status(request)).photo_count;
+  const look = page.waitForResponse("**/api/look");
+  await page.goto("/");
+  await look;
+  await button(page, "Touch to start").click();
+  await expect(page.getByRole("timer")).toHaveText("5");
+  expect((await status(request)).photo_count).toBe(before);
+  await reviewing(page);
+  const heard = await page.evaluate(() => (window as unknown as { heard: number[] }).heard);
+  expect(heard).toHaveLength(6); // one a second, then a higher one with the photo
+  expect(new Set(heard.slice(0, 5)).size).toBe(1);
+  expect(heard[5]).toBeGreaterThan(heard[0]);
+});
+
 test("a missing event image never blocks the start screen", async ({ page, request }) => {
   const event = { title: "Ana & Ben", details: "", image: "0b0e8c5a-6a39-4a52-9d9d-0a7c2f6f1a11" };
   const data = { ...(await settings(request)), event };
@@ -521,6 +563,9 @@ test("a missing event image never blocks the start screen", async ({ page, reque
   await expect(page.locator("img")).toHaveCount(0);
   await button(page, "Touch to start").click();
   await reviewing(page);
+  await button(page, "Done").click();
+  await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("img")).toHaveCount(0);
 });
 
 test("fonts, corners and text size reach the guests", async ({ page, request }) => {
@@ -584,6 +629,9 @@ for (const [heading_font, body_font] of [
     await button(page, "Touch to start").click();
     await reviewing(page);
     await shot("review");
+    await button(page, "Done").click();
+    await expect(page.getByRole("heading", { name: "Thank you!" })).toBeInViewport({ ratio: 1, timeout: 15_000 });
+    await shot("done");
     await signIn(page);
     for (const name of ["Camera", "Filters", "Event", "Theme"]) {
       await tab(page, name).click();

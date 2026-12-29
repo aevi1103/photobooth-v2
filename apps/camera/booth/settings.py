@@ -99,6 +99,7 @@ class Theme(BaseModel):
 class Settings(BaseModel):
     exposure: Exposure = Field(default_factory=Exposure)
     brightness: Signed = 0
+    countdown: Annotated[int, Field(ge=3, le=10)] = 3  # seconds before the photo
     filters: Annotated[list[CustomFilter], Field(max_length=20)] = []
     # Filters that guests do not get. The unfiltered photo ("none") cannot be hidden.
     hidden: Annotated[

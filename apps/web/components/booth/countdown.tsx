@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
+import { beep } from "@/lib/beep";
+import { useSecondsLeft } from "@/lib/use-seconds-left";
 
-export function Countdown({ onDone }: { onDone: () => void }) {
-  const [seconds, setSeconds] = useState(3);
-
-  useEffect(() => {
-    const timer = setTimeout(() => (seconds > 1 ? setSeconds(seconds - 1) : onDone()), 1_000);
-    return () => clearTimeout(timer);
-  }, [seconds, onDone]);
+export function Countdown({ from, onDone }: { from: number; onDone: () => void }) {
+  const shoot = useCallback(() => {
+    beep(1320, 0.5);
+    onDone();
+  }, [onDone]);
+  const seconds = useSecondsLeft(from, shoot);
+  useEffect(() => beep(880, 0.15), [seconds]);
 
   return (
     <div className="absolute inset-0 grid place-items-center">

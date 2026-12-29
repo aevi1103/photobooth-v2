@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { Countdown } from "@/components/booth/countdown";
+import { DoneScreen } from "@/components/booth/done-screen";
 import { MessageScreen } from "@/components/booth/message-screen";
 import { Preview } from "@/components/booth/preview";
 import { Review } from "@/components/booth/review";
@@ -17,7 +18,6 @@ import { useIdle } from "@/lib/use-idle";
 
 const HEALTH_MS = 3_000;
 const HOST_MS = 10_000;
-const DONE_MS = 5_000;
 const IDLE_MS = 45_000;
 
 const ANNOUNCEMENTS: Record<State["name"], string> = {
@@ -63,6 +63,7 @@ function useHealth(screen: State["name"], dispatch: (event: Event) => void) {
 
 const NOT_LOADED: GuestSettings = {
   brightness: 0,
+  countdown: 3,
   filters: [],
   hidden: [],
   event: { title: "", details: "", image: null },
@@ -103,13 +104,8 @@ export function Booth() {
     );
   }, [capturingId]);
 
-  useEffect(() => {
-    if (state.name !== "done") return;
-    const timer = setTimeout(() => dispatch({ type: "DONE_TIMEOUT" }), DONE_MS);
-    return () => clearTimeout(timer);
-  }, [state.name]);
-
   const countdownDone = useCallback(() => dispatch({ type: "COUNTDOWN_DONE" }), []);
+  const nextGuest = useCallback(() => dispatch({ type: "DONE_TIMEOUT" }), []);
   const saved = useCallback(() => dispatch({ type: "SAVED" }), []);
   const newId = () => crypto.randomUUID();
 
@@ -121,7 +117,7 @@ export function Booth() {
         <StartScreen event={look.event} onStart={() => dispatch({ type: "START", id: newId() })} />
       )}
 
-      {state.name === "countdown" && <Countdown onDone={countdownDone} />}
+      {state.name === "countdown" && <Countdown from={look.countdown} onDone={countdownDone} />}
 
       {state.name === "capturing" && (
         <div className="absolute inset-0 grid place-items-center">
@@ -144,7 +140,7 @@ export function Booth() {
         />
       )}
 
-      {state.name === "done" && <MessageScreen title="Thank you!" />}
+      {state.name === "done" && <DoneScreen image={look.event.image} onDone={nextGuest} />}
 
       {state.name === "failed" && (
         <MessageScreen title="Let's try that again">

@@ -85,9 +85,10 @@ test("a photo can be saved with a custom filter", async () => {
   expect(String(camera.mock.calls[0][0])).toMatch(/filter=custom-0a1b2c3d$/);
 });
 
-test("guests get the look, event and theme, not the camera settings", async () => {
+test("guests get the look, countdown, event and theme, not the camera settings", async () => {
   const shown = {
     brightness: 10,
+    countdown: 5,
     filters: [],
     hidden: ["mono"],
     event: { title: "Ana & Ben", details: "", image: null },

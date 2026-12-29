@@ -43,7 +43,8 @@ def current(client) -> dict:
 def test_defaults_and_choices(client):
     body = client.get("/settings").json()
     assert body["settings"] == {
-        "exposure": {"shutter": "1/125", "aperture": "f/5.6", "iso": "200"}, "brightness": 0, "filters": [], "hidden": [],
+        "exposure": {"shutter": "1/125", "aperture": "f/5.6", "iso": "200"}, "brightness": 0, "countdown": 3,
+        "filters": [], "hidden": [],
         "event": {"title": "", "details": "", "image": None}, "theme": {
             "color": "default", "mode": "dark", "heading_font": "figtree", "body_font": "inter", "radius": "medium",
             "text_size": "medium",
@@ -57,8 +58,8 @@ def test_defaults_and_choices(client):
 
 def test_settings_reach_the_camera_and_survive_a_restart(client, cam, store):
     new = {
-        "exposure": {"shutter": "1/60", "aperture": "f/8", "iso": "800"}, "brightness": 25, "filters": [SOFT],
-        "hidden": ["mono", SOFT["id"]], "event": {"title": "Ana & Ben", "details": "June 5\nGarden", "image": None},
+        "exposure": {"shutter": "1/60", "aperture": "f/8", "iso": "800"}, "brightness": 25, "countdown": 10,
+        "filters": [SOFT], "hidden": ["mono", SOFT["id"]], "event": {"title": "Ana & Ben", "details": "June 5\nGarden", "image": None},
         "theme": {
             "color": "#c70036", "mode": "light", "heading_font": "great-vibes", "body_font": "lora", "radius": "none",
             "text_size": "extra-large",
@@ -127,6 +128,9 @@ def test_exposure_cannot_change_during_a_photo(client, booth):
         {"event": {"title": "x" * 61}},
         {"event": {"details": "x" * 201}},
         {"event": {"image": "../status"}},
+        {"countdown": 2},
+        {"countdown": 11},
+        {"countdown": 3.5},
         {"theme": {"color": "beige"}},
         {"theme": {"color": "#fff"}},
         {"theme": {"color": "#c70036;"}},

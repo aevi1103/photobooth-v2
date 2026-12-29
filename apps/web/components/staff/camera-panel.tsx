@@ -8,19 +8,22 @@ import { FILTERS } from "@/lib/filters";
 import { withBrightness } from "@/lib/look";
 import type { BoothSettings, Choices } from "@/lib/booth-settings";
 
+const COUNTDOWN = [3, 4, 5, 6, 7, 8, 9, 10];
 const BRIGHTNESS = Array.from({ length: 21 }, (_, i) => (i - 10) * 10);
 
 type StepperProps<T> = {
   name: string;
   hint: string;
   value: T;
-  /** Darkest first. */
+  /** From `less` to `more`. */
   steps: T[];
+  less?: string;
+  more?: string;
   label?: (value: T) => string;
   onChange: (value: T) => void;
 };
 
-function Stepper<T>({ name, hint, value, steps, label = String, onChange }: StepperProps<T>) {
+function Stepper<T>({ name, hint, value, steps, less = "darker", more = "brighter", label = String, onChange }: StepperProps<T>) {
   const at = steps.indexOf(value);
   return (
     <div role="group" aria-label={name} className="flex items-center gap-3">
@@ -31,7 +34,7 @@ function Stepper<T>({ name, hint, value, steps, label = String, onChange }: Step
       <Button
         variant="secondary"
         className="size-16"
-        aria-label={`${name}: darker`}
+        aria-label={`${name}: ${less}`}
         disabled={at <= 0}
         onClick={() => onChange(steps[at - 1])}
       >
@@ -41,7 +44,7 @@ function Stepper<T>({ name, hint, value, steps, label = String, onChange }: Step
       <Button
         variant="secondary"
         className="size-16"
-        aria-label={`${name}: brighter`}
+        aria-label={`${name}: ${more}`}
         disabled={at === steps.length - 1}
         onClick={() => onChange(steps[at + 1])}
       >
@@ -59,7 +62,7 @@ type Props = {
 };
 
 export function CameraPanel({ settings, choices, photoId, onChange }: Props) {
-  const { exposure, brightness } = settings;
+  const { exposure, brightness, countdown } = settings;
   const look = useMemo(() => withBrightness(FILTERS[0], brightness), [brightness]);
   const expose = (change: Partial<BoothSettings["exposure"]>) =>
     onChange({ ...settings, exposure: { ...exposure, ...change } });
@@ -94,6 +97,15 @@ export function CameraPanel({ settings, choices, photoId, onChange }: Props) {
           steps={BRIGHTNESS}
           label={(value) => (value > 0 ? `+${value}` : String(value))}
           onChange={(value) => onChange({ ...settings, brightness: value })}
+        />
+        <Stepper
+          name="Countdown"
+          hint="Seconds, with beeps"
+          value={countdown}
+          steps={COUNTDOWN}
+          less="shorter"
+          more="longer"
+          onChange={(value) => onChange({ ...settings, countdown: value })}
         />
       </div>
       <div className="grid gap-3">

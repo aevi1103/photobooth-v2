@@ -43,13 +43,13 @@ docker compose -f compose.yaml -f compose.mac-usb.yaml up --build
 
 Hold the top right corner of the start screen for 3 seconds, then enter `STAFF_PIN`. It shows the camera, battery, storage and newest photos, and has **Test shot** and **Reconnect camera**.
 
-- **Camera** tab: aperture, ISO, shutter (up to 1/250, the fastest that works with flash) and brightness. Brightness is added by the app to what guests see and save, never to the original
+- **Camera** tab: aperture, ISO, shutter (up to 1/250, the fastest that works with flash) and brightness. Brightness is added by the app to what guests see and save, never to the original. The countdown before each photo (3 to 10 seconds) is here too; it beeps once a second through the computer's speakers
 - **Filters** tab: every filter with a preview on the newest photo. The checkbox decides whether guests can pick it at this event; Original is always on. Touch a row to open its preview and settings
   - Up to 20 custom filters with Fujifilm recipe settings (Film Simulation, Dynamic Range, Grain Effect, Color Chrome Effect, WB, Highlight, Shadow, Color, Sharpness, Noise Reduction, Exposure Compensation). Guests see them after the built-in ones and swipe sideways for more
   - Double-tap a slider to set it to 0, or type a value in its box. **Reset all** clears every setting of that filter
   - The looks are the app's own estimates, applied to the finished JPEG. They are not Fujifilm's processing. Keep the camera itself on Provia/Standard and Auto WB, or its look is added twice
 
-- **Event** tab: a title, details and an image (JPEG, PNG or WebP) for the start screen. With an image, the event covers the live picture until a guest touches the screen. Without one, the text goes over the live picture
+- **Event** tab: a title, details and an image (JPEG, PNG or WebP) for the start screen. With an image, the event covers the live picture until a guest touches the screen. Without one, the text goes over the live picture. The image is also on the thank you screen, which counts down 5 seconds to the next guest
 - **Theme** tab: dark or light, any main color (color picker, quick colors or a code like `#c70036`), corners, and for the guest screens the heading font, text font (Google Fonts) and text size. The fonts are downloaded when the app is built, so the booth needs no internet for them. Text on the main color turns black or white by itself, whichever is easier to read
 
 The staff screen closes after a minute without a touch or a key, and unsaved changes are dropped. Changes reach guests after **Save**. They are kept in the database.
@@ -59,7 +59,7 @@ The staff screen closes after a minute without a touch or a key, and unsaved cha
 | Where | What |
 |---|---|
 | `data/photos/` | The untouched full-size original of every photo, as a backup |
-| Database | A compressed copy of every photo (up to 3600x2400, made with ffmpeg) with the guest's filter; time, type and filter; camera settings, custom filters, the event with its image, and the theme |
+| Database | A compressed copy of every photo (up to 3600x2400, made with ffmpeg) with the guest's filter; time, type and filter; camera and countdown settings, custom filters, the event with its image, and the theme |
 
 Nothing is deleted automatically. Below 2 GB free, the booth stops taking photos.
 
