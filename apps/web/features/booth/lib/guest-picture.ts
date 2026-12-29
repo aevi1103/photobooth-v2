@@ -1,0 +1,65 @@
+import { PAPER } from "@/features/collage/constants/collage";
+import { drawCollage, loadTitleFont } from "@/features/collage/lib/collage";
+import {
+  type LookPicture,
+  loadPhotoPicture,
+  onlyNewLooks,
+} from "@/features/filters/lib/photo-picture";
+import { createRenderer, toJpeg } from "@/features/filters/lib/render";
+import { loadPhoto } from "@/lib/load-photo";
+import type { GuestSettings } from "../types/guest-settings";
+
+/** What the guest sees and gets: one photo, or several on one print. `path` is where it is saved. */
+export type GuestPicture = LookPicture & { path: string };
+
+const COLLAGE_PHOTO_WIDTH = 1800; // enough for the largest place on a print, and quick to filter again
+const originalPath = (id: string) => `/api/photos/${id}/original`;
+
+async function loadCollage(
+  ids: string[],
+  { collage, event, theme }: GuestSettings,
+): Promise<LookPicture> {
+  const images: ImageBitmap[] = [];
+  // One at a time: a full-size photo takes 100 MB while it is opened.
+  for (const id of ids) {
+    images.push(
+      await loadPhoto(originalPath(id), {
+        resizeWidth: COLLAGE_PHOTO_WIDTH,
+        resizeQuality: "high",
+      }),
+    );
+  }
+  const font = await loadTitleFont(event.title, theme.heading_font);
+  const filtered = document.createElement("canvas");
+  const renderer = createRenderer(filtered);
+  const canvas = Object.assign(document.createElement("canvas"), PAPER);
+  canvas.className = "size-full object-contain";
+  const context = canvas.getContext("2d")!;
+  return {
+    canvas,
+    draw: onlyNewLooks((look) => {
+      const photo = (index: number) => {
+        renderer.draw(images[index], look);
+        return filtered;
+      };
+      drawCollage(context, photo, collage, event.title, font);
+    }),
+    toJpeg: () => toJpeg(canvas),
+    destroy() {
+      for (const image of images) image.close();
+      renderer.destroy();
+    },
+  };
+}
+
+export async function loadGuestPicture(
+  ids: string[],
+  settings: GuestSettings,
+): Promise<GuestPicture> {
+  if (ids.length > 1) {
+    const path = `/api/collages/${crypto.randomUUID()}`;
+    return { ...(await loadCollage(ids, settings)), path };
+  }
+  const [id] = ids;
+  return { ...(await loadPhotoPicture(originalPath(id))), path: `/api/photos/${id}/filtered` };
+}

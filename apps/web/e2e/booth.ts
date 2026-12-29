@@ -44,10 +44,32 @@ export const filteredPhoto = async (request: APIRequestContext, id: string) => {
 export const photos = async (request: APIRequestContext) =>
   (await request.get(`${mine().camera}/photos?limit=1`)).json();
 
+export async function ready(request: APIRequestContext) {
+  await simulate(request, "ok");
+  await expect.poll(async () => (await status(request)).connected, { timeout: 10_000 }).toBe(true);
+  await resetSettings(request);
+}
+
+export async function openBooth(page: Page) {
+  const latestSettings = page.waitForResponse("**/api/look");
+  await page.goto("/");
+  await latestSettings;
+}
+
+export const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
+
 export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
 /** Everything fits without scrolling and every button is large enough for a finger. */
 export async function expectFits(page: Page, minimum = 64) {
+  await page.evaluate(() =>
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter(({ effect }) => effect?.getComputedTiming().endTime !== Infinity)
+        .map(({ finished }) => finished),
+    ),
+  );
   const problems = await page.evaluate((minimum) => {
     const root = document.scrollingElement!;
     const found = [];

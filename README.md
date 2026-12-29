@@ -81,8 +81,11 @@ docker compose exec -T db pg_dump -U booth booth > booth-backup.sql
 ```bash
 pnpm install
 pnpm dev      # both apps, simulated camera, PIN 1234; needs .env and Docker
+pnpm lint     # Biome, the app's own rules and formatting; pnpm --filter web format fixes what it can
 pnpm test     # all tests, including the browser tests; needs Docker
 pnpm smoke    # the Docker setup; needs port 3000 free
 ```
+
+The web app keeps each feature in `apps/web/features/<feature-name>/` and shared code in `components/`, `hooks/` and `lib/`. The rules are in [the feature-structure skill](.claude/skills/feature-structure/SKILL.md), and `pnpm lint` checks them.
 
 The browser tests need Chromium once: `pnpm --filter web exec playwright install chromium`.

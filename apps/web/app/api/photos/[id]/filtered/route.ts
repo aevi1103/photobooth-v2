@@ -1,6 +1,6 @@
+import { isFilterId } from "@/features/filters/lib/look";
 import { badRequest, callCamera, isPhotoId } from "@/lib/camera-client";
 import { guarded } from "@/lib/guard";
-import { isFilterId } from "@/lib/look";
 
 export const PUT = guarded(async (request, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;

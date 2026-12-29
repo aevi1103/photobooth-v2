@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
-import { checkPin, isStaff, isValidPinSetting, resetAttempts } from "@/lib/staff-auth";
+import { checkPin, isStaff, resetAttempts } from "@/features/staff/lib/staff-auth";
+import { isValidPinSetting } from "@/lib/settings";
 
 const NOW = 1_800_000_000_000;
 const withCookie = (cookie: string) => new Request("http://localhost/", { headers: { cookie } });

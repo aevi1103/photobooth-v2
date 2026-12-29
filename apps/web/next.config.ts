@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  reactCompiler: true,
   outputFileTracingRoot: path.join(__dirname, "../.."),
   turbopack: {
     rules: {

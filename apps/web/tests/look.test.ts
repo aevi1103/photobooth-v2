@@ -1,15 +1,15 @@
 import { expect, test } from "vitest";
-import { FILTERS } from "@/lib/filters";
+import { FILMS } from "@/features/filters/constants/film-simulations";
+import { FILTERS } from "@/features/filters/constants/filters";
+import { NEUTRAL } from "@/features/filters/constants/neutral-filter";
 import {
-  type CustomFilter,
-  FILMS,
   findFilter,
   guestFilters,
-  NEUTRAL,
   newFilter,
   toLook,
   withBrightness,
-} from "@/lib/look";
+} from "@/features/filters/lib/look";
+import type { CustomFilter } from "@/features/filters/types/look";
 
 /** What the shader does to one colour, without the vignette and grain. */
 const apply = (rows: readonly number[], rgb: number[]) =>

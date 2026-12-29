@@ -21,7 +21,7 @@ from .camera import SimulatedCamera
 from .compress import require_ffmpeg
 from .db import Database
 from .service import Booth, BoothError
-from .settings import CHOICES, Settings
+from .settings import CHOICES, FILTER_ID, Settings
 from .store import Photo, PhotoStore
 
 MAX_UPLOAD = 30_000_000
@@ -51,7 +51,7 @@ def problem(status: int, code: str, message: str) -> JSONResponse:
 
 
 NOT_FOUND = "There is no such photo."
-FilterId = Annotated[str, Query(pattern="^([a-z]{1,20}|custom-[0-9a-f]{8})$")]
+FilterId = Annotated[str, Query(pattern=FILTER_ID)]
 
 
 async def read_limited(request: Request) -> bytes | None:

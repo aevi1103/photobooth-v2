@@ -1,0 +1,32 @@
+import type { SliderSetting } from "../types/slider-setting";
+
+/** Names and order as printed in Fujifilm recipes. Color goes further than Fujifilm's 4. */
+export const RECIPE_SLIDERS: SliderSetting[] = [
+  { key: "red", name: "WB Red", min: -9, max: 9, step: 1, whole: true },
+  { key: "blue", name: "WB Blue", min: -9, max: 9, step: 1, whole: true },
+  { key: "highlight", name: "Highlight", min: -2, max: 4, step: 1, whole: true },
+  { key: "shadow", name: "Shadow", min: -2, max: 4, step: 1, whole: true },
+  { key: "saturation", name: "Color", min: -10, max: 10, step: 0.5, scale: 10 },
+  { key: "sharpness", name: "Sharpness", min: -4, max: 4, step: 1, whole: true },
+  {
+    key: "noise",
+    name: "Noise Reduction/ High ISO NR",
+    min: -4,
+    max: 4,
+    step: 1,
+    whole: true,
+  },
+  { key: "brightness", name: "Exposure Compensation", min: -2, max: 2, step: 0.1, scale: 50 },
+];
+
+export const EXTRA_SLIDERS: SliderSetting[] = [
+  { key: "green", name: "WB Green", min: -9, max: 9, step: 1, whole: true },
+  { key: "warmth", name: "Warmth", min: -100, max: 100, step: 5, whole: true },
+  { key: "contrast", name: "Contrast", min: -100, max: 100, step: 5, whole: true },
+  { key: "grain", name: "Grain amount", min: 0, max: 100, step: 5, whole: true },
+  { key: "fade", name: "Fade", min: 0, max: 100, step: 5, whole: true },
+  { key: "vignette", name: "Dark edges", min: 0, max: 100, step: 5, whole: true },
+];
+
+export const RANGE_NAMES: Record<string, string> = { 100: "DR100", 200: "DR200", 400: "DR400" };
+export const GRAIN_NAMES: Record<string, string> = { 0: "Off", 20: "Weak", 40: "Strong" };

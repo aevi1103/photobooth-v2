@@ -1,4 +1,4 @@
-type Limits = { min: number; max: number; whole?: boolean };
+export type Limits = { min: number; max: number; whole?: boolean };
 
 /** Reads a typed value, or says what is wrong with it. */
 export function parseValue(

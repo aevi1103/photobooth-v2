@@ -14,7 +14,7 @@ import * as reconnect from "@/app/api/staff/reconnect/route";
 import * as settings from "@/app/api/staff/settings/route";
 import * as status from "@/app/api/staff/status/route";
 import * as testShot from "@/app/api/staff/test-shot/route";
-import { resetAttempts } from "@/lib/staff-auth";
+import { resetAttempts } from "@/features/staff/lib/staff-auth";
 
 const ID = "0b0e8c5a-6a39-4a52-9d9d-0a7c2f6f1a11";
 const local = { host: "localhost:3000", origin: "http://localhost:3000" };

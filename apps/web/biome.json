@@ -45,8 +45,88 @@
           "options": {
             "inputComponents": ["Checkbox"]
           }
+        },
+        "noRedundantAlt": "off"
+      }
+    }
+  },
+  "plugins": [
+    "./lint/app-structure.js",
+    {
+      "path": "./lint/component-style.js",
+      "includes": [
+        "app/**",
+        "features/**",
+        "components/**",
+        "hooks/**",
+        "lib/**",
+        "!components/ui/**",
+        "!hooks/use-mount-effect.ts"
+      ]
+    }
+  ],
+  "overrides": [
+    {
+      "includes": ["features/**/components/**", "components/**", "!components/ui/**", "hooks/**"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveLinesPerFunction": {
+              "level": "error",
+              "options": {
+                "maxLines": 80,
+                "skipBlankLines": true
+              }
+            }
+          },
+          "nursery": {
+            "useReactCompiler": "error"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["hooks/use-mount-effect.ts"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "useExhaustiveDependencies": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["components/ui/**"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noLabelWithoutControl": "off"
+          },
+          "suspicious": {
+            "noArrayIndexKey": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["features/filters/lib/render.ts"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "useHookAtTopLevel": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["e2e/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noEmptyPattern": "off"
+          }
         }
       }
     }
-  }
+  ]
 }

@@ -6,9 +6,9 @@ import { filteredPhoto, mine, test } from "./booth";
 
 /** Serves the real renderer to a blank page, so no test page ships with the app. */
 async function openRenderer(page: Page) {
-  await page.route("**/__render/*", (route) => {
-    const name = new URL(route.request().url()).pathname.split("/").pop();
-    const source = readFileSync(`lib/${name}.ts`, "utf8");
+  await page.route("**/__render/**", (route) => {
+    const name = new URL(route.request().url()).pathname.replace("/__render/", "");
+    const source = readFileSync(`${name}.ts`, "utf8");
     const { outputText } = ts.transpileModule(source, {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
     });
@@ -20,8 +20,8 @@ async function openRenderer(page: Page) {
 function render(page: Page, options: { width: number; height: number; filters: string[] }) {
   return page.evaluate(async ({ width, height, filters }) => {
     const load = (name: string) => import(`/__render/${name}`);
-    const { createRenderer } = await load("render");
-    const { FILTERS } = await load("filters");
+    const { createRenderer } = await load("features/filters/lib/render");
+    const { FILTERS } = await load("features/filters/constants/filters");
     const source = new OffscreenCanvas(width, height);
     const context = source.getContext("2d")!;
     context.fillStyle = "rgb(200, 80, 40)";
@@ -75,7 +75,7 @@ test("filters change the photo and Original does not", async ({ page }) => {
 function measure(page: Page, look: object) {
   return page.evaluate(async (look) => {
     const load = (name: string) => import(`/__render/${name}`);
-    const { createRenderer } = await load("render");
+    const { createRenderer } = await load("features/filters/lib/render");
     const source = new OffscreenCanvas(1100, 300);
     const context = source.getContext("2d")!;
     for (let i = 0; i <= 10; i++) {

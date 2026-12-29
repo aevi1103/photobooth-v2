@@ -1,5 +1,5 @@
+import { staffOnly } from "@/features/staff/lib/staff-only";
 import { badRequest, callCamera, isPhotoId } from "@/lib/camera-client";
-import { staffOnly } from "@/lib/guard";
 
 export const GET = staffOnly(async (_request, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;

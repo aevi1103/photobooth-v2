@@ -1,6 +1,6 @@
+import { checkPin } from "@/features/staff/lib/staff-auth";
 import { badRequest } from "@/lib/camera-client";
 import { guarded, problem } from "@/lib/guard";
-import { checkPin } from "@/lib/staff-auth";
 
 export const POST = guarded(async (request) => {
   const body = await request.json().catch(() => null);

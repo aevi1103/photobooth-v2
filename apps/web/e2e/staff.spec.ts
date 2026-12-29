@@ -6,21 +6,19 @@ import {
   expectFits,
   filteredPhoto,
   mine,
+  openBooth,
   photos,
-  resetSettings,
+  ready,
   reviewing,
   settings,
   signIn,
   simulate,
   status,
+  tab,
   test,
 } from "./booth";
 
-test.beforeEach(async ({ request }) => {
-  await simulate(request, "ok");
-  await expect.poll(async () => (await status(request)).connected, { timeout: 10_000 }).toBe(true);
-  await resetSettings(request);
-});
+test.beforeEach(({ request }) => ready(request));
 
 const PLAIN = {
   color: "default",
@@ -95,8 +93,7 @@ test("wrong PINs are refused, then the pad locks", async ({ page }) => {
 test("shows the booth's state and takes a test shot", async ({ page, request }) => {
   await signIn(page);
   const { photo_count: before } = await status(request);
-  const value = (name: string) =>
-    page.getByRole("definition").and(page.getByLabel(name, { exact: true }));
+  const value = (name: string) => page.locator("dt", { hasText: name }).locator("+ dd");
   await expect(value("Camera")).toHaveText("Connected");
   await expect(value("Battery")).toHaveText("100%");
   await expect(value("Free storage")).toHaveText(/GB/);
@@ -133,7 +130,6 @@ test("returns to the booth after a minute without a touch", async ({ page }) => 
   await expect(button(page, "Touch to start")).toBeVisible();
 });
 
-const tab = (page: Page, name: string) => page.getByRole("tab", { name });
 const slide = (page: Page, name: string, times: number, key = "ArrowRight") =>
   page
     .getByRole("slider", { name, exact: true })
@@ -599,9 +595,7 @@ test("staff set the countdown, and guests hear it", async ({ page, request }) =>
   expect((await settings(request)).countdown).toBe(5);
 
   const before = (await status(request)).photo_count;
-  const look = page.waitForResponse("**/api/look");
-  await page.goto("/");
-  await look;
+  await openBooth(page);
   await button(page, "Touch to start").click();
   await expect(page.getByRole("timer")).toHaveText("5");
   expect((await status(request)).photo_count).toBe(before);

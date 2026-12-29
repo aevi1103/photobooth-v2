@@ -23,6 +23,7 @@ ISOS = (
     "160", "200", "250", "320", "400", "500", "640", "800", "1000", "1250", "1600", "2000", "2500", "3200",
     "4000", "5000", "6400",
 )  # fmt: skip
+FILTER_ID = "^([a-z]{1,20}|custom-[0-9a-f]{8})$"
 CHOICES = {"shutter": SHUTTERS, "aperture": APERTURES, "iso": ISOS}
 
 Signed = Annotated[int, Field(ge=-100, le=100)]
@@ -75,7 +76,7 @@ class CustomFilter(BaseModel):
 
 
 class Collage(BaseModel):
-    """Several photos on one print. What each design looks like is in apps/web/lib/collage.ts."""
+    """Several photos on one print. What each design looks like is in apps/web/features/collage/lib/collage.ts."""
 
     enabled: bool = False
     photos: Annotated[int, Field(ge=2, le=4)] = 3
@@ -93,7 +94,7 @@ class Event(BaseModel):
 
 
 class Theme(BaseModel):
-    """What each choice looks like is in apps/web/lib/theme.ts."""
+    """What each choice looks like is in apps/web/features/theme/constants/theme.ts."""
 
     color: Annotated[str, StringConstraints(pattern="^(default|#[0-9a-f]{6})$")] = "default"
     mode: Literal["dark", "light"] = "dark"
@@ -114,7 +115,7 @@ class Settings(BaseModel):
     filters: Annotated[list[CustomFilter], Field(max_length=20)] = []
     # Filters that guests do not get. The unfiltered photo ("none") cannot be hidden.
     hidden: Annotated[
-        list[Annotated[str, StringConstraints(pattern="^([a-z]{1,20}|custom-[0-9a-f]{8})$")]],
+        list[Annotated[str, StringConstraints(pattern=FILTER_ID)]],
         Field(max_length=100),
     ] = []
     event: Event = Field(default_factory=Event)

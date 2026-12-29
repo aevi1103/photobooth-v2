@@ -1,0 +1,53 @@
+import { ErrorAlert } from "@/components/error-alert";
+import { Preview } from "@/components/preview";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { formatTime } from "../lib/format-time";
+import type { Status } from "../types/staff";
+import { Fact } from "./fact";
+
+function StatusFacts({ status, connected }: { status: Status; connected: boolean }) {
+  return (
+    <dl>
+      <Fact name="Camera">
+        <span className={connected ? undefined : "text-destructive"}>
+          {connected ? "Connected" : "Not connected"}
+        </span>
+      </Fact>
+      <Fact name="Battery">{status.battery === null ? "Unknown" : `${status.battery}%`}</Fact>
+      <Fact name="Free storage">{(status.free_bytes / 1e9).toFixed(0)} GB</Fact>
+      <Fact name="Photos">{status.photo_count}</Fact>
+    </dl>
+  );
+}
+
+export function StatusPanel({
+  status,
+  unreachable,
+}: {
+  status: Status | null;
+  unreachable: boolean;
+}) {
+  return (
+    <section className="flex min-h-0 flex-col gap-4 overflow-y-auto">
+      <div className="aspect-3/2 w-full shrink-0">
+        <Preview />
+      </div>
+      {status && <StatusFacts status={status} connected={status.connected && !unreachable} />}
+      {unreachable && <ErrorAlert>The camera service is not answering.</ErrorAlert>}
+      {status?.storage_low && (
+        <ErrorAlert>Storage is almost full. New photos are refused.</ErrorAlert>
+      )}
+      {status?.warnings.map((warning) => (
+        <ErrorAlert key={warning}>{warning}</ErrorAlert>
+      ))}
+      {status?.last_error && (
+        <Alert>
+          <AlertTitle className="text-base">
+            Last error, {formatTime(status.last_error.at)}
+          </AlertTitle>
+          <AlertDescription className="text-base">{status.last_error.message}</AlertDescription>
+        </Alert>
+      )}
+    </section>
+  );
+}

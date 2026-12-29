@@ -2,17 +2,14 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import {
   BODY_FONTS,
-  COLORS,
   DEFAULT_THEME,
   FONTS,
   MODES,
-  parseColor,
   RADII,
   TEXT_SIZES,
-  textOn,
-  themeClasses,
-  themeStyle,
-} from "@/lib/theme";
+} from "@/features/theme/constants/theme";
+import { themeClasses, themeStyle } from "@/features/theme/lib/theme";
+import { parseColor, QUICK_COLORS, textOn } from "@/lib/color";
 
 test("the app and the camera service know the same theme settings", () => {
   const python = readFileSync("../camera/booth/settings.py", "utf8").match(
@@ -78,5 +75,5 @@ test("a typed color needs six digits", () => {
   expect(parseColor("c70036")).toBe("#c70036");
   for (const typed of ["", "#", "#fff", "#c7003", "#c700366", "#c7003g", "red"])
     expect(parseColor(typed)).toBeNull();
-  for (const color of Object.values(COLORS)) expect(parseColor(color)).toBe(color);
+  for (const color of Object.values(QUICK_COLORS)) expect(parseColor(color)).toBe(color);
 });

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { type Event, reduce, type State } from "@/lib/booth-machine";
+import { type Event, reduce, type State } from "@/features/booth/lib/booth-machine";
 
 const run = (events: Event[], from: State = { name: "start" }) => events.reduce(reduce, from);
 const start = (id = "a", shots = 1): Event => ({ type: "START", id, shots });

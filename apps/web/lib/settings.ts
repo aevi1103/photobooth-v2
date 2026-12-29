@@ -1,4 +1,6 @@
-import { isValidPinSetting } from "@/lib/staff-auth";
+export function isValidPinSetting(pin: string | undefined): pin is string {
+  return /^\d{4,}$/.test(pin ?? "");
+}
 
 /** Runs once as the server starts, so a missing setting is noticed before the event and not during it. */
 export function requireSettings() {

@@ -48,7 +48,7 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Staff can change these, see lib/theme.ts. */
+/* Staff can change these, see features/theme/lib/theme.ts. */
 :root {
   --font-sans: var(--font-inter);
   --font-heading: var(--font-figtree);

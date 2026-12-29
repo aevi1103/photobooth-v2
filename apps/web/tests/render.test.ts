@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { outputSize } from "@/lib/render";
+import { outputSize } from "@/features/filters/lib/render";
 
 test.each([
   [6240, 4160, 4096, { width: 4096, height: 2731 }],

@@ -1,5 +1,6 @@
-import { Booth } from "@/components/booth/booth";
+import { Booth } from "@/features/booth/components/booth";
+import { readGuestSettings } from "@/features/booth/services/read-guest-settings";
 
-export default function Page() {
-  return <Booth />;
+export default async function Page() {
+  return <Booth initialSettings={await readGuestSettings()} />;
 }

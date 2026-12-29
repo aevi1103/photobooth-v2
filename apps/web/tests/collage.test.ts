@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { DEFAULT_COLLAGE, DESIGNS, PAPER, STRIP, stripLayout, titleLines } from "@/lib/collage";
+import { DEFAULT_COLLAGE, DESIGNS, PAPER, STRIP } from "@/features/collage/constants/collage";
+import { stripLayout, titleLines } from "@/features/collage/lib/collage";
 
 test("the app and the camera service know the same designs", () => {
   const python = readFileSync("../camera/booth/settings.py", "utf8").match(

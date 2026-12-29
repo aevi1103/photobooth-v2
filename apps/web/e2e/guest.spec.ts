@@ -6,18 +6,15 @@ import {
   filteredPhoto,
   mine,
   photos,
-  resetSettings,
+  ready,
   reviewing,
+  settings,
   simulate,
   status,
   test,
 } from "./booth";
 
-test.beforeEach(async ({ request }) => {
-  await simulate(request, "ok");
-  await expect.poll(async () => (await status(request)).connected, { timeout: 10_000 }).toBe(true);
-  await resetSettings(request); // a test before this one may have left a collage on
-});
+test.beforeEach(({ request }) => ready(request));
 
 test("take a photo, choose Mono, and finish", async ({ page, request }) => {
   await page.goto("/");
@@ -171,3 +168,14 @@ for (const [width, height] of [
     await shot("done");
   });
 }
+
+test("the page arrives with the event and its theme", async ({ request }) => {
+  const saved = await settings(request);
+  const event = { title: "Ana and Ben", details: "", image: null };
+  const theme = { ...saved.theme, color: "#c70036", heading_font: "lora" };
+  const data = { ...saved, event, theme };
+  expect((await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
+  const html = await (await request.get("/")).text();
+  expect(html).toContain("Ana and Ben");
+  expect(html).toMatch(/<html[^>]*theme-color[^>]*--primary:#c70036[^>]*var\(--font-lora\)/);
+});

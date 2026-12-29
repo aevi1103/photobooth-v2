@@ -3,23 +3,19 @@ import {
   button,
   expectFits,
   mine,
+  openBooth,
   photos,
-  resetSettings,
+  ready,
   reviewing,
   settings,
   signIn,
   simulate,
   status,
+  tab,
   test,
 } from "./booth";
 
-test.beforeEach(async ({ request }) => {
-  await simulate(request, "ok");
-  await expect.poll(async () => (await status(request)).connected, { timeout: 10_000 }).toBe(true);
-  await resetSettings(request);
-});
-
-const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
+test.beforeEach(({ request }) => ready(request));
 
 /** Pixels of a saved photo, at parts of its width and height. */
 const pixels = (page: Page, id: string, points: [number, number][]) =>
@@ -137,9 +133,7 @@ test("a photo that fails in the middle is taken again, the others stay", async (
   const data = { ...(await settings(request)), collage: { enabled: true, photos: 2 } };
   expect((await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
   const before = (await status(request)).photo_count;
-  const look = page.waitForResponse("**/api/look");
-  await page.goto("/");
-  await look;
+  await openBooth(page);
   await button(page, "Touch to start").click();
   await expect(page.getByText("Photo 2 of 2")).toBeVisible({ timeout: 15_000 });
   await simulate(request, "not_fired");
