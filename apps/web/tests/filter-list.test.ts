@@ -10,7 +10,7 @@ import {
 } from "@/features/filters/lib/filter-list";
 import type { BoothLook } from "@/features/filters/types/look";
 
-const empty: BoothLook = { brightness: 0, filters: [], hidden: [] };
+const empty: BoothLook = { brightness: 0, filters: [], hidden: [], default_filter: "none" };
 const { id, change } = addFilter(empty);
 const look: BoothLook = { ...empty, ...change };
 

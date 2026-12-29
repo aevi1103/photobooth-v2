@@ -4,7 +4,7 @@ import { cn } from "cn";
 import { useId } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { LookCanvas } from "@/features/filters/components/look-canvas";
-import { findFilter, withBrightness } from "@/features/filters/lib/look";
+import { defaultFilter, findFilter, withBrightness } from "@/features/filters/lib/look";
 import { useResource } from "@/hooks/use-resource";
 import type { Event, State } from "../lib/booth-machine";
 import { loadGuestPicture } from "../lib/guest-picture";
@@ -20,7 +20,8 @@ type Props = {
 };
 
 export function Review({ state, settings, dispatch }: Props) {
-  const { ids, filter } = state;
+  const { ids } = state;
+  const filter = state.filter ?? defaultFilter(settings);
   const titleId = useId();
   const { status, value: picture } = useResource(
     () => loadGuestPicture(ids, settings),

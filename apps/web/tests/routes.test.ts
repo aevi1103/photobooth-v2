@@ -100,6 +100,7 @@ test("guests get the look, countdown, collage, event and theme, not the camera s
     collage: { enabled: true, photos: 3 },
     filters: [],
     hidden: ["mono"],
+    default_filter: "vivid",
     event: { title: "Ana & Ben", details: "", image: null },
     theme: { color: "rose", mode: "dark" },
   };

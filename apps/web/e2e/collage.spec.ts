@@ -67,6 +67,9 @@ test("staff set up a collage, a guest takes it, and staff print it", async ({ pa
     background: null,
   });
 
+  const data = { ...(await settings(request)), default_filter: "mono" };
+  expect((await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
+
   const before = (await status(request)).photo_count;
   await page.goto("/");
   await expect(page.getByText("Ana & Ben")).toBeVisible();
@@ -76,7 +79,7 @@ test("staff set up a collage, a guest takes it, and staff print it", async ({ pa
   await reviewing(page);
   await expect(guestPicture(page)).toBeVisible();
   expect((await status(request)).photo_count).toBe(before + 3);
-  await button(page, "Mono").click();
+  await expect(button(page, "Mono")).toHaveAttribute("aria-pressed", "true"); // the default filter
   await page.waitForTimeout(1_000);
   await expectFits(page);
   await page.screenshot({ path: "test-results/screens/collage-review.png" });

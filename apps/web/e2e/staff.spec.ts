@@ -34,6 +34,16 @@ const PLAIN = {
   text_size: "medium",
 };
 
+const ZERO = {
+  brightness: 0,
+  contrast: 0,
+  saturation: 0,
+  warmth: 0,
+  fade: 0,
+  vignette: 0,
+  grain: 0,
+};
+
 const pinPad = (page: Page) => page.getByRole("heading", { name: "Staff PIN" });
 
 async function holdCorner(page: Page, ms: number) {
@@ -227,6 +237,7 @@ test("changes the camera settings, and Undo drops unsaved ones", async ({ page, 
     },
     filters: [],
     hidden: [],
+    default_filter: "none",
     event: { title: "", details: "", image: null },
     theme: PLAIN,
   });
@@ -441,6 +452,56 @@ test("staff choose which filters guests get at this event", async ({ page, reque
   await reviewing(page);
   const offered = page.getByRole("group", { name: "Pick a filter" }).getByRole("button");
   await expect(offered).toHaveText(["Original", "Party"]);
+});
+
+test("guests start with the event's default filter", async ({ page, request }) => {
+  await signIn(page);
+  await tab(page, "Filters").click();
+  await button(page, "Add filter").click();
+  await page.getByLabel("Name", { exact: true }).fill("Party");
+  await saveFilter(page);
+  const choice = page.getByRole("combobox", { name: "Default filter" });
+  await expect(choice).toContainText("Original");
+  await pick(page, "Default filter", "Mono");
+  await shown(page, "Mono").click();
+  await expect(choice).toContainText("Original"); // guests cannot start with a filter that is off
+  await shown(page, "Mono").click();
+  await expect(choice).toContainText("Mono");
+  await button(page, "Save").click();
+  await expect(button(page, "Undo")).toHaveCount(0);
+  await button(page, "Back to booth").click();
+
+  await button(page, "Touch to start").click();
+  await reviewing(page);
+  await expect(button(page, "Mono")).toHaveAttribute("aria-pressed", "true");
+  await button(page, "Vivid").click();
+  await button(page, "Retake").click();
+  await reviewing(page);
+  await expect(button(page, "Mono")).toHaveAttribute("aria-pressed", "true");
+  await button(page, "Done").click(); // without touching a filter
+  await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({ timeout: 15_000 });
+  const [photo] = await photos(request);
+  expect(photo.filter).toBe("mono");
+  const color = await middle(page, await filteredPhoto(request, photo.id));
+  expect(Math.max(...color) - Math.min(...color)).toBeLessThanOrEqual(4);
+});
+
+test("a default filter at the end of the list is in view", async ({ page, request }) => {
+  const filters = Array.from({ length: 12 }, (_, i) => ({
+    id: `custom-${10000000 + i}`,
+    name: `Custom ${i + 1}`,
+    ...ZERO,
+  }));
+  const data = { ...(await settings(request)), filters, default_filter: filters[11].id };
+  expect((await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openBooth(page);
+  await button(page, "Touch to start").click();
+  await reviewing(page);
+  await expect(button(page, "Custom 12")).toHaveAttribute("aria-pressed", "true");
+  await expect(button(page, "Custom 12")).toBeInViewport({ ratio: 1 });
+  await expectFits(page);
+  await page.screenshot({ path: "test-results/screens/review-default.png" });
 });
 
 test("every filter has a preview, and a row opens it", async ({ page, request }) => {
@@ -809,19 +870,10 @@ for (const [width, height] of [
   [1920, 1080],
 ]) {
   test(`staff screens fit ${width}x${height}`, async ({ page, request }) => {
-    const zero = {
-      brightness: 0,
-      contrast: 0,
-      saturation: 0,
-      warmth: 0,
-      fade: 0,
-      vignette: 0,
-      grain: 0,
-    };
     const filters = Array.from({ length: 19 }, (_, i) => ({
       id: `custom-${10000000 + i}`,
       name: `Custom ${i + 1}`,
-      ...zero,
+      ...ZERO,
     }));
     const data = { ...(await settings(request)), filters };
     expect((await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);

@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS: GuestSettings = {
   collage: DEFAULT_COLLAGE,
   filters: [],
   hidden: [],
+  default_filter: "none",
   event: { title: "", details: "", image: null },
   theme: DEFAULT_THEME,
 };

@@ -1,10 +1,11 @@
 /** A guest gets `shots` photos, more than one for a collage. `taken` holds the ids of those that are done. */
 type Series = { taken: string[]; shots: number; retakeUsed: boolean };
+/** `filter` is null until the guest picks one: the event's default filter. */
 export type State =
   | { name: "start" }
   | ({ name: "countdown" | "capturing"; id: string; attempt: 1 | 2 } & Series)
-  | { name: "review"; ids: string[]; filter: string; retakeUsed: boolean }
-  | { name: "saving"; ids: string[]; filter: string }
+  | { name: "review"; ids: string[]; filter: string | null; retakeUsed: boolean }
+  | { name: "saving"; ids: string[]; filter: string | null }
   | { name: "done" }
   | ({ name: "failed" } & Series)
   | { name: "host" };
@@ -50,7 +51,7 @@ export function reduce(state: State, event: Event): State {
       const { id, attempt, taken, shots, retakeUsed } = state;
       if (event.type === "CAPTURED") {
         const ids = [...taken, id];
-        if (ids.length >= shots) return { name: "review", ids, filter: "none", retakeUsed };
+        if (ids.length >= shots) return { name: "review", ids, filter: null, retakeUsed };
         return { name: "countdown", id: event.nextId, taken: ids, shots, attempt: 1, retakeUsed };
       }
       if (event.type === "CAPTURE_FAILED") {

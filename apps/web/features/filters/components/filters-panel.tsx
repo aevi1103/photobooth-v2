@@ -1,21 +1,11 @@
 "use client";
 
-import { Plus } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import {
-  addFilter,
-  allFilterIds,
-  changeFilter,
-  isShown,
-  removeFilter,
-  showFilter,
-} from "../lib/filter-list";
+import { addFilter, changeFilter, isShown, removeFilter, showFilter } from "../lib/filter-list";
 import type { BoothLook } from "../types/look";
 import { FilterDialog } from "./filter-dialog";
 import { FilterTable } from "./filter-table";
-
-const MAX_FILTERS = 20;
+import { FiltersToolbar } from "./filters-toolbar";
 
 type Props = {
   look: BoothLook;
@@ -29,7 +19,6 @@ type Props = {
 export function FiltersPanel({ look, photoId, saving, error, onChange, onSave }: Props) {
   const { filters, hidden, brightness } = look;
   const [editing, setEditing] = useState<{ id: string; before: Partial<BoothLook> } | null>(null);
-  const ids = allFilterIds(look);
   const open = (id: string) => setEditing({ id, before: { filters, hidden } });
   const close = () => setEditing(null);
 
@@ -41,17 +30,7 @@ export function FiltersPanel({ look, photoId, saving, error, onChange, onSave }:
 
   return (
     <div className="grid h-full grid-rows-[auto_minmax(0,1fr)] gap-3">
-      <div className="flex h-16 items-center justify-between">
-        <p className="text-xl text-muted-foreground">
-          {ids.filter((id) => isShown(look, id)).length} of {ids.length} filters on
-        </p>
-        {filters.length < MAX_FILTERS && (
-          <Button variant="secondary" className="h-16 px-6 text-xl" onClick={add}>
-            <Plus aria-hidden />
-            Add filter
-          </Button>
-        )}
-      </div>
+      <FiltersToolbar look={look} onChange={onChange} onAdd={add} />
       <div
         data-scrolls
         className="min-h-0 rounded-md border *:data-[slot=table-container]:h-full *:data-[slot=table-container]:overflow-y-auto"

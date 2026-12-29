@@ -61,6 +61,10 @@ export function findFilter(id: string, custom: CustomFilter[]): Look & { name: s
 export const guestFilters = ({ filters, hidden }: Pick<BoothLook, "filters" | "hidden">) =>
   [...FILTERS, ...filters].filter(({ id }) => id === "none" || !hidden.includes(id));
 
+/** The original photo if the chosen filter was deleted or is off. */
+export const defaultFilter = (look: Pick<BoothLook, "filters" | "hidden" | "default_filter">) =>
+  guestFilters(look).some(({ id }) => id === look.default_filter) ? look.default_filter : "none";
+
 export function newFilter(existing: CustomFilter[]): CustomFilter {
   let number = 1;
   while (existing.some((filter) => filter.name === `Custom ${number}`)) number++;

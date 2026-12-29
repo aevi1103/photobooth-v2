@@ -15,7 +15,7 @@ test("happy path", () => {
     attempt: 1,
     retakeUsed: false,
   });
-  expect(run(toReview)).toEqual({ name: "review", ids: ["a"], filter: "none", retakeUsed: false });
+  expect(run(toReview)).toEqual({ name: "review", ids: ["a"], filter: null, retakeUsed: false });
   const saving = run([...toReview, { type: "PICK", filter: "mono" }, { type: "DONE" }]);
   expect(saving).toEqual({ name: "saving", ids: ["a"], filter: "mono" });
   expect(run([{ type: "SAVED" }], saving)).toEqual({ name: "done" });
@@ -79,7 +79,7 @@ test("going offline never interrupts a photo that exists or is being taken", () 
     { name: "failed", taken: [], shots: 1, retakeUsed: false },
     run([start(), { type: "COUNTDOWN_DONE" }]),
     run(toReview),
-    { name: "saving", ids: ["a"], filter: "none" },
+    { name: "saving", ids: ["a"], filter: null },
     { name: "done" },
   ];
   const after = states.map((state) => reduce(state, { type: "OFFLINE" }).name);
@@ -119,7 +119,7 @@ test("a collage takes its photos one after another", () => {
   expect(review).toEqual({
     name: "review",
     ids: ["a", "b2", "c"],
-    filter: "none",
+    filter: null,
     retakeUsed: false,
   });
   expect(reduce(review, { type: "RETAKE", id: "d" })).toEqual({

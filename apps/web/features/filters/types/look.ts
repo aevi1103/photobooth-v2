@@ -37,4 +37,9 @@ export type CustomFilter = {
   grain: number;
 };
 /** `hidden` holds the ids of filters that are off, so a new filter is on. */
-export type BoothLook = { brightness: number; filters: CustomFilter[]; hidden: string[] };
+export type BoothLook = {
+  brightness: number;
+  filters: CustomFilter[];
+  hidden: string[];
+  default_filter: string;
+};

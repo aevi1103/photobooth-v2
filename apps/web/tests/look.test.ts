@@ -3,6 +3,7 @@ import { FILMS } from "@/features/filters/constants/film-simulations";
 import { FILTERS } from "@/features/filters/constants/filters";
 import { NEUTRAL } from "@/features/filters/constants/neutral-filter";
 import {
+  defaultFilter,
   findFilter,
   guestFilters,
   newFilter,
@@ -135,4 +136,12 @@ test("a color filter on black and white film changes how bright each color is", 
     expect(green).toBeLessThan(plain);
     expect(spread(custom({ film: `${film}-r` }))).toBeCloseTo(0);
   }
+});
+
+test("guests start with the default filter, or the original if they cannot pick it", () => {
+  const start = (default_filter: string, hidden: string[] = []) =>
+    defaultFilter({ filters: [], hidden, default_filter });
+  expect(start("mono")).toBe("mono");
+  expect(start("mono", ["mono"])).toBe("none");
+  expect(start("custom-0a1b2c3d")).toBe("none");
 });

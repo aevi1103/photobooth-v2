@@ -122,6 +122,8 @@ class Settings(BaseModel):
         list[Annotated[str, StringConstraints(pattern=FILTER_ID)]],
         Field(max_length=100),
     ] = []
+    # Used until a guest picks another. The app falls back to "none" if guests cannot pick it.
+    default_filter: Annotated[str, StringConstraints(pattern=FILTER_ID)] = "none"
     event: Event = Field(default_factory=Event)
     theme: Theme = Field(default_factory=Theme)
 

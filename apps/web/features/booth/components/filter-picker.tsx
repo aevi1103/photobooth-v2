@@ -10,9 +10,15 @@ type Props = {
   onPick: (filter: string) => void;
 };
 
+const showPicked = (strip: HTMLDivElement | null) =>
+  strip
+    ?.querySelector('[aria-pressed="true"]')
+    ?.scrollIntoView({ inline: "center", block: "nearest" });
+
 export function FilterPicker({ labelledBy, settings, filter, disabled, onPick }: Props) {
   return (
     <div
+      ref={showPicked}
       data-scrolls
       className="-mr-6 -ml-1 overflow-x-auto p-1 [mask-image:linear-gradient(to_left,transparent,black_6rem)] [scrollbar-width:none]"
     >

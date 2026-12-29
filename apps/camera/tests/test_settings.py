@@ -45,7 +45,7 @@ def test_defaults_and_choices(client):
     assert body["settings"] == {
         "exposure": {"shutter": "1/125", "aperture": "f/5.6", "iso": "200"}, "brightness": 0, "countdown": 3,
         "collage": {"enabled": False, "photos": 3, "design": "plain", "border": 3, "color": "#ffffff", "background": None},
-        "filters": [], "hidden": [],
+        "filters": [], "hidden": [], "default_filter": "none",
         "event": {"title": "", "details": "", "image": None}, "theme": {
             "color": "default", "mode": "dark", "heading_font": "figtree", "body_font": "inter", "radius": "medium",
             "text_size": "medium",
@@ -61,7 +61,8 @@ def test_settings_reach_the_camera_and_survive_a_restart(client, cam, store):
     new = {
         "exposure": {"shutter": "1/60", "aperture": "f/8", "iso": "800"}, "brightness": 25, "countdown": 10,
         "collage": {"enabled": True, "photos": 4, "design": "film", "border": 8, "color": "#000000", "background": None},
-        "filters": [SOFT], "hidden": ["mono", SOFT["id"]], "event": {"title": "Ana & Ben", "details": "June 5\nGarden", "image": None},
+        "filters": [SOFT], "hidden": ["mono"], "default_filter": SOFT["id"],
+        "event": {"title": "Ana & Ben", "details": "June 5\nGarden", "image": None},
         "theme": {
             "color": "#c70036", "mode": "light", "heading_font": "great-vibes", "body_font": "lora", "radius": "none",
             "text_size": "extra-large",
@@ -127,6 +128,8 @@ def test_exposure_cannot_change_during_a_photo(client, booth):
         {"filters": [SOFT, SOFT]},
         {"hidden": ["none"]},  # the original photo is always offered
         {"hidden": ["../status"]},
+        {"default_filter": "../status"},
+        {"default_filter": None},
         {"event": {"title": "x" * 61}},
         {"event": {"details": "x" * 201}},
         {"event": {"image": "../status"}},
