@@ -12,7 +12,9 @@ test.each([
   ["0.7", ev, 0.7],
   ["0,7", ev, 0.7],
   [".5", ev, 0.5],
-])("accepts %j", (text, limits, expected) => expect(parseValue(text, limits)).toEqual({ value: expected }));
+])("accepts %j", (text, limits, expected) =>
+  expect(parseValue(text, limits)).toEqual({ value: expected }),
+);
 
 test.each([
   ["10", wb, "Use -9 to 9"],

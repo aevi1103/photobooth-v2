@@ -4,7 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import type { Look } from "@/lib/filters";
 import { createRenderer } from "@/lib/render";
 
-type Photo = { image: ImageBitmap; canvas: HTMLCanvasElement; renderer: ReturnType<typeof createRenderer> };
+type Photo = {
+  image: ImageBitmap;
+  canvas: HTMLCanvasElement;
+  renderer: ReturnType<typeof createRenderer>;
+};
 
 /** A photo to draw looks on. Null while it loads. */
 export function usePhoto(id: string | undefined, width: number) {
@@ -15,7 +19,10 @@ export function usePhoto(id: string | undefined, width: number) {
     async function load() {
       const response = await fetch(`/api/photos/${id}/original`);
       if (!response.ok) throw new Error(`photo: ${response.status}`);
-      const image = await createImageBitmap(await response.blob(), { resizeWidth: width, resizeQuality: "high" });
+      const image = await createImageBitmap(await response.blob(), {
+        resizeWidth: width,
+        resizeQuality: "high",
+      });
       const canvas = document.createElement("canvas"); // cannot be used again once its renderer is destroyed
       canvas.className = "absolute inset-0 size-full object-contain";
       canvas.setAttribute("role", "img");
@@ -54,7 +61,9 @@ export function LookThumbnail({ photo, look }: { photo: Photo | null; look: Look
     canvas.current.height = photo.canvas.height;
     canvas.current.getContext("2d")!.drawImage(photo.canvas, 0, 0);
   }, [photo, look]);
-  return <canvas ref={canvas} aria-hidden className="block h-16 w-24 rounded-sm bg-card object-cover" />;
+  return (
+    <canvas ref={canvas} aria-hidden className="block h-16 w-24 rounded-sm bg-card object-cover" />
+  );
 }
 
 /** The newest photo with the look that is being edited. */
@@ -74,8 +83,13 @@ export function LookPreview({ photoId, look }: { photoId: string | undefined; lo
   }, [photo, look]);
 
   return (
-    <div ref={frame} className="relative grid aspect-3/2 w-full place-items-center rounded-md bg-card">
-      {!photoId && <p className="text-lg text-muted-foreground">Take a test shot to see a preview.</p>}
+    <div
+      ref={frame}
+      className="relative grid aspect-3/2 w-full place-items-center rounded-md bg-card"
+    >
+      {!photoId && (
+        <p className="text-lg text-muted-foreground">Take a test shot to see a preview.</p>
+      )}
     </div>
   );
 }

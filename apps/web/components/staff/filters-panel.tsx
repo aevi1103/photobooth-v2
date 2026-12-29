@@ -6,10 +6,24 @@ import { FilterDialog } from "@/components/staff/filter-dialog";
 import { LookThumbnail, usePhoto } from "@/components/staff/look-preview";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import type { BoothSettings } from "@/lib/booth-settings";
 import { FILTERS } from "@/lib/filters";
-import { type CustomFilter, FILMS, findFilter, guestFilters, newFilter, withBrightness } from "@/lib/look";
+import {
+  type CustomFilter,
+  FILMS,
+  findFilter,
+  guestFilters,
+  newFilter,
+  withBrightness,
+} from "@/lib/look";
 
 const MAX_FILTERS = 20;
 
@@ -41,9 +55,15 @@ export function FiltersPanel({ settings, photoId, saving, error, onChange, onSav
   const custom = filters.find((filter) => filter.id === open?.id);
 
   const show = (id: string, shown: boolean) =>
-    onChange({ ...settings, hidden: shown ? hidden.filter((other) => other !== id) : [...hidden, id] });
+    onChange({
+      ...settings,
+      hidden: shown ? hidden.filter((other) => other !== id) : [...hidden, id],
+    });
   const change = (part: Partial<CustomFilter>) =>
-    onChange({ ...settings, filters: filters.map((filter) => (filter === custom ? { ...filter, ...part } : filter)) });
+    onChange({
+      ...settings,
+      filters: filters.map((filter) => (filter === custom ? { ...filter, ...part } : filter)),
+    });
 
   function add() {
     const filter = newFilter(filters);
@@ -90,7 +110,10 @@ export function FiltersPanel({ settings, photoId, saving, error, onChange, onSav
                     onCheckedChange={() =>
                       onChange({
                         ...settings,
-                        hidden: on === rows.length ? rows.map(({ id }) => id).filter((id) => id !== "none") : [],
+                        hidden:
+                          on === rows.length
+                            ? rows.map(({ id }) => id).filter((id) => id !== "none")
+                            : [],
                       })
                     }
                   />
@@ -104,7 +127,11 @@ export function FiltersPanel({ settings, photoId, saving, error, onChange, onSav
           </TableHeader>
           <TableBody>
             {rows.map(({ id, name, custom, look }) => (
-              <TableRow key={id} className="cursor-pointer" onClick={() => setOpen({ id, before: settings })}>
+              <TableRow
+                key={id}
+                className="cursor-pointer"
+                onClick={() => setOpen({ id, before: settings })}
+              >
                 <TableCell className="p-0" onClick={(event) => event.stopPropagation()}>
                   <label className="grid size-16 place-items-center">
                     <Checkbox
@@ -121,12 +148,19 @@ export function FiltersPanel({ settings, photoId, saving, error, onChange, onSav
                 </TableCell>
                 <TableCell className="py-2">
                   {/* For the keyboard and screen readers. Its click reaches the row. */}
-                  <button type="button" className="h-16 w-full min-w-16 rounded-md text-left font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                  <button
+                    type="button"
+                    className="h-16 w-full min-w-16 rounded-md text-left font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  >
                     {name || "No name"}
                   </button>
                 </TableCell>
-                <TableCell className="text-muted-foreground">{custom ? FILMS[custom.film].name : "–"}</TableCell>
-                <TableCell className="text-muted-foreground">{custom ? "Custom" : "Built in"}</TableCell>
+                <TableCell className="text-muted-foreground">
+                  {custom ? FILMS[custom.film].name : "–"}
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  {custom ? "Custom" : "Built in"}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

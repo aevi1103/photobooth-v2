@@ -19,7 +19,8 @@ export const test = base.extend({
 export const simulate = async (request: APIRequestContext, mode: string) =>
   expect((await request.post(`${mine().camera}/simulate`, { data: { mode } })).status()).toBe(204);
 
-export const status = async (request: APIRequestContext) => (await request.get(`${mine().camera}/status`)).json();
+export const status = async (request: APIRequestContext) =>
+  (await request.get(`${mine().camera}/status`)).json();
 
 export const settings = async (request: APIRequestContext) =>
   (await (await request.get(`${mine().camera}/settings`)).json()).settings;
@@ -28,7 +29,9 @@ export const resetSettings = async (request: APIRequestContext) => {
   const exposure = { shutter: "1/125", aperture: "f/5.6", iso: "200" };
   const data = { exposure, brightness: 0, filters: [] }; // the rest has defaults
   // Refused while the previous test's photo is still being taken.
-  await expect.poll(async () => (await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
+  await expect
+    .poll(async () => (await request.put(`${mine().camera}/settings`, { data })).status())
+    .toBe(200);
 };
 
 /** The photo as the guest left it. */
@@ -38,7 +41,8 @@ export const filteredPhoto = async (request: APIRequestContext, id: string) => {
   return response.body();
 };
 
-export const photos = async (request: APIRequestContext) => (await request.get(`${mine().camera}/photos?limit=1`)).json();
+export const photos = async (request: APIRequestContext) =>
+  (await request.get(`${mine().camera}/photos?limit=1`)).json();
 
 export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
@@ -47,10 +51,13 @@ export async function expectFits(page: Page, minimum = 64) {
   const problems = await page.evaluate((minimum) => {
     const root = document.scrollingElement!;
     const found = [];
-    if (root.scrollHeight > innerHeight || root.scrollWidth > innerWidth) found.push("page scrolls");
+    if (root.scrollHeight > innerHeight || root.scrollWidth > innerWidth)
+      found.push("page scrolls");
     for (const element of document.querySelectorAll("button")) {
       const box = element.getBoundingClientRect();
-      const { left, top, right, bottom } = (element.closest("[data-scrolls]") ?? element).getBoundingClientRect();
+      const { left, top, right, bottom } = (
+        element.closest("[data-scrolls]") ?? element
+      ).getBoundingClientRect();
       const outside = left < 0 || top < 0 || right > innerWidth || bottom > innerHeight;
       if (box.height < minimum || box.width < minimum || outside) {
         found.push(`${element.textContent} ${JSON.stringify(box)}`);

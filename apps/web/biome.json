@@ -1,0 +1,52 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true,
+    "root": "../.."
+  },
+  "files": {
+    "includes": ["**", "!next-env.d.ts"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "lineWidth": 100
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
+  "linter": {
+    "domains": {
+      "next": "recommended",
+      "react": "recommended",
+      "playwright": "recommended"
+    },
+    "rules": {
+      "performance": {
+        "noImgElement": "off"
+      },
+      "style": {
+        "noNonNullAssertion": "off"
+      },
+      "suspicious": {
+        "useIterableCallbackReturn": {
+          "level": "on",
+          "options": {
+            "checkForEach": false
+          }
+        }
+      },
+      "a11y": {
+        "noLabelWithoutControl": {
+          "level": "on",
+          "options": {
+            "inputComponents": ["Checkbox"]
+          }
+        }
+      }
+    }
+  }
+}

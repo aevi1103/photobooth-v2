@@ -73,7 +73,8 @@ export const DEFAULT_THEME: Theme = {
 };
 
 export const fontFamily = (font: keyof typeof FONTS) => `var(--font-${font})`;
-export const themeClasses = ({ color, mode }: Theme) => (color === "default" ? [mode] : [mode, "theme-color"]);
+export const themeClasses = ({ color, mode }: Theme) =>
+  color === "default" ? [mode] : [mode, "theme-color"];
 
 /** A typed color as #rrggbb, or null. */
 export const parseColor = (typed: string) => {
@@ -92,7 +93,10 @@ export function textOn(color: string) {
 
 /** The guest ones act only inside `.guest`, see app/globals.css. */
 export const themeStyle = (theme: Theme) => ({
-  ...(theme.color !== "default" && { "--primary": theme.color, "--primary-foreground": textOn(theme.color) }),
+  ...(theme.color !== "default" && {
+    "--primary": theme.color,
+    "--primary-foreground": textOn(theme.color),
+  }),
   "--guest-heading": fontFamily(theme.heading_font),
   "--guest-body": fontFamily(theme.body_font),
   "--radius": `${RADII[theme.radius].rem}rem`,

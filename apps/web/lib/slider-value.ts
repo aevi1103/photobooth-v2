@@ -1,7 +1,10 @@
 type Limits = { min: number; max: number; whole?: boolean };
 
 /** Reads a typed value, or says what is wrong with it. */
-export function parseValue(text: string, { min, max, whole }: Limits): { value: number } | { error: string } {
+export function parseValue(
+  text: string,
+  { min, max, whole }: Limits,
+): { value: number } | { error: string } {
   const plain = text.trim().replace("\u2212", "-").replace(",", ".");
   if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(plain)) return { error: "Use a number" };
   const value = Number(plain);

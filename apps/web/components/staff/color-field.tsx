@@ -1,11 +1,11 @@
 "use client";
 
+import { cn } from "cn";
 import { useId, useState } from "react";
 import { HexColorPicker } from "react-colorful";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { parseColor } from "@/lib/theme";
-import { cn } from "cn";
 
 type Props = {
   /** #rrggbb, or "default" */
@@ -42,13 +42,27 @@ export function ColorField({ value, fallback, quick, chosen, onChange }: Props) 
           className="grid w-full grid-cols-4"
         >
           {fallback && (
-            <ToggleGroupItem value="default" variant="outline" className={cn("col-span-4 h-16 text-xl", chosen)}>
+            <ToggleGroupItem
+              value="default"
+              variant="outline"
+              className={cn("col-span-4 h-16 text-xl", chosen)}
+            >
               Default
             </ToggleGroupItem>
           )}
           {Object.entries(quick).map(([name, option]) => (
-            <ToggleGroupItem key={option} value={option} variant="outline" aria-label={name} className={cn("h-16 px-0", chosen)}>
-              <span aria-hidden className="size-9 rounded-full border" style={{ background: option }} />
+            <ToggleGroupItem
+              key={option}
+              value={option}
+              variant="outline"
+              aria-label={name}
+              className={cn("h-16 px-0", chosen)}
+            >
+              <span
+                aria-hidden
+                className="size-9 rounded-full border"
+                style={{ background: option }}
+              />
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -70,7 +84,11 @@ export function ColorField({ value, fallback, quick, chosen, onChange }: Props) 
             onKeyDown={(event) => event.key === "Enter" && !error && event.currentTarget.blur()}
             onBlur={() => setTyped(null)} // a code that is not valid was never used, so the last good one shows again
           />
-          <span aria-hidden className="absolute top-3 left-3 size-8 rounded-full border" style={{ background: color }} />
+          <span
+            aria-hidden
+            className="absolute top-3 left-3 size-8 rounded-full border"
+            style={{ background: color }}
+          />
         </div>
       </div>
       {error && (

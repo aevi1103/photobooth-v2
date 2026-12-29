@@ -7,13 +7,13 @@ import { MessageScreen } from "@/components/booth/message-screen";
 import { Preview } from "@/components/booth/preview";
 import { Review } from "@/components/booth/review";
 import { StartScreen } from "@/components/booth/start-screen";
+import { CornerHold } from "@/components/staff/corner-hold";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { CornerHold } from "@/components/staff/corner-hold";
 import { type Event, reduce, type State } from "@/lib/booth-machine";
-import { DEFAULT_COLLAGE } from "@/lib/collage";
 import type { GuestSettings } from "@/lib/booth-settings";
+import { DEFAULT_COLLAGE } from "@/lib/collage";
 import { applyTheme, DEFAULT_THEME } from "@/lib/theme";
 import { useIdle } from "@/lib/use-idle";
 
@@ -49,7 +49,8 @@ function useHealth(screen: State["name"], dispatch: (event: Event) => void) {
       if (health) setSimulated(health.simulated);
       good = health?.ready ? good + 1 : 0;
       if (!good) dispatch({ type: "OFFLINE" });
-      else if (atHost && good >= 2 && Date.now() - since >= HOST_MS) dispatch({ type: "RECOVERED" });
+      else if (atHost && good >= 2 && Date.now() - since >= HOST_MS)
+        dispatch({ type: "RECOVERED" });
     }
     check();
     const timer = setInterval(check, HEALTH_MS);
@@ -78,7 +79,9 @@ function useLook(screen: State["name"]) {
   useEffect(() => {
     if (screen !== "start") return;
     fetch("/api/look")
-      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`look: ${response.status}`))))
+      .then((response) =>
+        response.ok ? response.json() : Promise.reject(new Error(`look: ${response.status}`)),
+      )
       .then((next: GuestSettings) => {
         setLook(next);
         applyTheme(next.theme);
@@ -103,7 +106,8 @@ export function Booth() {
     if (!capturingId || requested.current === capturingId) return;
     requested.current = capturingId; // one request per press, even if React runs this twice
     fetch("/api/capture", { method: "POST", body: JSON.stringify({ id: capturingId }) }).then(
-      (response) => dispatch(response.ok ? { type: "CAPTURED", nextId: newId() } : { type: "CAPTURE_FAILED" }),
+      (response) =>
+        dispatch(response.ok ? { type: "CAPTURED", nextId: newId() } : { type: "CAPTURE_FAILED" }),
       () => dispatch({ type: "CAPTURE_FAILED" }),
     );
   }, [capturingId]);
@@ -118,7 +122,10 @@ export function Booth() {
       <Preview />
 
       {state.name === "start" && (
-        <StartScreen event={look.event} onStart={() => dispatch({ type: "START", id: newId(), shots })} />
+        <StartScreen
+          event={look.event}
+          onStart={() => dispatch({ type: "START", id: newId(), shots })}
+        />
       )}
 
       {state.name === "countdown" && (
@@ -165,7 +172,10 @@ export function Booth() {
       {(state.name === "start" || state.name === "host") && <CornerHold />}
 
       {simulated && (
-        <Badge variant="destructive" className="absolute top-4 left-4 h-8 bg-background px-4 text-base">
+        <Badge
+          variant="destructive"
+          className="absolute top-4 left-4 h-8 bg-background px-4 text-base"
+        >
           Simulated camera
         </Badge>
       )}

@@ -3,8 +3,12 @@ import { expect, test } from "vitest";
 import { DEFAULT_COLLAGE, DESIGNS, PAPER, STRIP, stripLayout, titleLines } from "@/lib/collage";
 
 test("the app and the camera service know the same designs", () => {
-  const python = readFileSync("../camera/booth/settings.py", "utf8").match(/class Collage\([\s\S]*?\nclass /)![0];
-  const known = [...python.match(/design: Literal\[(.*?)\]/)![1].matchAll(/"(.+?)"/g)].map(([, id]) => id);
+  const python = readFileSync("../camera/booth/settings.py", "utf8").match(
+    /class Collage\([\s\S]*?\nclass /,
+  )![0];
+  const known = [...python.match(/design: Literal\[(.*?)\]/)![1].matchAll(/"(.+?)"/g)].map(
+    ([, id]) => id,
+  );
   expect(known).toEqual(Object.keys(DESIGNS));
 });
 
@@ -14,7 +18,10 @@ test("every setting gives a strip that fits, with the photos apart and room for 
       for (let border = 0; border <= 8; border++) {
         for (const titled of [true, false]) {
           const name = `${design} ${count} ${border} ${titled}`;
-          const { photos, title } = stripLayout({ ...DEFAULT_COLLAGE, design, photos: count, border }, titled);
+          const { photos, title } = stripLayout(
+            { ...DEFAULT_COLLAGE, design, photos: count, border },
+            titled,
+          );
           expect(photos, name).toHaveLength(count);
           const gap = (border * 600) / 25.4;
           photos.forEach((photo, i) => {

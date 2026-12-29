@@ -6,5 +6,9 @@ export const PUT = guarded(async (request, { params }: { params: Promise<{ id: s
   const { id } = await params;
   const filter = new URL(request.url).searchParams.get("filter") ?? "";
   if (!isPhotoId(id) || !isFilterId(filter)) return badRequest();
-  return callCamera(`/collages/${id}?filter=${filter}`, { method: "PUT", body: request.body, duplex: "half" });
+  return callCamera(`/collages/${id}?filter=${filter}`, {
+    method: "PUT",
+    body: request.body,
+    duplex: "half",
+  });
 });

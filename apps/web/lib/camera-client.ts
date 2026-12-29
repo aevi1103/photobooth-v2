@@ -7,7 +7,10 @@ export const isPhotoId = (id: unknown): id is string => typeof id === "string" &
 export const badRequest = () => problem(400, "invalid", "The request is not valid.");
 
 /** Calls the camera service and passes its answer on, streaming the body. */
-export async function callCamera(path: string, init: RequestInit & { duplex?: "half" } = {}): Promise<Response> {
+export async function callCamera(
+  path: string,
+  init: RequestInit & { duplex?: "half" } = {},
+): Promise<Response> {
   try {
     const answer = await fetch(`${process.env.CAMERA_URL}${path}`, {
       cache: "no-store",

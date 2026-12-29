@@ -31,7 +31,14 @@ export function reduce(state: State, event: Event): State {
   switch (state.name) {
     case "start":
       if (event.type === "START") {
-        return { name: "countdown", id: event.id, taken: [], shots: event.shots, attempt: 1, retakeUsed: false };
+        return {
+          name: "countdown",
+          id: event.id,
+          taken: [],
+          shots: event.shots,
+          attempt: 1,
+          retakeUsed: false,
+        };
       }
       if (event.type === "OFFLINE") return { name: "host" };
       return state;
@@ -53,9 +60,17 @@ export function reduce(state: State, event: Event): State {
     }
     case "review":
       if (event.type === "PICK") return { ...state, filter: event.filter };
-      if (event.type === "DONE" || event.type === "IDLE") return { name: "saving", ids: state.ids, filter: state.filter };
+      if (event.type === "DONE" || event.type === "IDLE")
+        return { name: "saving", ids: state.ids, filter: state.filter };
       if (event.type === "RETAKE" && !state.retakeUsed) {
-        return { name: "countdown", id: event.id, taken: [], shots: state.ids.length, attempt: 1, retakeUsed: true };
+        return {
+          name: "countdown",
+          id: event.id,
+          taken: [],
+          shots: state.ids.length,
+          attempt: 1,
+          retakeUsed: true,
+        };
       }
       return state;
     case "saving":

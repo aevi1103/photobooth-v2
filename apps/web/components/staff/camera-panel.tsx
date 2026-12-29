@@ -4,9 +4,9 @@ import { Minus, Plus } from "lucide-react";
 import { useMemo } from "react";
 import { LookPreview } from "@/components/staff/look-preview";
 import { Button } from "@/components/ui/button";
+import type { BoothSettings, Choices } from "@/lib/booth-settings";
 import { FILTERS } from "@/lib/filters";
 import { withBrightness } from "@/lib/look";
-import type { BoothSettings, Choices } from "@/lib/booth-settings";
 
 const COUNTDOWN = [3, 4, 5, 6, 7, 8, 9, 10];
 const BRIGHTNESS = Array.from({ length: 21 }, (_, i) => (i - 10) * 10);
@@ -23,7 +23,16 @@ type StepperProps<T> = {
   onChange: (value: T) => void;
 };
 
-function Stepper<T>({ name, hint, value, steps, less = "darker", more = "brighter", label = String, onChange }: StepperProps<T>) {
+function Stepper<T>({
+  name,
+  hint,
+  value,
+  steps,
+  less = "darker",
+  more = "brighter",
+  label = String,
+  onChange,
+}: StepperProps<T>) {
   const at = steps.indexOf(value);
   return (
     <div role="group" aria-label={name} className="flex items-center gap-3">
@@ -68,7 +77,11 @@ export function CameraPanel({ settings, choices, photoId, onChange }: Props) {
     onChange({ ...settings, exposure: { ...exposure, ...change } });
   // The service lists every value from small to large number; a slow shutter and a wide aperture are the bright ends.
   const steps = useMemo(
-    () => ({ shutter: [...choices.shutter].reverse(), aperture: [...choices.aperture].reverse(), iso: choices.iso }),
+    () => ({
+      shutter: [...choices.shutter].reverse(),
+      aperture: [...choices.aperture].reverse(),
+      iso: choices.iso,
+    }),
     [choices],
   );
 
@@ -82,7 +95,13 @@ export function CameraPanel({ settings, choices, photoId, onChange }: Props) {
           steps={steps.aperture}
           onChange={(aperture) => expose({ aperture })}
         />
-        <Stepper name="ISO" hint="Flash and room light" value={exposure.iso} steps={steps.iso} onChange={(iso) => expose({ iso })} />
+        <Stepper
+          name="ISO"
+          hint="Flash and room light"
+          value={exposure.iso}
+          steps={steps.iso}
+          onChange={(iso) => expose({ iso })}
+        />
         <Stepper
           name="Shutter"
           hint="Room light only"

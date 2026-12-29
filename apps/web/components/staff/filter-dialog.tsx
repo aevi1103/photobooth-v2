@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import { RotateCcw, Trash2, TriangleAlert } from "lucide-react";
 import { useMemo } from "react";
 import { Choice, names } from "@/components/staff/choice";
@@ -10,14 +11,35 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { CHROME, type CustomFilter, FILMS, findFilter, NEUTRAL, WHITE_BALANCES, withBrightness } from "@/lib/look";
-import { cn } from "cn";
+import {
+  CHROME,
+  type CustomFilter,
+  FILMS,
+  findFilter,
+  NEUTRAL,
+  WHITE_BALANCES,
+  withBrightness,
+} from "@/lib/look";
 
 const NAME_LENGTH = 18;
 
-type SliderKey = { [K in keyof CustomFilter]: CustomFilter[K] extends number ? (number extends CustomFilter[K] ? K : never) : never }[keyof CustomFilter];
+type SliderKey = {
+  [K in keyof CustomFilter]: CustomFilter[K] extends number
+    ? number extends CustomFilter[K]
+      ? K
+      : never
+    : never;
+}[keyof CustomFilter];
 /** `scale` turns the number on the screen into the stored one. */
-type SliderSetting = { key: SliderKey; name: string; min: number; max: number; step: number; whole?: boolean; scale?: number };
+type SliderSetting = {
+  key: SliderKey;
+  name: string;
+  min: number;
+  max: number;
+  step: number;
+  whole?: boolean;
+  scale?: number;
+};
 
 // Names and order as printed in Fujifilm recipes.
 const RECIPE: SliderSetting[] = [
@@ -70,12 +92,19 @@ function FilterFields({ filter, onChange: change }: FieldsProps) {
           onChange={(event) => change({ name: event.target.value })}
         />
         <div className="grid grid-cols-2 gap-x-3 gap-y-1">
-          <Choice name="Film Simulation" value={filter.film} options={FILM_NAMES} onChange={(film) => change({ film })} />
+          <Choice
+            name="Film Simulation"
+            value={filter.film}
+            options={FILM_NAMES}
+            onChange={(film) => change({ film })}
+          />
           <Choice
             name="Dynamic Range"
             value={String(filter.dynamic_range)}
             options={RANGE_NAMES as Record<string, string>}
-            onChange={(range) => change({ dynamic_range: Number(range) as CustomFilter["dynamic_range"] })}
+            onChange={(range) =>
+              change({ dynamic_range: Number(range) as CustomFilter["dynamic_range"] })
+            }
           />
           <Choice
             name="Grain Effect"
@@ -83,16 +112,32 @@ function FilterFields({ filter, onChange: change }: FieldsProps) {
             options={GRAIN_NAMES as Record<string, string>}
             onChange={(grain) => change({ grain: Number(grain) })}
           />
-          <Choice name="Color Chrome Effect" value={filter.chrome} options={CHROME_NAMES} onChange={(chrome) => change({ chrome })} />
-          <Choice name="WB" value={filter.wb} options={WB_NAMES} onChange={(wb) => change({ wb })} />
-          <Button variant="secondary" className="h-16 self-end text-lg" onClick={() => change(NEUTRAL)}>
+          <Choice
+            name="Color Chrome Effect"
+            value={filter.chrome}
+            options={CHROME_NAMES}
+            onChange={(chrome) => change({ chrome })}
+          />
+          <Choice
+            name="WB"
+            value={filter.wb}
+            options={WB_NAMES}
+            onChange={(wb) => change({ wb })}
+          />
+          <Button
+            variant="secondary"
+            className="h-16 self-end text-lg"
+            onClick={() => change(NEUTRAL)}
+          >
             <RotateCcw aria-hidden />
             Reset all
           </Button>
         </div>
       </div>
       <div>{sliders(RECIPE)}</div>
-      <div className="col-span-2 col-start-2 grid grid-cols-2 gap-x-6 border-t pt-3">{sliders(EXTRAS)}</div>
+      <div className="col-span-2 col-start-2 grid grid-cols-2 gap-x-6 border-t pt-3">
+        {sliders(EXTRAS)}
+      </div>
     </>
   );
 }
@@ -114,7 +159,20 @@ type Props = {
 };
 
 export function FilterDialog(props: Props) {
-  const { id, custom, brightness, photoId, shown, saving, error, onShow, onChange, onDelete, onCancel, onSave } = props;
+  const {
+    id,
+    custom,
+    brightness,
+    photoId,
+    shown,
+    saving,
+    error,
+    onShow,
+    onChange,
+    onDelete,
+    onCancel,
+    onSave,
+  } = props;
   const look = useMemo(() => findFilter(id, custom ? [custom] : []), [id, custom]);
   const picture = useMemo(() => withBrightness(look, brightness), [look, brightness]);
 
@@ -125,14 +183,23 @@ export function FilterDialog(props: Props) {
         showCloseButton={false}
         className={cn(
           "max-h-[calc(100dvh-2rem)] items-start gap-x-6 gap-y-3 overflow-y-auto select-none",
-          custom ? "grid-cols-3 grid-rows-[auto_1fr] sm:max-w-[min(calc(100%-2rem),110rem)]" : "sm:max-w-2xl",
+          custom
+            ? "grid-cols-3 grid-rows-[auto_1fr] sm:max-w-[min(calc(100%-2rem),110rem)]"
+            : "sm:max-w-2xl",
         )}
       >
         <div className="row-span-2 grid gap-3">
-          <DialogTitle className="truncate text-2xl leading-tight">{look.name || "No name"}</DialogTitle>
+          <DialogTitle className="truncate text-2xl leading-tight">
+            {look.name || "No name"}
+          </DialogTitle>
           <LookPreview photoId={photoId} look={picture} />
           <label className="flex h-16 items-center gap-4 text-xl">
-            <Checkbox className="size-8 [&_svg]:size-6!" checked={shown} disabled={id === "none"} onCheckedChange={onShow} />
+            <Checkbox
+              className="size-8 [&_svg]:size-6!"
+              checked={shown}
+              disabled={id === "none"}
+              onCheckedChange={onShow}
+            />
             Guests can pick it
           </label>
           {error && (
@@ -143,14 +210,29 @@ export function FilterDialog(props: Props) {
           )}
           <div className="flex gap-3">
             {custom && (
-              <Button variant="outline" className="size-16" aria-label={`Delete ${custom.name}`} disabled={saving} onClick={onDelete}>
+              <Button
+                variant="outline"
+                className="size-16"
+                aria-label={`Delete ${custom.name}`}
+                disabled={saving}
+                onClick={onDelete}
+              >
                 <Trash2 className="size-6" aria-hidden />
               </Button>
             )}
-            <Button variant="outline" className="h-16 flex-1 text-xl" disabled={saving} onClick={onCancel}>
+            <Button
+              variant="outline"
+              className="h-16 flex-1 text-xl"
+              disabled={saving}
+              onClick={onCancel}
+            >
               Cancel
             </Button>
-            <Button className="h-16 flex-1 text-xl" disabled={saving || custom?.name.trim() === ""} onClick={onSave}>
+            <Button
+              className="h-16 flex-1 text-xl"
+              disabled={saving || custom?.name.trim() === ""}
+              onClick={onSave}
+            >
               {saving ? "Saving…" : "Save"}
             </Button>
           </div>

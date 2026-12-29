@@ -1,10 +1,21 @@
 import { expect, test } from "vitest";
 import { FILTERS } from "@/lib/filters";
-import { type CustomFilter, FILMS, findFilter, guestFilters, NEUTRAL, newFilter, toLook, withBrightness } from "@/lib/look";
+import {
+  type CustomFilter,
+  FILMS,
+  findFilter,
+  guestFilters,
+  NEUTRAL,
+  newFilter,
+  toLook,
+  withBrightness,
+} from "@/lib/look";
 
 /** What the shader does to one colour, without the vignette and grain. */
 const apply = (rows: readonly number[], rgb: number[]) =>
-  [0, 1, 2].map((r) => rgb.reduce((sum, value, c) => sum + rows[r * 4 + c] * value, rows[r * 4 + 3]));
+  [0, 1, 2].map((r) =>
+    rgb.reduce((sum, value, c) => sum + rows[r * 4 + c] * value, rows[r * 4 + 3]),
+  );
 const skin = [0.8, 0.5, 0.4];
 const custom = (change: Partial<CustomFilter>) =>
   apply(toLook({ id: "custom-00000000", name: "Test", ...NEUTRAL, ...change }).rows, skin);
@@ -13,9 +24,17 @@ const spread = (rgb: number[]) => Math.max(...rgb) - Math.min(...rgb);
 
 test("guests get only the filters that are on, and always the original", () => {
   const party = { ...newFilter([]), name: "Party" };
-  const names = (hidden: string[]) => guestFilters({ filters: [party], hidden }).map(({ name }) => name);
+  const names = (hidden: string[]) =>
+    guestFilters({ filters: [party], hidden }).map(({ name }) => name);
   expect(names([])).toEqual([...FILTERS.map(({ name }) => name), "Party"]);
-  expect(names(["vivid", "warm", party.id])).toEqual(["Original", "Mono", "Vintage", "Polaroid", "Grain", "Cinematic"]);
+  expect(names(["vivid", "warm", party.id])).toEqual([
+    "Original",
+    "Mono",
+    "Vintage",
+    "Polaroid",
+    "Grain",
+    "Cinematic",
+  ]);
   expect(names([...FILTERS.map(({ id }) => id), party.id])).toEqual(["Original"]);
 });
 
@@ -34,7 +53,10 @@ test("each slider does what its name says", () => {
   expect(warm[2]).toBeLessThan(skin[2]);
   const black = apply(toLook({ ...newFilter([]), fade: 100 }).rows, [0, 0, 0]);
   expect(mean(black)).toBeGreaterThan(0.1);
-  expect(toLook({ ...newFilter([]), vignette: 100, grain: 100 })).toMatchObject({ vignette: 0.6, grain: 0.2 });
+  expect(toLook({ ...newFilter([]), vignette: 100, grain: 100 })).toMatchObject({
+    vignette: 0.6,
+    grain: 0.2,
+  });
 });
 
 test("white balance shifts one color at a time, like a Fujifilm recipe", () => {
@@ -53,7 +75,11 @@ test("Shade warms the photo and Incandescent cools it", () => {
 });
 
 test("every film simulation is its own look and keeps gray gray, except Sepia", () => {
-  const looks = Object.keys(FILMS).map((film) => custom({ film: film as CustomFilter["film"] }).map((v) => v.toFixed(3)).join());
+  const looks = Object.keys(FILMS).map((film) =>
+    custom({ film: film as CustomFilter["film"] })
+      .map((v) => v.toFixed(3))
+      .join(),
+  );
   expect(new Set(looks).size).toBe(looks.length);
   for (const film of Object.keys(FILMS) as CustomFilter["film"][]) {
     const gray = apply(toLook({ ...newFilter([]), film }).rows, [0.5, 0.5, 0.5]);
@@ -65,14 +91,22 @@ test("every film simulation is its own look and keeps gray gray, except Sepia", 
 });
 
 test("the tone settings of the film and the recipe add up", () => {
-  const { tone } = toLook({ ...newFilter([]), film: "classic-chrome", highlight: -2, shadow: 1, dynamic_range: 400 });
+  const { tone } = toLook({
+    ...newFilter([]),
+    film: "classic-chrome",
+    highlight: -2,
+    shadow: 1,
+    dynamic_range: 400,
+  });
   expect(tone).toEqual({ highlight: -2, shadow: 1 + FILMS["classic-chrome"].shadow, range: 1 });
 });
 
 test("photo brightness works with every filter, and 0 leaves it alone", () => {
   for (const filter of FILTERS) {
     expect(withBrightness(filter, 0)).toBe(filter);
-    expect(mean(apply(withBrightness(filter, 40).rows, skin))).toBeGreaterThan(mean(apply(filter.rows, skin)));
+    expect(mean(apply(withBrightness(filter, 40).rows, skin))).toBeGreaterThan(
+      mean(apply(filter.rows, skin)),
+    );
   }
 });
 

@@ -1,4 +1,4 @@
-import { chain, contrast, FILTERS, lift, type Look, saturation, sepia, tint } from "./filters";
+import { chain, contrast, FILTERS, type Look, lift, saturation, sepia, tint } from "./filters";
 
 /** Blue leans to cyan and red loses some green, for Classic Chrome. Each row adds up to 1, so gray stays gray. */
 const chromeColors = [1.04, -0.02, -0.02, 0, 0, 0.94, 0.06, 0, 0, 0.06, 0.94, 0];
@@ -15,12 +15,42 @@ const GREEN = mono(0.1, 0.84, 0.06);
  */
 export const FILMS = {
   "as-shot": { name: "Provia/Standard", rows: chain(), highlight: 0, shadow: 0 },
-  velvia: { name: "Velvia/Vivid", rows: chain(saturation(1.4), contrast(1.08)), highlight: 0, shadow: 1 },
-  astia: { name: "Astia/Soft", rows: chain(saturation(1.12), tint(1.01, 1, 1)), highlight: -1, shadow: 0 },
-  "classic-chrome": { name: "Classic Chrome", rows: chain(saturation(0.75), chromeColors), highlight: 0, shadow: 1 },
-  "pro-neg-hi": { name: "PRO Neg. Hi", rows: chain(saturation(0.9), contrast(1.04)), highlight: 0, shadow: 0 },
-  "pro-neg-std": { name: "PRO Neg. Std", rows: chain(saturation(0.85), contrast(0.96)), highlight: -1, shadow: -1 },
-  eterna: { name: "Eterna/Cinema", rows: chain(saturation(0.7), contrast(0.88)), highlight: -1, shadow: -1 },
+  velvia: {
+    name: "Velvia/Vivid",
+    rows: chain(saturation(1.4), contrast(1.08)),
+    highlight: 0,
+    shadow: 1,
+  },
+  astia: {
+    name: "Astia/Soft",
+    rows: chain(saturation(1.12), tint(1.01, 1, 1)),
+    highlight: -1,
+    shadow: 0,
+  },
+  "classic-chrome": {
+    name: "Classic Chrome",
+    rows: chain(saturation(0.75), chromeColors),
+    highlight: 0,
+    shadow: 1,
+  },
+  "pro-neg-hi": {
+    name: "PRO Neg. Hi",
+    rows: chain(saturation(0.9), contrast(1.04)),
+    highlight: 0,
+    shadow: 0,
+  },
+  "pro-neg-std": {
+    name: "PRO Neg. Std",
+    rows: chain(saturation(0.85), contrast(0.96)),
+    highlight: -1,
+    shadow: -1,
+  },
+  eterna: {
+    name: "Eterna/Cinema",
+    rows: chain(saturation(0.7), contrast(0.88)),
+    highlight: -1,
+    shadow: -1,
+  },
   acros: { name: "Acros", rows: chain(saturation(0), contrast(1.06)), highlight: 0, shadow: 1 },
   "acros-ye": { name: "Acros+Ye", rows: chain(YELLOW, contrast(1.06)), highlight: 0, shadow: 1 },
   "acros-r": { name: "Acros+R", rows: chain(RED, contrast(1.06)), highlight: 0, shadow: 1 },
@@ -40,7 +70,11 @@ export const WHITE_BALANCES = {
   incandescent: { name: "Incandescent", rows: tint(0.78, 1, 1.3) },
 };
 
-export const CHROME = { off: { name: "Off", amount: 0 }, weak: { name: "Weak", amount: 0.5 }, strong: { name: "Strong", amount: 1 } };
+export const CHROME = {
+  off: { name: "Off", amount: 0 },
+  weak: { name: "Weak", amount: 0.5 },
+  strong: { name: "Strong", amount: 1 },
+};
 
 /** Made by staff, checked by apps/camera/booth/settings.py. */
 export type CustomFilter = {
@@ -91,7 +125,8 @@ export const NEUTRAL: Omit<CustomFilter, "id" | "name"> = {
 
 export const isCustomId = (id: string) => /^custom-[0-9a-f]{8}$/.test(id);
 
-export const isFilterId = (id: string) => isCustomId(id) || FILTERS.some((known) => known.id === id);
+export const isFilterId = (id: string) =>
+  isCustomId(id) || FILTERS.some((known) => known.id === id);
 
 /** 50 is one stop of light. The 2.2 is because photo values are not linear. */
 const gain = (brightness: number) => {

@@ -3,16 +3,16 @@ import * as capture from "@/app/api/capture/route";
 import * as collages from "@/app/api/collages/[id]/route";
 import * as eventImage from "@/app/api/event-image/[id]/route";
 import * as health from "@/app/api/health/route";
-import * as filtered from "@/app/api/photos/[id]/filtered/route";
 import * as look from "@/app/api/look/route";
+import * as filtered from "@/app/api/photos/[id]/filtered/route";
 import * as original from "@/app/api/photos/[id]/original/route";
 import * as addEventImage from "@/app/api/staff/event-image/route";
 import * as login from "@/app/api/staff/login/route";
+import * as thumbnail from "@/app/api/staff/photos/[id]/thumbnail/route";
 import * as photos from "@/app/api/staff/photos/route";
 import * as reconnect from "@/app/api/staff/reconnect/route";
 import * as settings from "@/app/api/staff/settings/route";
 import * as status from "@/app/api/staff/status/route";
-import * as thumbnail from "@/app/api/staff/photos/[id]/thumbnail/route";
 import * as testShot from "@/app/api/staff/test-shot/route";
 import { resetAttempts } from "@/lib/staff-auth";
 
@@ -26,7 +26,9 @@ const camera = vi.fn<typeof fetch>();
 beforeEach(() => {
   resetAttempts();
   camera.mockReset();
-  camera.mockResolvedValue(Response.json({ connected: true, storage_low: false, simulated: true, battery: 80 }));
+  camera.mockResolvedValue(
+    Response.json({ connected: true, storage_low: false, simulated: true, battery: 80 }),
+  );
   vi.stubGlobal("fetch", camera);
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -42,7 +44,9 @@ test("health tells guests only what the screen needs", async () => {
 });
 
 test("health is not ready when storage is low or the service is down", async () => {
-  camera.mockResolvedValueOnce(Response.json({ connected: true, storage_low: true, simulated: false }));
+  camera.mockResolvedValueOnce(
+    Response.json({ connected: true, storage_low: true, simulated: false }),
+  );
   expect(await (await health.GET(send("GET"))).json()).toEqual({ ready: false, simulated: false });
   camera.mockRejectedValueOnce(new TypeError("fetch failed"));
   expect(await (await health.GET(send("GET"))).json()).toEqual({ ready: false, simulated: false });
@@ -59,7 +63,9 @@ test.each(["{", "{}", '{"id":"../status"}'])("refuses capture body %s", async (b
 });
 
 test("camera errors keep their status and code", async () => {
-  camera.mockResolvedValue(Response.json({ code: "not_fired", message: "No photo" }, { status: 502 }));
+  camera.mockResolvedValue(
+    Response.json({ code: "not_fired", message: "No photo" }, { status: 502 }),
+  );
   const response = await capture.POST(send("POST", JSON.stringify({ id: ID })));
   expect(response.status).toBe(502);
   expect((await response.json()).code).toBe("not_fired");
@@ -105,7 +111,8 @@ test("guests get the look, countdown, collage, event and theme, not the camera s
 
 test("the event image may stay in the browser's cache, unlike an error", async () => {
   expect((await eventImage.GET(send("GET"), params("../../status"))).status).toBe(400);
-  const cache = async () => (await eventImage.GET(send("GET"), params(ID))).headers.get("cache-control");
+  const cache = async () =>
+    (await eventImage.GET(send("GET"), params(ID))).headers.get("cache-control");
   expect(await cache()).toContain("immutable");
   expect(String(camera.mock.calls[0][0])).toBe(`http://camera.invalid/event-images/${ID}`);
   camera.mockResolvedValueOnce(Response.json({}, { status: 404 }));
@@ -159,7 +166,8 @@ test("staff sign in, then take a test shot", async () => {
 });
 
 test("a wrong PIN is refused and then locked", async () => {
-  for (let i = 0; i < 4; i++) expect((await login.POST(send("POST", '{"pin":"1111"}'))).status).toBe(401);
+  for (let i = 0; i < 4; i++)
+    expect((await login.POST(send("POST", '{"pin":"1111"}'))).status).toBe(401);
   const locked = await login.POST(send("POST", '{"pin":"1111"}'));
   expect(locked.status).toBe(429);
   expect(await locked.json()).toMatchObject({ retryAfter: 60 });

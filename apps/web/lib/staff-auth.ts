@@ -27,7 +27,8 @@ export function checkPin(
   pin: string,
   now: number,
 ): { ok: true; cookie: string } | { ok: false; retryAfter: number } {
-  if (now < state.lockedUntil) return { ok: false, retryAfter: Math.ceil((state.lockedUntil - now) / 1000) };
+  if (now < state.lockedUntil)
+    return { ok: false, retryAfter: Math.ceil((state.lockedUntil - now) / 1000) };
   const expected = process.env.STAFF_PIN;
   // Comparing signatures keeps both sides the same length, as timingSafeEqual requires.
   if (isValidPinSetting(expected) && timingSafeEqual(sign(pin), sign(expected))) {

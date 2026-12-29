@@ -23,7 +23,10 @@ export function PinPad({ onSignedIn, onLeave }: { onSignedIn: () => void; onLeav
     setChecking(true);
     setMessage("");
     try {
-      const response = await fetch("/api/staff/login", { method: "POST", body: JSON.stringify({ pin }) });
+      const response = await fetch("/api/staff/login", {
+        method: "POST",
+        body: JSON.stringify({ pin }),
+      });
       if (response.ok) return onSignedIn();
       const { retryAfter } = await response.json();
       if (retryAfter) setWait(retryAfter);

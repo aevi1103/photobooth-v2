@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import { RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,6 @@ import { drawCollage, loadTitleFont, PAPER } from "@/lib/collage";
 import type { Look } from "@/lib/filters";
 import { findFilter, guestFilters, withBrightness } from "@/lib/look";
 import { createRenderer, toJpeg } from "@/lib/render";
-import { cn } from "cn";
 
 type Props = {
   /** More than one makes a collage. */
@@ -36,7 +36,11 @@ async function loadPhoto(id: string, options?: ImageBitmapOptions) {
   return createImageBitmap(await response.blob(), options);
 }
 
-async function load(ids: string[], canvas: HTMLCanvasElement, { collage, event }: GuestSettings): Promise<Picture> {
+async function load(
+  ids: string[],
+  canvas: HTMLCanvasElement,
+  { collage, event }: GuestSettings,
+): Promise<Picture> {
   if (ids.length === 1) {
     const image = await loadPhoto(ids[0]);
     const renderer = createRenderer(canvas);
@@ -51,7 +55,8 @@ async function load(ids: string[], canvas: HTMLCanvasElement, { collage, event }
   }
   const images: ImageBitmap[] = [];
   // One at a time: a full-size photo takes 100 MB while it is opened.
-  for (const id of ids) images.push(await loadPhoto(id, { resizeWidth: COLLAGE_PHOTO_WIDTH, resizeQuality: "high" }));
+  for (const id of ids)
+    images.push(await loadPhoto(id, { resizeWidth: COLLAGE_PHOTO_WIDTH, resizeQuality: "high" }));
   const font = await loadTitleFont(event.title);
   const filtered = document.createElement("canvas");
   const renderer = createRenderer(filtered);
@@ -85,13 +90,26 @@ async function save(path: string, jpeg: Blob) {
   }
 }
 
-export function Review({ ids, filter, look, saving, canRetake, onPick, onRetake, onDone, onSaved }: Props) {
+export function Review({
+  ids,
+  filter,
+  look,
+  saving,
+  canRetake,
+  onPick,
+  onRetake,
+  onDone,
+  onSaved,
+}: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const loading = useRef<Promise<Picture>>(null);
   const [photo, setPhoto] = useState<Picture | "failed" | null>(null);
   const collage = ids.length > 1;
   const [collageId] = useState(() => crypto.randomUUID());
-  const picture = useMemo(() => withBrightness(findFilter(filter, look.filters), look.brightness), [filter, look]);
+  const picture = useMemo(
+    () => withBrightness(findFilter(filter, look.filters), look.brightness),
+    [filter, look],
+  );
 
   useEffect(() => {
     // A canvas cannot be used again once its renderer is destroyed, so each load gets a new one.
@@ -147,14 +165,20 @@ export function Review({ ids, filter, look, saving, canRetake, onPick, onRetake,
     <div
       className={cn(
         "absolute inset-0 grid gap-6 bg-background p-6",
-        collage ? "grid-cols-[auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]" : "grid-rows-[minmax(0,1fr)_auto]",
+        collage
+          ? "grid-cols-[auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]"
+          : "grid-rows-[minmax(0,1fr)_auto]",
       )}
     >
       <div ref={frame} className={cn("relative min-h-0", collage && "aspect-2/3 h-full")}>
         {photo === "failed" && (
           // The filters could not start: show the photo itself.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/api/photos/${ids[0]}/original`} alt="Your photo" className="absolute inset-0 size-full object-contain" />
+          <img
+            src={`/api/photos/${ids[0]}/original`}
+            alt="Your photo"
+            className="absolute inset-0 size-full object-contain"
+          />
         )}
         {(!photo || saving) && (
           <div className="absolute inset-0 grid place-items-center">

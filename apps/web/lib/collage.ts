@@ -1,9 +1,26 @@
 import { textOn } from "@/lib/theme";
 
 /** Also in apps/camera/booth/settings.py. */
-export const DESIGNS = { plain: "Plain", rounded: "Rounded photos", line: "Inner line", film: "Film strip" };
-export type Collage = { enabled: boolean; photos: number; design: keyof typeof DESIGNS; border: number; color: string };
-export const DEFAULT_COLLAGE: Collage = { enabled: false, photos: 3, design: "plain", border: 3, color: "#ffffff" };
+export const DESIGNS = {
+  plain: "Plain",
+  rounded: "Rounded photos",
+  line: "Inner line",
+  film: "Film strip",
+};
+export type Collage = {
+  enabled: boolean;
+  photos: number;
+  design: keyof typeof DESIGNS;
+  border: number;
+  color: string;
+};
+export const DEFAULT_COLLAGE: Collage = {
+  enabled: false,
+  photos: 3,
+  design: "plain",
+  border: 3,
+  color: "#ffffff",
+};
 
 /** A 4x6 inch print at 600 dots per inch, with the same 2x6 inch strip twice. It is cut down the middle. */
 export const PAPER = { width: 2400, height: 3600 };
@@ -16,16 +33,27 @@ const SHAPE: Record<number, number> = { 2: 1, 3: 5 / 4, 4: 3 / 2 };
 type Box = { x: number; y: number; width: number; height: number };
 
 /** Where everything goes on one strip. The title gets what the photos leave free; without one, they sit in the middle. */
-export function stripLayout({ photos: count, border, design }: Collage, titled: boolean): { photos: Box[]; title: Box | null } {
+export function stripLayout(
+  { photos: count, border, design }: Collage,
+  titled: boolean,
+): { photos: Box[]; title: Box | null } {
   const gap = border * MM;
   const x = gap + (design === "film" ? FILM_EDGE : 0);
   const width = STRIP - 2 * x;
   const height = width / SHAPE[count];
   const all = count * height + (count - 1) * gap;
   const top = titled ? gap : (PAPER.height - all) / 2;
-  const photos = Array.from({ length: count }, (_, i) => ({ x, y: top + i * (height + gap), width, height }));
+  const photos = Array.from({ length: count }, (_, i) => ({
+    x,
+    y: top + i * (height + gap),
+    width,
+    height,
+  }));
   const below = top + all + gap;
-  return { photos, title: titled ? { x, y: below, width, height: PAPER.height - gap - below } : null };
+  return {
+    photos,
+    title: titled ? { x, y: below, width, height: PAPER.height - gap - below } : null,
+  };
 }
 
 /** At most `count` lines of similar length. */
@@ -34,7 +62,8 @@ export function titleLines(title: string, count: number): string[] {
   const lines: string[] = [];
   for (const word of title.split(/\s+/)) {
     const last = lines.at(-1);
-    if (last !== undefined && (lines.length === count || `${last} ${word}`.length <= target)) lines[lines.length - 1] = `${last} ${word}`;
+    if (last !== undefined && (lines.length === count || `${last} ${word}`.length <= target))
+      lines[lines.length - 1] = `${last} ${word}`;
     else lines.push(word);
   }
   return lines;
@@ -49,20 +78,32 @@ export async function loadTitleFont(title: string): Promise<TitleFont> {
   return { family, weight: face?.weight === "400" ? 400 : 700 }; // a script font has one weight, and a faked bold looks smeared
 }
 
-function drawTitle(context: CanvasRenderingContext2D, title: string, { family, weight }: TitleFont, box: Box) {
+function drawTitle(
+  context: CanvasRenderingContext2D,
+  title: string,
+  { family, weight }: TitleFont,
+  box: Box,
+) {
   const font = (size: number) => `${weight} ${size}px ${family}`;
   context.font = font(100);
   const options = [1, 2, 3].map((count) => {
     const lines = titleLines(title, count);
     const widest = Math.max(...lines.map((line) => context.measureText(line).width)) / 100;
-    return { lines, size: Math.min(220, (box.width * 0.92) / widest, (box.height * 0.9) / (lines.length * 1.25)) };
+    return {
+      lines,
+      size: Math.min(220, (box.width * 0.92) / widest, (box.height * 0.9) / (lines.length * 1.25)),
+    };
   });
   const { lines, size } = options.reduce((best, next) => (next.size > best.size ? next : best));
   context.font = font(size);
   context.textAlign = "center";
   context.textBaseline = "middle";
   lines.forEach((line, i) =>
-    context.fillText(line, box.x + box.width / 2, box.y + box.height / 2 + (i - (lines.length - 1) / 2) * size * 1.25),
+    context.fillText(
+      line,
+      box.x + box.width / 2,
+      box.y + box.height / 2 + (i - (lines.length - 1) / 2) * size * 1.25,
+    ),
   );
 }
 
@@ -88,7 +129,17 @@ export function drawCollage(
     context.beginPath();
     context.roundRect(x, y, width, height, collage.design === "rounded" ? 60 : 0);
     context.clip();
-    context.drawImage(source, (source.width - w) / 2, (source.height - h) / 2, w, h, x, y, width, height);
+    context.drawImage(
+      source,
+      (source.width - w) / 2,
+      (source.height - h) / 2,
+      w,
+      h,
+      x,
+      y,
+      width,
+      height,
+    );
     context.restore();
     if (collage.design === "line") {
       context.strokeStyle = collage.color;

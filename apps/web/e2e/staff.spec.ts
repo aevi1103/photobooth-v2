@@ -1,6 +1,20 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
-import { button, enter, expectFits, filteredPhoto, mine, photos, resetSettings, reviewing, settings, signIn, simulate, status, test } from "./booth";
+import {
+  button,
+  enter,
+  expectFits,
+  filteredPhoto,
+  mine,
+  photos,
+  resetSettings,
+  reviewing,
+  settings,
+  signIn,
+  simulate,
+  status,
+  test,
+} from "./booth";
 
 test.beforeEach(async ({ request }) => {
   await simulate(request, "ok");
@@ -49,7 +63,9 @@ test("the corner does nothing while a guest is choosing a filter", async ({ page
 test("the corner works on the host screen", async ({ page, request }) => {
   await simulate(request, "offline");
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Please get the host" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "Please get the host" })).toBeVisible({
+    timeout: 15_000,
+  });
   await holdCorner(page, 3_300);
   await expect(pinPad(page)).toBeVisible();
 });
@@ -79,7 +95,8 @@ test("wrong PINs are refused, then the pad locks", async ({ page }) => {
 test("shows the booth's state and takes a test shot", async ({ page, request }) => {
   await signIn(page);
   const { photo_count: before } = await status(request);
-  const value = (name: string) => page.getByRole("definition").and(page.getByLabel(name, { exact: true }));
+  const value = (name: string) =>
+    page.getByRole("definition").and(page.getByLabel(name, { exact: true }));
   await expect(value("Camera")).toHaveText("Connected");
   await expect(value("Battery")).toHaveText("100%");
   await expect(value("Free storage")).toHaveText(/GB/);
@@ -89,7 +106,9 @@ test("shows the booth's state and takes a test shot", async ({ page, request }) 
   const newest = page.getByRole("listitem").first();
   await expect(newest.getByText("Staff")).toBeVisible();
   const picture = newest.getByRole("img");
-  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(100);
+  await expect
+    .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(100);
 });
 
 test("shows the last error, and Reconnect brings the camera back", async ({ page, request }) => {
@@ -116,21 +135,24 @@ test("returns to the booth after a minute without a touch", async ({ page }) => 
 
 const tab = (page: Page, name: string) => page.getByRole("tab", { name });
 const slide = (page: Page, name: string, times: number, key = "ArrowRight") =>
-  page.getByRole("slider", { name, exact: true }).press(key).then(async () => {
-    for (let i = 1; i < times; i++) await page.getByRole("slider", { name, exact: true }).press(key);
-  });
+  page
+    .getByRole("slider", { name, exact: true })
+    .press(key)
+    .then(async () => {
+      for (let i = 1; i < times; i++)
+        await page.getByRole("slider", { name, exact: true }).press(key);
+    });
 
 /** The average brightness of the middle of a saved photo. */
 const middle = (page: Page, jpeg: Buffer) =>
-  page.evaluate(
-    async (base64) => {
-      const image = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${base64}`)).blob());
-      const context = new OffscreenCanvas(1, 1).getContext("2d")!;
-      context.drawImage(image, image.width / 4, image.height / 8, 50, 50, 0, 0, 1, 1);
-      return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
-    },
-    jpeg.toString("base64"),
-  );
+  page.evaluate(async (base64) => {
+    const image = await createImageBitmap(
+      await (await fetch(`data:image/jpeg;base64,${base64}`)).blob(),
+    );
+    const context = new OffscreenCanvas(1, 1).getContext("2d")!;
+    context.drawImage(image, image.width / 4, image.height / 8, 50, 50, 0, 0, 1, 1);
+    return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  }, jpeg.toString("base64"));
 
 test("changes the camera settings, and Undo drops unsaved ones", async ({ page, request }) => {
   await signIn(page);
@@ -157,7 +179,8 @@ test("changes the camera settings, and Undo drops unsaved ones", async ({ page, 
 });
 
 const slider = (page: Page, name: string) => page.getByRole("slider", { name, exact: true });
-const box = (page: Page, name: string) => page.getByRole("textbox", { name: `${name} value`, exact: true });
+const box = (page: Page, name: string) =>
+  page.getByRole("textbox", { name: `${name} value`, exact: true });
 
 const dialog = (page: Page) => page.getByRole("dialog");
 const saveFilter = async (page: Page) => {
@@ -199,8 +222,21 @@ test("copies a whole Fujifilm recipe", async ({ page, request }) => {
   await saveFilter(page);
   expect((await settings(request)).filters).toMatchObject([
     {
-      name: "Classic Kodak", film: "classic-chrome", dynamic_range: 400, grain: 40, chrome: "off", wb: "shade",
-      red: -1, green: 0, blue: 2, highlight: -2, shadow: 1, saturation: 40, sharpness: -1, noise: -4, brightness: 35,
+      name: "Classic Kodak",
+      film: "classic-chrome",
+      dynamic_range: 400,
+      grain: 40,
+      chrome: "off",
+      wb: "shade",
+      red: -1,
+      green: 0,
+      blue: 2,
+      highlight: -2,
+      shadow: 1,
+      saturation: 40,
+      sharpness: -1,
+      noise: -4,
+      brightness: 35,
     },
   ]);
 
@@ -208,7 +244,16 @@ test("copies a whole Fujifilm recipe", async ({ page, request }) => {
   await button(page, "Reset all").click();
   await saveFilter(page);
   expect((await settings(request)).filters).toMatchObject([
-    { name: "Classic Kodak", film: "as-shot", dynamic_range: 100, grain: 0, wb: "auto", blue: 0, noise: 0, brightness: 0 },
+    {
+      name: "Classic Kodak",
+      film: "as-shot",
+      dynamic_range: 100,
+      grain: 0,
+      wb: "auto",
+      blue: 0,
+      noise: 0,
+      brightness: 0,
+    },
   ]);
 });
 
@@ -259,7 +304,10 @@ test("says so when settings cannot be saved", async ({ page }) => {
   await tab(page, "Camera").click();
   await button(page, "ISO: brighter").click();
   await page.route("**/api/staff/settings", (route) =>
-    route.fulfill({ status: 409, json: { code: "busy", message: "A photo is being taken. Try again." } }),
+    route.fulfill({
+      status: 409,
+      json: { code: "busy", message: "A photo is being taken. Try again." },
+    }),
   );
   await button(page, "Save").click();
   await expect(page.getByText("Not saved. A photo is being taken. Try again.")).toBeVisible();
@@ -277,7 +325,9 @@ test("a new filter and the brightness reach the guest's saved photo", async ({ p
   await slide(page, "WB Blue", 4, "ArrowLeft");
   await slide(page, "Color", 1, "Home"); // no color
   await saveFilter(page);
-  expect((await settings(request)).filters).toMatchObject([{ name: "Party", red: 2, green: 0, blue: -4 }]);
+  expect((await settings(request)).filters).toMatchObject([
+    { name: "Party", red: 2, green: 0, blue: -4 },
+  ]);
   await tab(page, "Camera").click();
   for (let i = 0; i < 4; i++) await button(page, "Brightness: brighter").click();
   await button(page, "Save").click();
@@ -342,18 +392,26 @@ test("staff choose which filters guests get at this event", async ({ page, reque
 test("every filter has a preview, and a row opens it", async ({ page, request }) => {
   await signIn(page);
   await button(page, "Test shot").click();
-  await expect(page.getByRole("listitem").first().getByRole("img")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("listitem").first().getByRole("img")).toBeVisible({
+    timeout: 10_000,
+  });
   await tab(page, "Filters").click();
   const color = (name: string) =>
-    row(page, name).locator("canvas").evaluate((canvas: HTMLCanvasElement) => {
-      const [r, g, b, a] = canvas.getContext("2d")!.getImageData(canvas.width / 2, canvas.height / 4, 1, 1).data;
-      return a && Math.max(r, g, b) - Math.min(r, g, b);
-    });
+    row(page, name)
+      .locator("canvas")
+      .evaluate((canvas: HTMLCanvasElement) => {
+        const [r, g, b, a] = canvas
+          .getContext("2d")!
+          .getImageData(canvas.width / 2, canvas.height / 4, 1, 1).data;
+        return a && Math.max(r, g, b) - Math.min(r, g, b);
+      });
   await expect.poll(() => color("Original")).toBeGreaterThan(20);
   expect(await color("Mono")).toBeLessThanOrEqual(4);
 
   await row(page, "Mono").click();
-  await expect(dialog(page).getByRole("img", { name: "Newest photo with these settings" })).toBeVisible();
+  await expect(
+    dialog(page).getByRole("img", { name: "Newest photo with these settings" }),
+  ).toBeVisible();
   await expect(slider(page, "WB Red")).toHaveCount(0); // built in, so nothing to set but on and off
   await expectFits(page);
   await page.screenshot({ path: "test-results/screens/filter-built-in.png" });
@@ -388,7 +446,9 @@ const picture = (page: Page, width: number, height: number) =>
       gradient.addColorStop(1, "#7c3aed");
       context.fillStyle = gradient;
       context.fillRect(0, 0, width, height);
-      return [...new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer())];
+      return [
+        ...new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer()),
+      ];
     },
     [width, height],
   );
@@ -399,7 +459,11 @@ test("the start screen shows the event in its theme", async ({ page, request }) 
   await page.getByLabel("Title", { exact: true }).fill("Ana & Ben");
   await page.getByLabel("Details", { exact: true }).fill("June 5, 2027\nThe Garden House");
   const upload = page.getByLabel("Choose image", { exact: true });
-  await upload.setInputFiles({ name: "notes.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
+  await upload.setInputFiles({
+    name: "notes.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("not a picture"),
+  });
   await expect(page.getByText("Use a JPEG, PNG or WebP image.")).toBeVisible();
   const buffer = Buffer.from(await picture(page, 1500, 1000));
   await upload.setInputFiles({ name: "couple.png", mimeType: "image/png", buffer });
@@ -445,7 +509,10 @@ test("the start screen shows the event in its theme", async ({ page, request }) 
   expect((await settings(request)).theme).toEqual({ ...PLAIN, color: "#c70036" });
 
   const image = page.locator("img");
-  for (const [width, height] of [[1280, 800], [1920, 1080]]) {
+  for (const [width, height] of [
+    [1280, 800],
+    [1920, 1080],
+  ]) {
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await expect(html).toHaveClass(/theme-color/);
@@ -469,7 +536,8 @@ test("the start screen shows the event in its theme", async ({ page, request }) 
 test("staff can pick any color", async ({ page, request }) => {
   await signIn(page);
   await tab(page, "Theme").click();
-  const primary = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--primary"));
+  const primary = () =>
+    page.evaluate(() => document.documentElement.style.getPropertyValue("--primary"));
   const code = page.getByLabel("Color code", { exact: true });
   await expect(code).toHaveValue("#fbfbf9"); // what the default looks like
   expect(await primary()).toBe("");
@@ -560,7 +628,10 @@ test("a missing event image never blocks the start screen", async ({ page, reque
 
 test("fonts, corners and text size reach the guests", async ({ page, request }) => {
   const online: string[] = [];
-  page.on("request", (sent) => !/^(blob:|data:|http:\/\/localhost)/.test(sent.url()) && online.push(sent.url()));
+  page.on(
+    "request",
+    (sent) => !/^(blob:|data:|http:\/\/localhost)/.test(sent.url()) && online.push(sent.url()),
+  );
   await signIn(page);
   await tab(page, "Theme").click();
   await pick(page, "Heading font", "Great Vibes");
@@ -572,7 +643,11 @@ test("fonts, corners and text size reach the guests", async ({ page, request }) 
   await button(page, "Save").click();
   await expect(button(page, "Undo")).toHaveCount(0);
   expect((await settings(request)).theme).toEqual({
-    ...PLAIN, heading_font: "great-vibes", body_font: "lora", radius: "none", text_size: "extra-large",
+    ...PLAIN,
+    heading_font: "great-vibes",
+    body_font: "lora",
+    radius: "none",
+    text_size: "extra-large",
   });
 
   await page.goto("/");
@@ -580,17 +655,27 @@ test("fonts, corners and text size reach the guests", async ({ page, request }) 
   await button(page, "Touch to start").click();
   await reviewing(page);
   const style = (name: string) =>
-    page.getByText(name, { exact: true }).first().evaluate((element) => {
-      const { fontFamily, fontSize, borderRadius } = getComputedStyle(element);
-      return { fontFamily, fontSize, borderRadius };
-    });
+    page
+      .getByText(name, { exact: true })
+      .first()
+      .evaluate((element) => {
+        const { fontFamily, fontSize, borderRadius } = getComputedStyle(element);
+        return { fontFamily, fontSize, borderRadius };
+      });
   const heading = await style("Pick a filter");
   expect(heading.fontFamily).toMatch(/^"?Great Vibes/);
   expect(heading.fontSize).toBe("39px"); // 30 x 1.3
   const done = await style("Done");
   expect(done.fontFamily).toMatch(/^"?Lora/);
   expect(done.borderRadius).toBe("0px");
-  expect(await page.evaluate(() => [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family).join())).toMatch(/Great Vibes/);
+  expect(
+    await page.evaluate(() =>
+      [...document.fonts]
+        .filter((f) => f.status === "loaded")
+        .map((f) => f.family)
+        .join(),
+    ),
+  ).toMatch(/Great Vibes/);
   expect(online).toEqual([]); // fonts come with the app, so the booth needs no internet
 });
 
@@ -601,9 +686,15 @@ for (const [heading_font, body_font] of [
   test(`everything fits with ${heading_font} in the largest size`, async ({ page, request }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     const png = Buffer.from(await picture(page, 600, 900));
-    const { id } = await (await request.post(`${mine().camera}/event-images`, { data: png })).json();
+    const { id } = await (
+      await request.post(`${mine().camera}/event-images`, { data: png })
+    ).json();
     const theme = { ...PLAIN, heading_font, body_font, radius: "large", text_size: "extra-large" };
-    const event = { title: "Wonderful ".repeat(6), details: "A long line of details ".repeat(8), image: id };
+    const event = {
+      title: "Wonderful ".repeat(6),
+      details: "A long line of details ".repeat(8),
+      image: id,
+    };
     const data = { ...(await settings(request)), theme, event };
     expect((await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
     const shot = async (name: string) => {
@@ -620,7 +711,10 @@ for (const [heading_font, body_font] of [
     await reviewing(page);
     await shot("review");
     await button(page, "Done").click();
-    await expect(page.getByRole("heading", { name: "Thank you!" })).toBeInViewport({ ratio: 1, timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: "Thank you!" })).toBeInViewport({
+      ratio: 1,
+      timeout: 15_000,
+    });
     await shot("done");
     await signIn(page);
     for (const name of ["Camera", "Filters", "Event", "Theme", "Collage"]) {
@@ -637,7 +731,11 @@ for (const [heading_font, body_font] of [
 
 test("the longest event text still leaves room for the button", async ({ page, request }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  const event = { title: "Wonderful ".repeat(6), details: `${"A long line of details ".repeat(8)}\n\n\n\nend`, image: null };
+  const event = {
+    title: "Wonderful ".repeat(6),
+    details: `${"A long line of details ".repeat(8)}\n\n\n\nend`,
+    image: null,
+  };
   const png = Buffer.from(await picture(page, 600, 900));
   for (const withImage of [false, true]) {
     const upload = () => request.post(`${mine().camera}/event-images`, { data: png });
@@ -645,11 +743,18 @@ test("the longest event text still leaves room for the button", async ({ page, r
     const data = { ...(await settings(request)), event: { ...event, image } };
     expect((await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
     await page.goto("/");
-    if (image) await expect.poll(() => page.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(600);
+    if (image)
+      await expect
+        .poll(() => page.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBe(600);
     await expect(page.getByText("Wonderful").first()).toBeInViewport({ ratio: 1 });
-    await expect(button(page, "Touch to start").getByText("Touch to start")).toBeInViewport({ ratio: 1 });
+    await expect(button(page, "Touch to start").getByText("Touch to start")).toBeInViewport({
+      ratio: 1,
+    });
     await page.waitForTimeout(500);
-    await page.screenshot({ path: `test-results/screens/event-long-${image ? "image" : "text"}.png` });
+    await page.screenshot({
+      path: `test-results/screens/event-long-${image ? "image" : "text"}.png`,
+    });
   }
 });
 
@@ -669,8 +774,20 @@ for (const [width, height] of [
   [1920, 1080],
 ]) {
   test(`staff screens fit ${width}x${height}`, async ({ page, request }) => {
-    const zero = { brightness: 0, contrast: 0, saturation: 0, warmth: 0, fade: 0, vignette: 0, grain: 0 };
-    const filters = Array.from({ length: 19 }, (_, i) => ({ id: `custom-${10000000 + i}`, name: `Custom ${i + 1}`, ...zero }));
+    const zero = {
+      brightness: 0,
+      contrast: 0,
+      saturation: 0,
+      warmth: 0,
+      fade: 0,
+      vignette: 0,
+      grain: 0,
+    };
+    const filters = Array.from({ length: 19 }, (_, i) => ({
+      id: `custom-${10000000 + i}`,
+      name: `Custom ${i + 1}`,
+      ...zero,
+    }));
     const data = { ...(await settings(request)), filters };
     expect((await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
     await page.setViewportSize({ width, height });
@@ -680,7 +797,9 @@ for (const [width, height] of [
     await page.screenshot({ path: `test-results/screens/pin-${width}.png` });
     await enter(page, "2468");
     await button(page, "Test shot").click();
-    await expect(page.getByRole("listitem").first().getByRole("img")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("listitem").first().getByRole("img")).toBeVisible({
+      timeout: 10_000,
+    });
     await page.waitForTimeout(800);
     await expectFits(page);
     await page.screenshot({ path: `test-results/screens/staff-${width}.png` });
@@ -723,7 +842,9 @@ for (const [width, height] of [
     await longest.click(); // the last one, a swipe away
     await expect(longest).toHaveAttribute("aria-pressed", "true");
     await expect(longest).toBeInViewport({ ratio: 1 });
-    expect(await longest.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    expect(await longest.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+      true,
+    );
     await page.screenshot({ path: `test-results/screens/review-last-${width}.png` });
   });
 }

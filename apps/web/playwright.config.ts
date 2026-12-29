@@ -14,20 +14,26 @@ export default defineConfig({
     permissions: ["camera"],
     trace: "retain-on-failure",
     launchOptions: {
-      args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--enable-unsafe-swiftshader"],
+      args: [
+        "--use-fake-device-for-media-stream",
+        "--use-fake-ui-for-media-stream",
+        "--enable-unsafe-swiftshader",
+      ],
     },
   },
-  webServer: Array.from({ length: BOOTHS }, (_, index) => booth(index)).flatMap(({ web, camera, data, database }): Servers => [
-    {
-      command: `uv run uvicorn --factory booth.api:from_env --host 127.0.0.1 --port ${new URL(camera).port}`,
-      cwd: "../camera",
-      url: `${camera}/status`,
-      env: { BOOTH_CAMERA: "fake", BOOTH_DATA: `../web/${data}`, DATABASE_URL: database },
-    },
-    {
-      command: `pnpm exec next start -p ${new URL(web).port}`,
-      url: web,
-      env: { CAMERA_URL: camera, STAFF_PIN: "2468" },
-    },
-  ]),
+  webServer: Array.from({ length: BOOTHS }, (_, index) => booth(index)).flatMap(
+    ({ web, camera, data, database }): Servers => [
+      {
+        command: `uv run uvicorn --factory booth.api:from_env --host 127.0.0.1 --port ${new URL(camera).port}`,
+        cwd: "../camera",
+        url: `${camera}/status`,
+        env: { BOOTH_CAMERA: "fake", BOOTH_DATA: `../web/${data}`, DATABASE_URL: database },
+      },
+      {
+        command: `pnpm exec next start -p ${new URL(web).port}`,
+        url: web,
+        env: { CAMERA_URL: camera, STAFF_PIN: "2468" },
+      },
+    ],
+  ),
 });

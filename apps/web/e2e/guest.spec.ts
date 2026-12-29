@@ -1,6 +1,17 @@
 import { readdirSync } from "node:fs";
 import { expect } from "@playwright/test";
-import { button, expectFits, filteredPhoto, mine, photos, resetSettings, reviewing, simulate, status, test } from "./booth";
+import {
+  button,
+  expectFits,
+  filteredPhoto,
+  mine,
+  photos,
+  resetSettings,
+  reviewing,
+  simulate,
+  status,
+  test,
+} from "./booth";
 
 test.beforeEach(async ({ request }) => {
   await simulate(request, "ok");
@@ -22,7 +33,9 @@ test("take a photo, choose Mono, and finish", async ({ page, request }) => {
   expect(photo).toMatchObject({ kind: "guest", filter: "mono", width: 6240 });
   expect((await filteredPhoto(request, photo.id)).length).toBeGreaterThan(10_000);
   // Only the original stays on disk; the compressed copy moves into the database.
-  await expect.poll(() => readdirSync(`${mine().data}/photos/${photo.id}`), { timeout: 10_000 }).toEqual(["original.jpg"]);
+  await expect
+    .poll(() => readdirSync(`${mine().data}/photos/${photo.id}`), { timeout: 10_000 })
+    .toEqual(["original.jpg"]);
 });
 
 test("one retake", async ({ page, request }) => {
@@ -35,14 +48,21 @@ test("one retake", async ({ page, request }) => {
   expect((await status(request)).photo_count).toBe(before + 2); // every original is kept
 });
 
-test("a failed photo offers another try, then the host, then recovers", async ({ page, request }) => {
+test("a failed photo offers another try, then the host, then recovers", async ({
+  page,
+  request,
+}) => {
   await simulate(request, "not_fired");
   await page.goto("/");
   await button(page, "Touch to start").click();
-  await expect(page.getByRole("heading", { name: "Let's try that again" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "Let's try that again" })).toBeVisible({
+    timeout: 15_000,
+  });
   await expectFits(page);
   await button(page, "Try again").click();
-  await expect(page.getByRole("heading", { name: "Please get the host" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "Please get the host" })).toBeVisible({
+    timeout: 15_000,
+  });
   await simulate(request, "ok");
   await expect(button(page, "Touch to start")).toBeVisible({ timeout: 20_000 });
 });
@@ -51,7 +71,9 @@ test("a disconnected camera shows the host screen by itself", async ({ page, req
   await page.goto("/");
   await expect(button(page, "Touch to start")).toBeVisible();
   await simulate(request, "offline");
-  await expect(page.getByRole("heading", { name: "Please get the host" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "Please get the host" })).toBeVisible({
+    timeout: 15_000,
+  });
 });
 
 test("a guest who walks away leaves nothing on the screen", async ({ page, request }) => {
@@ -77,7 +99,9 @@ test("photos still work without the preview, and the preview returns", async ({ 
     const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     const flags = window as unknown as { unplugged?: boolean };
     navigator.mediaDevices.getUserMedia = (options) =>
-      flags.unplugged ? Promise.reject(new DOMException("unplugged", "NotFoundError")) : real(options);
+      flags.unplugged
+        ? Promise.reject(new DOMException("unplugged", "NotFoundError"))
+        : real(options);
   });
   await page.goto("/");
   const video = page.locator("video");
@@ -127,8 +151,11 @@ for (const [width, height] of [
   test(`fits a ${width}x${height} touchscreen`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/");
-    const shot = (name: string) => page.screenshot({ path: `test-results/screens/${name}-${width}.png` });
-    await expect.poll(() => page.locator("video").evaluate((v: HTMLVideoElement) => v.videoWidth)).toBeGreaterThan(0);
+    const shot = (name: string) =>
+      page.screenshot({ path: `test-results/screens/${name}-${width}.png` });
+    await expect
+      .poll(() => page.locator("video").evaluate((v: HTMLVideoElement) => v.videoWidth))
+      .toBeGreaterThan(0);
     await expectFits(page);
     await shot("start");
     await button(page, "Touch to start").click();
@@ -138,7 +165,9 @@ for (const [width, height] of [
     await expectFits(page);
     await shot("review");
     await button(page, "Done").click();
-    await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({
+      timeout: 15_000,
+    });
     await shot("done");
   });
 }

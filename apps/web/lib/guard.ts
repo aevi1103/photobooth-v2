@@ -17,11 +17,15 @@ type Handler<Args extends unknown[]> = (request: Request, ...args: Args) => Prom
 
 export function guarded<Args extends unknown[]>(handler: Handler<Args>): Handler<Args> {
   return async (request, ...args) =>
-    isAllowed(request) ? handler(request, ...args) : problem(403, "forbidden", "Open the booth on its own screen.");
+    isAllowed(request)
+      ? handler(request, ...args)
+      : problem(403, "forbidden", "Open the booth on its own screen.");
 }
 
 export function staffOnly<Args extends unknown[]>(handler: Handler<Args>): Handler<Args> {
   return guarded(async (request, ...args) =>
-    isStaff(request, Date.now()) ? handler(request, ...args) : problem(401, "signed_out", "Enter the staff PIN."),
+    isStaff(request, Date.now())
+      ? handler(request, ...args)
+      : problem(401, "signed_out", "Enter the staff PIN."),
   );
 }

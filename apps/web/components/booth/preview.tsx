@@ -46,7 +46,8 @@ export function Preview() {
         stream.getVideoTracks()[0].addEventListener("ended", () => setAvailable(false));
         if (video.current) video.current.srcObject = stream;
         setAvailable(true);
-        if (!isCamLink(stream.getVideoTracks()[0].label) && (await findCamLink())) setTimeout(check);
+        if (!isCamLink(stream.getVideoTracks()[0].label) && (await findCamLink()))
+          setTimeout(check);
       } catch (error) {
         console.warn("preview:", error);
         if (stream?.getVideoTracks()[0].readyState !== "live") setAvailable(false);
@@ -66,7 +67,13 @@ export function Preview() {
 
   return (
     <div className="relative mx-auto aspect-3/2 h-full max-w-full overflow-hidden bg-card">
-      <video ref={video} autoPlay muted playsInline className="size-full -scale-x-100 object-cover" />
+      <video
+        ref={video}
+        autoPlay
+        muted
+        playsInline
+        className="size-full -scale-x-100 object-cover"
+      />
       {!available && (
         <div className="absolute inset-0 grid place-items-center bg-card">
           <Alert className="w-auto px-6 py-4">

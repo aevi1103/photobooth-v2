@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import { useEffect, useRef, useState } from "react";
 import { Choice } from "@/components/staff/choice";
 import { ColorField } from "@/components/staff/color-field";
@@ -8,11 +9,15 @@ import { chosen } from "@/components/staff/theme-panel";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { type Collage, DESIGNS, drawCollage, loadTitleFont } from "@/lib/collage";
 import { COLORS, type Theme } from "@/lib/theme";
-import { cn } from "cn";
 
 const FRAME_COLORS = { White: "#ffffff", Black: "#000000", ...COLORS };
 
-type SampleProps = { collage: Collage; title: string; font: Theme["heading_font"]; photoId: string | undefined };
+type SampleProps = {
+  collage: Collage;
+  title: string;
+  font: Theme["heading_font"];
+  photoId: string | undefined;
+};
 
 /** The whole print, with the newest photo in every place. */
 function Sample({ collage, title, font, photoId }: SampleProps) {
@@ -23,7 +28,9 @@ function Sample({ collage, title, font, photoId }: SampleProps) {
     if (!photoId) return;
     let left = false;
     fetch(`/api/staff/photos/${photoId}/thumbnail`)
-      .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(`photo: ${response.status}`))))
+      .then((response) =>
+        response.ok ? response.blob() : Promise.reject(new Error(`photo: ${response.status}`)),
+      )
       .then((blob) => createImageBitmap(blob))
       .then((loaded) => !left && setPhoto(loaded))
       .catch((error) => console.error("collage sample:", error));
@@ -39,14 +46,24 @@ function Sample({ collage, title, font, photoId }: SampleProps) {
     context.fillStyle = "#8a8a80";
     context.fillRect(0, 0, 3, 2);
     loadTitleFont(title).then((loaded) => {
-      if (!left && canvas.current) drawCollage(canvas.current.getContext("2d")!, () => photo ?? empty, collage, title, loaded);
+      if (!left && canvas.current)
+        drawCollage(canvas.current.getContext("2d")!, () => photo ?? empty, collage, title, loaded);
     });
     return () => {
       left = true;
     };
   }, [photo, collage, title, font]);
 
-  return <canvas ref={canvas} role="img" aria-label="Sample" width={800} height={1200} className="h-[min(33rem,65dvh)] border shadow-lg" />;
+  return (
+    <canvas
+      ref={canvas}
+      role="img"
+      aria-label="Sample"
+      width={800}
+      height={1200}
+      className="h-[min(33rem,65dvh)] border shadow-lg"
+    />
+  );
 }
 
 type Props = {
@@ -85,21 +102,45 @@ export function CollagePanel({ collage, title, font, photoId, onChange }: Props)
               className="grid w-full grid-cols-3"
             >
               {["2", "3", "4"].map((count) => (
-                <ToggleGroupItem key={count} value={count} variant="outline" className={cn("h-16 text-xl", chosen)}>
+                <ToggleGroupItem
+                  key={count}
+                  value={count}
+                  variant="outline"
+                  className={cn("h-16 text-xl", chosen)}
+                >
                   {count}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
           </div>
-          <Choice name="Frame design" value={collage.design} options={DESIGNS} onChange={(design) => change({ design })} />
+          <Choice
+            name="Frame design"
+            value={collage.design}
+            options={DESIGNS}
+            onChange={(design) => change({ design })}
+          />
         </div>
-        <SliderRow name="Border (mm)" value={collage.border} min={0} max={8} step={1} whole onChange={(border) => change({ border })} />
-        <ColorField value={collage.color} quick={FRAME_COLORS} chosen={chosen} onChange={(color) => change({ color })} />
+        <SliderRow
+          name="Border (mm)"
+          value={collage.border}
+          min={0}
+          max={8}
+          step={1}
+          whole
+          onChange={(border) => change({ border })}
+        />
+        <ColorField
+          value={collage.color}
+          quick={FRAME_COLORS}
+          chosen={chosen}
+          onChange={(color) => change({ color })}
+        />
       </div>
       <div className="grid justify-items-center gap-3">
         <Sample collage={collage} title={title} font={font} photoId={photoId} />
         <p className="text-center text-base text-muted-foreground">
-          One 4x6 inch print, cut down the middle into two strips. The title comes from the Event tab.
+          One 4x6 inch print, cut down the middle into two strips. The title comes from the Event
+          tab.
         </p>
       </div>
     </div>

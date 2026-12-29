@@ -25,7 +25,9 @@ export function EventPanel({ event, onChange, onSignedOut }: Props) {
   async function upload(file: File) {
     setUploading(true);
     setError("");
-    const response = await fetch("/api/staff/event-image", { method: "POST", body: file }).catch(() => null);
+    const response = await fetch("/api/staff/event-image", { method: "POST", body: file }).catch(
+      () => null,
+    );
     const body = await response?.json().catch(() => null);
     setUploading(false);
     if (response?.status === 401) return onSignedOut();
@@ -62,15 +64,19 @@ export function EventPanel({ event, onChange, onSignedOut }: Props) {
           />
         </div>
         <p className="text-base text-muted-foreground">
-          Shown on the start screen while the booth waits for a guest. With an image, the event fills the screen. Without one, the
-          text goes over the live picture.
+          Shown on the start screen while the booth waits for a guest. With an image, the event
+          fills the screen. Without one, the text goes over the live picture.
         </p>
       </div>
       <div className="grid gap-3">
         <div className="grid aspect-3/2 place-items-center overflow-hidden rounded-md bg-card">
           {event.image ? (
             // eslint-disable-next-line @next/next/no-img-element -- already the right size, and local
-            <img src={`/api/event-image/${event.image}`} alt="Event image" className="size-full object-contain" />
+            <img
+              src={`/api/event-image/${event.image}`}
+              alt="Event image"
+              className="size-full object-contain"
+            />
           ) : (
             <p className="text-lg text-muted-foreground">No image</p>
           )}
@@ -94,12 +100,22 @@ export function EventPanel({ event, onChange, onSignedOut }: Props) {
               if (file) upload(file);
             }}
           />
-          <Button variant="secondary" className="h-16 flex-1 text-xl" disabled={uploading} onClick={() => input.current?.click()}>
+          <Button
+            variant="secondary"
+            className="h-16 flex-1 text-xl"
+            disabled={uploading}
+            onClick={() => input.current?.click()}
+          >
             <ImagePlus aria-hidden />
             {uploading ? "Adding…" : "Choose image"}
           </Button>
           {event.image && (
-            <Button variant="outline" className="size-16" aria-label="Remove image" onClick={() => onChange({ image: null })}>
+            <Button
+              variant="outline"
+              className="size-16"
+              aria-label="Remove image"
+              onClick={() => onChange({ image: null })}
+            >
               <Trash2 className="size-6" aria-hidden />
             </Button>
           )}

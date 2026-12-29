@@ -32,13 +32,22 @@ function render(page: Page, options: { width: number; height: number; filters: s
     const renderer = createRenderer(document.createElement("canvas"));
     const results = [];
     for (const filter of filters) {
-      renderer.draw(image, FILTERS.find((known: { id: string }) => known.id === filter));
+      renderer.draw(
+        image,
+        FILTERS.find((known: { id: string }) => known.id === filter),
+      );
       const jpeg = await createImageBitmap(await renderer.toJpeg());
       const out = new OffscreenCanvas(jpeg.width, jpeg.height).getContext("2d")!;
       out.drawImage(jpeg, 0, 0);
       const pixel = (x: number, y: number) =>
         [...out.getImageData(jpeg.width * x, jpeg.height * y, 1, 1).data].slice(0, 3);
-      results.push({ filter, width: jpeg.width, height: jpeg.height, middle: pixel(0.5, 0.5), corner: pixel(0.05, 0.05) });
+      results.push({
+        filter,
+        width: jpeg.width,
+        height: jpeg.height,
+        middle: pixel(0.5, 0.5),
+        corner: pixel(0.05, 0.05),
+      });
     }
     renderer.destroy();
     return results;
@@ -50,7 +59,9 @@ test("filters change the photo and Original does not", async ({ page }) => {
   const filters = ["none", "vivid", "warm", "mono", "vintage", "polaroid", "grain", "cinematic"];
   const results = await render(page, { width: 600, height: 400, filters });
   const [none, ...others] = results;
-  [200, 80, 40].forEach((value, i) => expect(Math.abs(none.middle[i] - value)).toBeLessThanOrEqual(2));
+  [200, 80, 40].forEach((value, i) =>
+    expect(Math.abs(none.middle[i] - value)).toBeLessThanOrEqual(2),
+  );
   expect(none.corner[2]).toBeGreaterThan(200); // not upside down or mirrored
   for (const { filter, middle } of others) {
     const change = Math.max(...middle.map((value, i) => Math.abs(value - none.middle[i])));
@@ -80,7 +91,12 @@ function measure(page: Page, look: object) {
     const canvas = document.createElement("canvas");
     const renderer = createRenderer(canvas);
     const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
-    renderer.draw(source.transferToImageBitmap(), { rows: identity, vignette: 0, grain: 0, ...look });
+    renderer.draw(source.transferToImageBitmap(), {
+      rows: identity,
+      vignette: 0,
+      grain: 0,
+      ...look,
+    });
     const out = new OffscreenCanvas(1100, 300).getContext("2d")!;
     out.drawImage(canvas, 0, 0);
     const at = (x: number, y: number) => out.getImageData(x, y, 1, 1).data[0];
@@ -98,7 +114,8 @@ test("highlight, shadow and dynamic range bend only their part of the photo", as
   await openRenderer(page);
   const plain = await measure(page, {});
   plain.ramp.forEach((value, i) => expect(Math.abs(value - i * 25.5)).toBeLessThanOrEqual(1));
-  const tone = (change: object) => measure(page, { tone: { highlight: 0, shadow: 0, range: 0, ...change } });
+  const tone = (change: object) =>
+    measure(page, { tone: { highlight: 0, shadow: 0, range: 0, ...change } });
   const highlight = await tone({ highlight: -2 });
   expect(highlight.ramp[7]).toBeLessThan(plain.ramp[7] - 5);
   expect(Math.abs(highlight.ramp[1] - plain.ramp[1])).toBeLessThanOrEqual(2);
@@ -109,7 +126,10 @@ test("highlight, shadow and dynamic range bend only their part of the photo", as
   expect(range.ramp[9]).toBeLessThan(plain.ramp[9] - 5);
   expect(Math.abs(range.ramp[5] - plain.ramp[5])).toBeLessThanOrEqual(1);
   // Even the strongest mix never turns a brighter part darker than a darker one.
-  for (const extreme of [{ highlight: 4, shadow: 5, range: 1 }, { highlight: -3, shadow: -3, range: 1 }]) {
+  for (const extreme of [
+    { highlight: 4, shadow: 5, range: 1 },
+    { highlight: -3, shadow: -3, range: 1 },
+  ]) {
     const { ramp } = await tone(extreme);
     expect([...ramp].sort((a, b) => a - b)).toEqual(ramp);
   }
@@ -146,11 +166,16 @@ test("a full-size photo stays large enough to print", async ({ page }) => {
 test("a 25 MB photo is accepted, and the original stays unchanged", async ({ request }) => {
   const id = randomUUID();
   const origin = { origin: mine().web };
-  expect((await request.post("/api/capture", { data: { id }, headers: origin })).status()).toBe(200);
+  expect((await request.post("/api/capture", { data: { id }, headers: origin })).status()).toBe(
+    200,
+  );
   const original = await (await request.get(`/api/photos/${id}/original`)).body();
   // A JPEG decoder ignores what follows the end marker, so padding makes a valid 25 MB file.
   const large = Buffer.concat([original, Buffer.alloc(25_000_000 - original.length, 7)]);
-  const saved = await request.put(`/api/photos/${id}/filtered?filter=mono`, { data: large, headers: origin });
+  const saved = await request.put(`/api/photos/${id}/filtered?filter=mono`, {
+    data: large,
+    headers: origin,
+  });
   expect(saved.status()).toBe(200);
   expect((await filteredPhoto(request, id)).length).toBeGreaterThan(10_000);
   const sha = (data: Buffer) => createHash("sha256").update(data).digest("hex");

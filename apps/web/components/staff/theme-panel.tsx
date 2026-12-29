@@ -1,16 +1,27 @@
 "use client";
 
+import { cn } from "cn";
 import { Choice, names } from "@/components/staff/choice";
 import { ColorField } from "@/components/staff/color-field";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { BoothEvent } from "@/lib/booth-settings";
-import { BODY_FONTS, COLORS, DEFAULT_COLORS, fontFamily, FONTS, MODES, RADII, TEXT_SIZES, type Theme } from "@/lib/theme";
-import { cn } from "cn";
+import {
+  BODY_FONTS,
+  COLORS,
+  DEFAULT_COLORS,
+  FONTS,
+  fontFamily,
+  MODES,
+  RADII,
+  TEXT_SIZES,
+  type Theme,
+} from "@/lib/theme";
 
 const RADIUS_NAMES = names(RADII);
 const SIZE_NAMES = names(TEXT_SIZES);
-export const chosen = "aria-pressed:border-foreground aria-pressed:ring-2 aria-pressed:ring-foreground";
+export const chosen =
+  "aria-pressed:border-foreground aria-pressed:ring-2 aria-pressed:ring-foreground";
 
 type Props = { theme: Theme; event: BoothEvent; onChange: (theme: Theme) => void };
 
@@ -26,7 +37,12 @@ export function ThemePanel({ theme, event, onChange }: Props) {
           className="grid w-full grid-cols-2"
         >
           {Object.entries(MODES).map(([mode, name]) => (
-            <ToggleGroupItem key={mode} value={mode} variant="outline" className={cn("h-16 text-xl", chosen)}>
+            <ToggleGroupItem
+              key={mode}
+              value={mode}
+              variant="outline"
+              className={cn("h-16 text-xl", chosen)}
+            >
               {name}
             </ToggleGroupItem>
           ))}
@@ -53,7 +69,12 @@ export function ThemePanel({ theme, event, onChange }: Props) {
             font={(font) => fontFamily(font)}
             onChange={(body_font) => change({ body_font })}
           />
-          <Choice name="Corners" value={theme.radius} options={RADIUS_NAMES} onChange={(radius) => change({ radius })} />
+          <Choice
+            name="Corners"
+            value={theme.radius}
+            options={RADIUS_NAMES}
+            onChange={(radius) => change({ radius })}
+          />
           <Choice
             name="Guest text size"
             value={theme.text_size}
@@ -68,8 +89,12 @@ export function ThemePanel({ theme, event, onChange }: Props) {
           aria-label="Sample"
           className="guest grid min-h-96 content-center justify-items-center gap-6 overflow-hidden rounded-lg border p-6 text-center"
         >
-          <p className="line-clamp-2 pt-[0.25em] font-heading text-5xl font-bold text-balance break-words">{event.title || "Ana & Ben"}</p>
-          <p className="line-clamp-3 text-2xl whitespace-pre-line break-words">{event.details || "Welcome to our party"}</p>
+          <p className="line-clamp-2 pt-[0.25em] font-heading text-5xl font-bold text-balance break-words">
+            {event.title || "Ana & Ben"}
+          </p>
+          <p className="line-clamp-3 text-2xl whitespace-pre-line break-words">
+            {event.details || "Welcome to our party"}
+          </p>
           <div className="flex flex-wrap justify-center gap-3" inert>
             <Button size="touch">Done</Button>
             <Button size="touch" variant="secondary">
@@ -78,7 +103,8 @@ export function ThemePanel({ theme, event, onChange }: Props) {
           </div>
         </div>
         <p className="text-base text-muted-foreground">
-          You see the theme here at once. Guests get it after Save. Fonts and text size change only what guests see.
+          You see the theme here at once. Guests get it after Save. Fonts and text size change only
+          what guests see.
         </p>
       </div>
     </div>

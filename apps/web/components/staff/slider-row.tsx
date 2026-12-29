@@ -29,7 +29,8 @@ export function SliderRow({ name, value, min, max, step, whole, onChange }: Prop
   // Not onDoubleClick: a touchscreen does not send it reliably on a slider.
   function tap(event: React.PointerEvent) {
     const { at, x } = lastTap.current;
-    const double = event.timeStamp - at < DOUBLE_TAP_MS && Math.abs(event.clientX - x) < DOUBLE_TAP_PX;
+    const double =
+      event.timeStamp - at < DOUBLE_TAP_MS && Math.abs(event.clientX - x) < DOUBLE_TAP_PX;
     lastTap.current = double ? { at: -Infinity, x: 0 } : { at: event.timeStamp, x: event.clientX };
     if (double) setTimeout(() => onChange(0)); // after the slider has handled this tap itself
   }
