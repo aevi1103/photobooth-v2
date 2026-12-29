@@ -1,0 +1,10 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalPassThroughEnv": ["BOOTH_*", "CAMERA_URL", "STAFF_PIN"],
+  "tasks": {
+    "dev": { "cache": false, "persistent": true },
+    "build": { "outputs": [".next/**", "!.next/cache/**"] },
+    "test": { "cache": false },
+    "lint": {}
+  }
+}
