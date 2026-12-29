@@ -8,7 +8,9 @@ import { Review } from "@/components/booth/review";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { CornerHold } from "@/components/staff/corner-hold";
 import { type Event, reduce, type State } from "@/lib/booth-machine";
+import { useIdle } from "@/lib/use-idle";
 
 const HEALTH_MS = 3_000;
 const HOST_MS = 10_000;
@@ -56,28 +58,12 @@ function useHealth(screen: State["name"], dispatch: (event: Event) => void) {
   return simulated;
 }
 
-function useIdle(active: boolean, dispatch: (event: Event) => void) {
-  useEffect(() => {
-    if (!active) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const restart = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => dispatch({ type: "IDLE" }), IDLE_MS);
-    };
-    restart();
-    addEventListener("pointerdown", restart);
-    return () => {
-      clearTimeout(timer);
-      removeEventListener("pointerdown", restart);
-    };
-  }, [active, dispatch]);
-}
-
 export function Booth() {
   const [state, dispatch] = useReducer(reduce, { name: "start" });
   const requested = useRef("");
   const simulated = useHealth(state.name, dispatch);
-  useIdle(state.name === "review" || state.name === "failed", dispatch);
+  const idle = useCallback(() => dispatch({ type: "IDLE" }), []);
+  useIdle(state.name === "review" || state.name === "failed", IDLE_MS, idle);
 
   const capturingId = state.name === "capturing" ? state.id : null;
   useEffect(() => {
@@ -148,6 +134,8 @@ export function Booth() {
       )}
 
       {state.name === "host" && <MessageScreen title="Please get the host" />}
+
+      {(state.name === "start" || state.name === "host") && <CornerHold />}
 
       {simulated && (
         <Badge variant="destructive" className="absolute top-4 left-4 h-8 bg-background px-4 text-base">

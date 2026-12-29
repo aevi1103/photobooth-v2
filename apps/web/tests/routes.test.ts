@@ -7,6 +7,7 @@ import * as login from "@/app/api/staff/login/route";
 import * as photos from "@/app/api/staff/photos/route";
 import * as reconnect from "@/app/api/staff/reconnect/route";
 import * as status from "@/app/api/staff/status/route";
+import * as thumbnail from "@/app/api/staff/photos/[id]/thumbnail/route";
 import * as testShot from "@/app/api/staff/test-shot/route";
 import { resetAttempts } from "@/lib/staff-auth";
 
@@ -94,8 +95,9 @@ test("staff routes need a sign-in", async () => {
     photos.GET(send("GET")),
     testShot.POST(send("POST")),
     reconnect.POST(send("POST")),
+    thumbnail.GET(send("GET"), params(ID)),
   ]);
-  expect(responses.map((response) => response.status)).toEqual([401, 401, 401, 401]);
+  expect(responses.map((response) => response.status)).toEqual([401, 401, 401, 401, 401]);
   expect(camera).not.toHaveBeenCalled();
 });
 

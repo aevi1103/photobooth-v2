@@ -128,3 +128,13 @@ def test_other_websites_are_refused(client, cam):
 @pytest.mark.parametrize("host", ["localhost:8000", "127.0.0.1:8000", "camera:8000", "host.docker.internal:8000"])
 def test_allowed_hosts(client, host):
     assert client.get("/status", headers={"Host": host}).status_code == 200
+
+
+def test_thumbnail_is_small_and_shows_the_chosen_look(client, store):
+    capture(client)
+    original = client.get(f"/photos/{ID}/thumbnail")
+    assert Image.open(io.BytesIO(original.content)).size == (480, 320)
+    client.put(f"/photos/{ID}/filtered?filter=mono", content=small_jpeg())
+    filtered = client.get(f"/photos/{ID}/thumbnail")
+    assert Image.open(io.BytesIO(filtered.content)).size == (60, 40)
+    assert client.get(f"/photos/{uuid.uuid4()}/thumbnail").status_code == 404

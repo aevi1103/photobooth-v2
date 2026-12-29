@@ -1,5 +1,6 @@
 """HTTP API. Only the web app may call it; browsers are refused."""
 
+import io
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -10,6 +11,7 @@ from fastapi import FastAPI, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
+from PIL import Image
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -88,6 +90,19 @@ def create_app(booth: Booth) -> FastAPI:
     @app.get("/photos")
     def photos(limit: Annotated[int, Query(ge=1, le=100)] = 12) -> list[Photo]:
         return booth.store.recent(limit)
+
+    @app.get("/photos/{id}/thumbnail")
+    def thumbnail(id: UUID):
+        filtered, original = booth.store.filtered_path(str(id)), booth.store.original_path(str(id))
+        path = filtered if filtered.exists() else original
+        if not path.exists():
+            return problem(404, "not_found", NOT_FOUND)
+        out = io.BytesIO()
+        with Image.open(path) as image:
+            image.draft("RGB", (480, 480))  # decodes at reduced size, which is much faster
+            image.thumbnail((480, 480))
+            image.convert("RGB").save(out, "JPEG", quality=80)
+        return Response(out.getvalue(), media_type="image/jpeg")
 
     @app.get("/photos/{id}/{version}")
     def photo_file(id: UUID, version: Literal["original", "filtered"]):
