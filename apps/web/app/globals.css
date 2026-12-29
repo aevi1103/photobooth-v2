@@ -142,6 +142,21 @@
   --sidebar-ring: oklch(0.704 0.04 256.8);
 }
 
+/* With a color picked by staff, the other buttons turn neutral like in the official shadcn/ui themes. */
+.theme-color {
+  --secondary: oklch(0.967 0.001 286.375);
+  --secondary-foreground: oklch(0.21 0.006 285.885);
+  --accent: oklch(0.967 0.001 286.375);
+  --accent-foreground: oklch(0.21 0.006 285.885);
+}
+
+.theme-color.dark {
+  --secondary: oklch(0.274 0.006 286.033);
+  --secondary-foreground: oklch(0.985 0 0);
+  --accent: oklch(0.274 0.006 286.033);
+  --accent-foreground: oklch(0.985 0 0);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

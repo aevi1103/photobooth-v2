@@ -60,7 +60,7 @@ def test_settings_reach_the_camera_and_survive_a_restart(client, cam, store):
         "exposure": {"shutter": "1/60", "aperture": "f/8", "iso": "800"}, "brightness": 25, "filters": [SOFT],
         "hidden": ["mono", SOFT["id"]], "event": {"title": "Ana & Ben", "details": "June 5\nGarden", "image": None},
         "theme": {
-            "color": "rose", "mode": "light", "heading_font": "great-vibes", "body_font": "lora", "radius": "none",
+            "color": "#c70036", "mode": "light", "heading_font": "great-vibes", "body_font": "lora", "radius": "none",
             "text_size": "extra-large",
         },
     }  # fmt: skip
@@ -127,8 +127,10 @@ def test_exposure_cannot_change_during_a_photo(client, booth):
         {"event": {"title": "x" * 61}},
         {"event": {"details": "x" * 201}},
         {"event": {"image": "../status"}},
-        {"theme": {"color": "beige", "mode": "dark"}},
-        {"theme": {"color": "rose", "mode": "dim"}},
+        {"theme": {"color": "beige"}},
+        {"theme": {"color": "#fff"}},
+        {"theme": {"color": "#c70036;"}},
+        {"theme": {"mode": "dim"}},
         {"theme": {"heading_font": "comic-sans"}},
         {"theme": {"body_font": "great-vibes"}},  # a script font is not readable as small text
         {"theme": {"radius": "huge"}},

@@ -83,9 +83,9 @@ class Event(BaseModel):
 
 
 class Theme(BaseModel):
-    """What each choice looks like is in apps/web/lib/theme.ts and apps/web/app/themes.css."""
+    """What each choice looks like is in apps/web/lib/theme.ts."""
 
-    color: Literal["default", "red", "rose", "pink", "violet", "blue", "teal", "emerald", "amber"] = "default"
+    color: Annotated[str, StringConstraints(pattern="^(default|#[0-9a-f]{6})$")] = "default"
     mode: Literal["dark", "light"] = "dark"
     heading_font: Literal[
         "figtree", "inter", "montserrat", "poppins", "nunito", "oswald", "bebas-neue", "playfair-display", "lora",

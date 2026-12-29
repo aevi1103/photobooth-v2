@@ -1,10 +1,11 @@
 "use client";
 
 import { Choice, names } from "@/components/staff/choice";
+import { ColorField } from "@/components/staff/color-field";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { BoothEvent } from "@/lib/booth-settings";
-import { BODY_FONTS, COLORS, fontFamily, FONTS, MODES, RADII, TEXT_SIZES, type Theme, themeClasses } from "@/lib/theme";
+import { BODY_FONTS, fontFamily, FONTS, MODES, RADII, TEXT_SIZES, type Theme } from "@/lib/theme";
 import { cn } from "cn";
 
 const RADIUS_NAMES = names(RADII);
@@ -30,29 +31,7 @@ export function ThemePanel({ theme, event, onChange }: Props) {
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <ToggleGroup
-          aria-label="Color"
-          value={[theme.color]}
-          onValueChange={([color]) => color && change({ color: color as Theme["color"] })}
-          className="grid w-full grid-cols-3"
-        >
-          {Object.entries(COLORS).map(([color, name]) => (
-            // Each one wears its own theme.
-            <ToggleGroupItem
-              key={color}
-              value={color}
-              variant="outline"
-              className={cn(
-                themeClasses({ color: color as Theme["color"], mode: theme.mode }),
-                "h-16 justify-start gap-3 bg-background px-4 text-lg text-foreground",
-                chosen,
-              )}
-            >
-              <span aria-hidden className="size-8 rounded-full border bg-primary" />
-              {name}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        <ColorField theme={theme} chosen={chosen} onChange={(color) => change({ color })} />
         <div className="grid grid-cols-2 gap-x-3 gap-y-2">
           <Choice
             name="Heading font"

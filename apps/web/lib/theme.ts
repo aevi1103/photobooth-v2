@@ -1,15 +1,16 @@
-/** The colors are in app/themes.css. */
+/** Quick choices next to the color picker, from the official shadcn/ui themes. */
 export const COLORS = {
-  default: "Default",
-  red: "Red",
-  rose: "Rose",
-  pink: "Pink",
-  violet: "Violet",
-  blue: "Blue",
-  teal: "Teal",
-  emerald: "Emerald",
-  amber: "Amber",
+  Red: "#c10007",
+  Rose: "#c70036",
+  Pink: "#c6005c",
+  Violet: "#7008e7",
+  Blue: "#1447e6",
+  Teal: "#00786f",
+  Emerald: "#007a55",
+  Amber: "#bb4d00",
 };
+/** `--primary` of app/globals.css, for the picker while the color is "default". */
+export const DEFAULT_COLORS = { dark: "#fbfbf9", light: "#365e74" };
 export const MODES = { dark: "Dark", light: "Light" };
 
 /** Loaded by app/fonts.ts. */
@@ -53,7 +54,8 @@ export const TEXT_SIZES = {
 };
 
 export type Theme = {
-  color: keyof typeof COLORS;
+  /** "default" or #rrggbb */
+  color: string;
   mode: keyof typeof MODES;
   heading_font: keyof typeof FONTS;
   body_font: keyof typeof BODY_FONTS;
@@ -71,10 +73,26 @@ export const DEFAULT_THEME: Theme = {
 };
 
 export const fontFamily = (font: keyof typeof FONTS) => `var(--font-${font})`;
-export const themeClasses = ({ color, mode }: Pick<Theme, "color" | "mode">) => [mode, `theme-${color}`];
+export const themeClasses = ({ color, mode }: Theme) => (color === "default" ? [mode] : [mode, "theme-color"]);
 
-/** `--radius` acts everywhere, the others only inside `.guest`, see app/globals.css. */
+/** A typed color as #rrggbb, or null. */
+export const parseColor = (typed: string) => {
+  const digits = /^#?([0-9a-f]{6})$/i.exec(typed.trim())?.[1];
+  return digits ? `#${digits.toLowerCase()}` : null;
+};
+
+/** Black or white, whichever reads better on this color (WCAG contrast). */
+export function textOn(color: string) {
+  const [r, g, b] = [1, 3, 5].map((at) => {
+    const part = parseInt(color.slice(at, at + 2), 16) / 255;
+    return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "#000000" : "#ffffff";
+}
+
+/** The guest ones act only inside `.guest`, see app/globals.css. */
 export const themeStyle = (theme: Theme) => ({
+  ...(theme.color !== "default" && { "--primary": theme.color, "--primary-foreground": textOn(theme.color) }),
   "--guest-heading": fontFamily(theme.heading_font),
   "--guest-body": fontFamily(theme.body_font),
   "--radius": `${RADII[theme.radius].rem}rem`,
@@ -85,5 +103,6 @@ export function applyTheme(theme: Theme) {
   const { classList, style } = document.documentElement;
   classList.remove(...[...classList].filter((name) => name in MODES || name.startsWith("theme-")));
   classList.add(...themeClasses(theme));
+  for (const token of ["--primary", "--primary-foreground"]) style.removeProperty(token); // "default" sets none
   for (const [token, value] of Object.entries(themeStyle(theme))) style.setProperty(token, value);
 }

@@ -419,13 +419,13 @@ test("the start screen shows the event in its theme", async ({ page, request }) 
   await button(page, "Rose").click();
   await button(page, "Light").click();
   const html = page.locator("html");
-  await expect(html).toHaveClass(/theme-rose/); // shown at once
+  await expect(html).toHaveClass(/theme-color/); // shown at once
   await expect(html).not.toHaveClass(/dark/);
   await page.waitForTimeout(500);
   await page.screenshot({ path: "test-results/screens/theme-light.png" });
   await button(page, "Undo").click();
   await expect(html).toHaveClass(/dark/);
-  await expect(html).not.toHaveClass(/theme-rose/);
+  await expect(html).not.toHaveClass(/theme-color/);
 
   // Undo dropped the event too, so enter it again.
   await tab(page, "Event").click();
@@ -451,12 +451,12 @@ test("the start screen shows the event in its theme", async ({ page, request }) 
   await button(page, "Rose").click();
   await button(page, "Save").click();
   await expect(button(page, "Undo")).toHaveCount(0);
-  expect((await settings(request)).theme).toEqual({ ...PLAIN, color: "rose" });
+  expect((await settings(request)).theme).toEqual({ ...PLAIN, color: "#c70036" });
 
   for (const [width, height] of [[1280, 800], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
     await page.goto("/");
-    await expect(html).toHaveClass(/theme-rose/);
+    await expect(html).toHaveClass(/theme-color/);
     const image = page.locator("img");
     await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1500);
     await expect(page.getByText("The Garden House")).toBeInViewport({ ratio: 1 });
@@ -467,6 +467,49 @@ test("the start screen shows the event in its theme", async ({ page, request }) 
   await expect(page.getByText("Ana & Ben")).toHaveCount(0); // only while waiting for a guest
   await reviewing(page);
   await page.screenshot({ path: "test-results/screens/review-rose.png" });
+});
+
+test("staff can pick any color", async ({ page, request }) => {
+  await signIn(page);
+  await tab(page, "Theme").click();
+  const primary = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--primary"));
+  const code = page.getByLabel("Color code", { exact: true });
+  await expect(code).toHaveValue("#fbfbf9"); // what the default looks like
+  expect(await primary()).toBe("");
+
+  await page.getByRole("slider", { name: "Hue" }).click(); // the middle: cyan
+  const area = (await page.getByRole("slider", { name: "Color", exact: true }).boundingBox())!;
+  await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(area.x + area.width - 1, area.y + 1, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(primary).toMatch(/^#0[0-9a-f]f[0-9a-f]f[0-9a-f]$/);
+  await expect(code).toHaveValue(await primary());
+  await expect(button(page, "Default")).toHaveAttribute("aria-pressed", "false");
+
+  const before = await primary();
+  await code.fill("#ffcc0");
+  await expect(page.getByText("Use 6 digits, like #c70036.")).toBeVisible();
+  expect(await primary()).toBe(before);
+  await code.fill("FFCC00");
+  await expect.poll(primary).toBe("#ffcc00");
+  await code.blur();
+  await expect(code).toHaveValue("#ffcc00");
+  await expectFits(page);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "test-results/screens/theme-picker.png" });
+
+  await button(page, "Default").click();
+  await expect.poll(primary).toBe("");
+  await code.fill("#ffcc00");
+  await button(page, "Save").click();
+  await expect(button(page, "Undo")).toHaveCount(0);
+  expect((await settings(request)).theme).toEqual({ ...PLAIN, color: "#ffcc00" });
+
+  await page.goto("/");
+  const start = button(page, "Touch to start").getByText("Touch to start");
+  await expect(start).toHaveCSS("background-color", "rgb(255, 204, 0)");
+  await expect(start).toHaveCSS("color", "rgb(0, 0, 0)");
 });
 
 test("a missing event image never blocks the start screen", async ({ page, request }) => {
