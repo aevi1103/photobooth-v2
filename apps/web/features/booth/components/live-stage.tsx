@@ -18,7 +18,7 @@ export function LiveStage({ posing, covered }: { posing: boolean; covered: boole
       </div>
       <div
         className={cn(
-          "relative h-[min(72dvh,58vw)] motion-safe:transition-transform motion-safe:duration-700 motion-safe:ease-out",
+          "relative h-[min(80dvh,58vw)] motion-safe:transition-transform motion-safe:duration-700 motion-safe:ease-out",
           posing ? "scale-100" : "scale-90",
         )}
       >

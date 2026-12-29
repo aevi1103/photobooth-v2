@@ -123,8 +123,7 @@ test("the live picture is framed in the middle, over moving waves", async ({ pag
     const box = (await livePicture(page).boundingBox())!;
     expect(box.x + box.width / 2).toBeCloseTo(width / 2, 0);
     expect(box.y + box.height / 2).toBeCloseTo(height / 2, 0);
-    expect(box.height).toBeLessThan(height * 0.8);
-    expect(box.height).toBeGreaterThan(height * 0.6);
+    expect(box.height / height).toBeCloseTo(0.8, 1);
     const waves = (await page.locator("canvas[aria-hidden]").boundingBox())!;
     expect(waves).toEqual({ x: 0, y: 0, width, height });
     await reviewing(page);
