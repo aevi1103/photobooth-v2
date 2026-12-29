@@ -13,6 +13,7 @@ export const DEFAULT_COLLAGE: Collage = {
   design: "plain",
   border: 3,
   color: "#ffffff",
+  background: null,
 };
 
 /** A 4x6 inch print at 600 dots per inch, with the same 2x6 inch strip twice. It is cut down the middle. */

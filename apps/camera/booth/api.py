@@ -176,12 +176,13 @@ def create_app(booth: Booth) -> FastAPI:
             return problem(415, "not_jpeg", "The file is not a complete JPEG.")
 
     @app.post("/event-images")
-    async def add_event_image(request: Request):
+    async def add_event_image(request: Request, large: bool = False):
         data = await read_limited(request)
         if data is None:
             return problem(413, "too_large", "The image is larger than 30 MB.")
+        longest = event_image.PRINT if large else event_image.SCREEN
         try:
-            return {"id": await run_in_threadpool(event_image.add, booth.store.db, data)}
+            return {"id": await run_in_threadpool(event_image.add, booth.store.db, data, longest)}
         except ValueError:
             return problem(415, "not_image", "Use a JPEG, PNG or WebP image.")
 

@@ -5,6 +5,7 @@ import {
   mine,
   openBooth,
   photos,
+  picture,
   printedPaper,
   ready,
   reviewing,
@@ -62,6 +63,7 @@ test("staff set up a collage, a guest takes it, and staff print it", async ({ pa
     design: "film",
     border: 5,
     color: "#c70036",
+    background: null,
   });
 
   const before = (await status(request)).photo_count;
@@ -132,4 +134,61 @@ test("a photo that fails in the middle is taken again, the others stay", async (
   await expect(page.getByText("Photo 2 of 2")).toBeVisible();
   await reviewing(page);
   expect((await status(request)).photo_count).toBe(before + 2);
+});
+
+test("staff choose a background photo, and both strips are printed on it", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signIn(page);
+  await tab(page, "Event").click();
+  await page.getByLabel("Title", { exact: true }).fill("Ana & Ben");
+  await tab(page, "Collage").click();
+  await button(page, "Collage").click();
+  await page.getByRole("combobox", { name: "Frame design", exact: true }).click();
+  await page.getByRole("option", { name: "Film strip", exact: true }).click();
+  await page.getByRole("combobox", { name: "Background", exact: true }).click();
+  await page.getByRole("option", { name: "Photo", exact: true }).click();
+  await expect(page.getByLabel("Color code", { exact: true })).toHaveCount(0);
+  const buffer = Buffer.from(await picture(page, 1200, 3600));
+  await page
+    .getByLabel("Choose image", { exact: true })
+    .setInputFiles({ name: "flowers.png", mimeType: "image/png", buffer });
+  await expect(button(page, "Remove image")).toBeVisible();
+  await page.waitForTimeout(1_000);
+  await expectFits(page);
+  await page.screenshot({ path: "test-results/screens/collage-background.png" });
+  await button(page, "Save").click();
+  await expect(button(page, "Undo")).toHaveCount(0);
+  expect((await settings(request)).collage.background).toMatch(/^[0-9a-f-]{36}$/);
+
+  const takeCollage = async () => {
+    await page.goto("/");
+    await button(page, "Touch to start").click();
+    await reviewing(page);
+    await button(page, "Done").click();
+    await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({
+      timeout: 15_000,
+    });
+    const [{ id }] = await photos(request);
+    return pixels(page, id, [
+      [0.002, 0.002],
+      [0.502, 0.002],
+      [0.498, 0.998],
+      [0.998, 0.998],
+    ]);
+  };
+  const [pink, violet] = [
+    [249, 168, 212],
+    [124, 58, 237],
+  ];
+  const wanted = [pink, pink, violet, violet];
+  for (const [i, color] of (await takeCollage()).entries())
+    expect(near(color, wanted[i]), `${i}: ${color}`).toBe(true);
+
+  await page.route("**/api/event-image/*", (route) => route.abort());
+  for (const color of await takeCollage())
+    expect(near(color, [255, 255, 255]), `${color}`).toBe(true);
 });

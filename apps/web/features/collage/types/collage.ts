@@ -6,4 +6,5 @@ export type Collage = {
   design: keyof typeof DESIGNS;
   border: number;
   color: string;
+  background: string | null;
 };

@@ -1,13 +1,13 @@
+import { useState } from "react";
 import { Choice } from "@/components/choice";
-import { ColorField } from "@/components/color-field";
 import { SliderRow } from "@/components/slider-row";
 import { ToggleChoice } from "@/components/toggle-choice";
-import { QUICK_COLORS } from "@/lib/color";
 import { DESIGNS } from "../constants/collage";
 import type { Collage } from "../types/collage";
+import { CollageBackground } from "./collage-background";
 import { CollageSample } from "./collage-sample";
 
-const FRAME_COLORS = { White: "#ffffff", Black: "#000000", ...QUICK_COLORS };
+const BACKGROUNDS = { color: "Color", photo: "Photo" };
 const GUESTS_GET = { photo: "One photo", collage: "Collage" };
 const PHOTO_COUNTS = { 2: "2", 3: "3", 4: "4" } as Record<string, string>;
 
@@ -17,9 +17,12 @@ type Props = {
   font: string;
   photoId: string | undefined;
   onChange: (collage: Collage) => void;
+  onSignedOut: () => void;
 };
 
-export function CollagePanel({ collage, title, font, photoId, onChange }: Props) {
+export function CollagePanel({ collage, title, font, photoId, onChange, onSignedOut }: Props) {
+  const [choosingPhoto, setChoosingPhoto] = useState(false);
+  const onPhoto = choosingPhoto || collage.background !== null;
   const change = (part: Partial<Collage>) => onChange({ ...collage, ...part });
   return (
     <div className="grid grid-cols-2 items-start gap-6 p-1">
@@ -31,7 +34,7 @@ export function CollagePanel({ collage, title, font, photoId, onChange }: Props)
           className="grid-cols-2"
           onChange={(choice) => change({ enabled: choice === "collage" })}
         />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-[4fr_4fr_3fr] gap-3">
           <div className="grid gap-0.5">
             <span className="text-base text-muted-foreground">Photos</span>
             <ToggleChoice
@@ -48,6 +51,15 @@ export function CollagePanel({ collage, title, font, photoId, onChange }: Props)
             options={DESIGNS}
             onChange={(design) => change({ design })}
           />
+          <Choice
+            name="Background"
+            value={onPhoto ? "photo" : "color"}
+            options={BACKGROUNDS}
+            onChange={(choice) => {
+              setChoosingPhoto(choice === "photo");
+              if (choice === "color") change({ background: null });
+            }}
+          />
         </div>
         <SliderRow
           name="Border (mm)"
@@ -58,10 +70,11 @@ export function CollagePanel({ collage, title, font, photoId, onChange }: Props)
           whole
           onChange={(border) => change({ border })}
         />
-        <ColorField
-          value={collage.color}
-          quickColors={FRAME_COLORS}
-          onChange={(color) => change({ color })}
+        <CollageBackground
+          collage={collage}
+          onPhoto={onPhoto}
+          onChange={change}
+          onSignedOut={onSignedOut}
         />
       </div>
       <div className="grid justify-items-center gap-3">

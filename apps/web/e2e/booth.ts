@@ -126,3 +126,20 @@ export async function printedPaper(page: Page) {
   expect(pages).toHaveLength(1);
   return pages[0].slice(1).map((points) => Math.round(Number(points)));
 }
+
+export const picture = (page: Page, width: number, height: number) =>
+  page.evaluate(
+    async ([width, height]) => {
+      const canvas = new OffscreenCanvas(width, height);
+      const context = canvas.getContext("2d")!;
+      const gradient = context.createLinearGradient(0, 0, width, height);
+      gradient.addColorStop(0, "#f9a8d4");
+      gradient.addColorStop(1, "#7c3aed");
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, width, height);
+      return [
+        ...new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer()),
+      ];
+    },
+    [width, height],
+  );

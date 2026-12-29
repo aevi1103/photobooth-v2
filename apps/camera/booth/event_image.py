@@ -1,4 +1,4 @@
-"""The picture that staff choose for an event. Kept in the database only: staff have the original."""
+"""The pictures that staff choose: for an event, and behind a collage. Kept in the database only: staff have the originals."""
 
 import io
 import uuid
@@ -7,15 +7,16 @@ from PIL import Image, ImageOps
 
 from .db import Database
 
-MAX_SIZE = (1920, 1920)
+SCREEN = 1920  # longest side
+PRINT = 3600  # a strip is 3600 high
 
 
-def add(db: Database, data: bytes) -> str:
+def add(db: Database, data: bytes, longest: int = SCREEN) -> str:
     """Raises ValueError if the data is not a usable picture."""
     out = io.BytesIO()
     try:
         with Image.open(io.BytesIO(data), formats=("JPEG", "PNG", "WEBP")) as image:
-            image.thumbnail(MAX_SIZE)
+            image.thumbnail((longest, longest))
             image = ImageOps.exif_transpose(image)
             image.convert("RGBA" if image.has_transparency_data else "RGB").save(out, "WEBP", quality=85)
     except (OSError, SyntaxError, Image.DecompressionBombError) as error:

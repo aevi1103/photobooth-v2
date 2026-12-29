@@ -60,6 +60,7 @@ export function SettingsPanels({ draft, choices, settings, photoId, onSignedOut 
           font={theme.heading_font}
           photoId={photoId}
           onChange={(next) => edit({ collage: next })}
+          onSignedOut={onSignedOut}
         />
       </Panel>
     </>

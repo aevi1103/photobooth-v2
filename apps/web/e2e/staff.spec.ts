@@ -8,6 +8,7 @@ import {
   mine,
   openBooth,
   photos,
+  picture,
   printedPaper,
   ready,
   reviewing,
@@ -214,7 +215,14 @@ test("changes the camera settings, and Undo drops unsaved ones", async ({ page, 
     exposure: { shutter: "1/100", aperture: "f/6.4", iso: "250" },
     brightness: 10,
     countdown: 3,
-    collage: { enabled: false, photos: 3, design: "plain", border: 3, color: "#ffffff" },
+    collage: {
+      enabled: false,
+      photos: 3,
+      design: "plain",
+      border: 3,
+      color: "#ffffff",
+      background: null,
+    },
     filters: [],
     hidden: [],
     event: { title: "", details: "", image: null },
@@ -479,23 +487,6 @@ test("Cancel in the dialog drops what was changed there", async ({ page }) => {
   await expect(dialog(page)).toHaveCount(0);
   await expect(row(page, "Custom 1")).toHaveCount(0);
 });
-
-const picture = (page: Page, width: number, height: number) =>
-  page.evaluate(
-    async ([width, height]) => {
-      const canvas = new OffscreenCanvas(width, height);
-      const context = canvas.getContext("2d")!;
-      const gradient = context.createLinearGradient(0, 0, width, height);
-      gradient.addColorStop(0, "#f9a8d4");
-      gradient.addColorStop(1, "#7c3aed");
-      context.fillStyle = gradient;
-      context.fillRect(0, 0, width, height);
-      return [
-        ...new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer()),
-      ];
-    },
-    [width, height],
-  );
 
 test("the start screen shows the event in its theme", async ({ page, request }) => {
   await signIn(page);

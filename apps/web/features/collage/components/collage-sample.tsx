@@ -7,7 +7,10 @@ import type { Collage } from "../types/collage";
 type Props = { collage: Collage; title: string; font: string; photoId: string | undefined };
 
 function Sample({ collage, title, font, photoId }: Props) {
-  const { value: parts } = useResource(() => loadSampleParts(photoId, title, font));
+  const { value: parts } = useResource(
+    () => loadSampleParts(photoId, title, font, collage.background),
+    ({ background }) => background?.close(),
+  );
   return (
     <canvas
       ref={(canvas) => {
@@ -23,6 +26,6 @@ function Sample({ collage, title, font, photoId }: Props) {
 }
 
 export function CollageSample(props: Props) {
-  const { photoId, title, font } = props;
-  return <Sample key={JSON.stringify([photoId, title, font])} {...props} />;
+  const { photoId, title, font, collage } = props;
+  return <Sample key={JSON.stringify([photoId, title, font, collage.background])} {...props} />;
 }

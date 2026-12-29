@@ -120,6 +120,26 @@ test("the event image may stay in the browser's cache, unlike an error", async (
   expect(await cache()).toBe("no-store");
 });
 
+test("a picture for prints is asked for in a larger size", async () => {
+  const signedIn = await login.POST(send("POST", '{"pin":"2468"}'));
+  const cookie = (signedIn.headers.get("set-cookie") ?? "").split(";")[0];
+  const add = (query: string) =>
+    addEventImage.POST(
+      new Request(`http://localhost:3000/api/staff/event-image${query}`, {
+        method: "POST",
+        headers: { ...local, cookie },
+        body: "x",
+      }),
+    );
+  camera.mockClear();
+  await add("");
+  await add("?large=true");
+  expect(camera.mock.calls.map(([url]) => String(url))).toEqual([
+    "http://camera.invalid/event-images",
+    "http://camera.invalid/event-images?large=true",
+  ]);
+});
+
 test("other websites are refused on every route", async () => {
   const evil = { host: "evil.example", origin: "http://evil.example" };
   const responses = await Promise.all([

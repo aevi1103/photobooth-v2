@@ -44,7 +44,7 @@ def test_defaults_and_choices(client):
     body = client.get("/settings").json()
     assert body["settings"] == {
         "exposure": {"shutter": "1/125", "aperture": "f/5.6", "iso": "200"}, "brightness": 0, "countdown": 3,
-        "collage": {"enabled": False, "photos": 3, "design": "plain", "border": 3, "color": "#ffffff"},
+        "collage": {"enabled": False, "photos": 3, "design": "plain", "border": 3, "color": "#ffffff", "background": None},
         "filters": [], "hidden": [],
         "event": {"title": "", "details": "", "image": None}, "theme": {
             "color": "default", "mode": "dark", "heading_font": "figtree", "body_font": "inter", "radius": "medium",
@@ -60,7 +60,7 @@ def test_defaults_and_choices(client):
 def test_settings_reach_the_camera_and_survive_a_restart(client, cam, store):
     new = {
         "exposure": {"shutter": "1/60", "aperture": "f/8", "iso": "800"}, "brightness": 25, "countdown": 10,
-        "collage": {"enabled": True, "photos": 4, "design": "film", "border": 8, "color": "#000000"},
+        "collage": {"enabled": True, "photos": 4, "design": "film", "border": 8, "color": "#000000", "background": None},
         "filters": [SOFT], "hidden": ["mono", SOFT["id"]], "event": {"title": "Ana & Ben", "details": "June 5\nGarden", "image": None},
         "theme": {
             "color": "#c70036", "mode": "light", "heading_font": "great-vibes", "body_font": "lora", "radius": "none",
@@ -136,6 +136,7 @@ def test_exposure_cannot_change_during_a_photo(client, booth):
         {"collage": {"design": "baroque"}},
         {"collage": {"border": 9}},
         {"collage": {"color": "white"}},
+        {"collage": {"background": "../status"}},
         {"countdown": 11},
         {"countdown": 3.5},
         {"theme": {"color": "beige"}},
@@ -250,6 +251,24 @@ def test_saving_removes_event_images_that_are_no_longer_used(client):
     assert client.get(f"/event-images/{second}").status_code == 404
     assert client.put("/settings", json=with_image(client, None)).status_code == 200
     assert client.get(f"/event-images/{first}").status_code == 404
+
+
+def test_the_event_image_and_the_collage_background_are_both_kept(client):
+    image, background, unused = (upload(client, picture()) for _ in range(3))
+    new = {**with_image(client, image), "collage": {"background": background}}
+    assert client.put("/settings", json=new).json()["collage"]["background"] == background
+    assert [client.get(f"/event-images/{id}").status_code for id in (image, background, unused)] == [200, 200, 404]
+    assert client.put("/settings", json=with_image(client, image)).status_code == 200
+    assert client.get(f"/event-images/{background}").status_code == 200
+    without = {**current(client), "collage": {"background": None}}
+    assert client.put("/settings", json=without).status_code == 200
+    assert [client.get(f"/event-images/{id}").status_code for id in (image, background)] == [200, 404]
+
+
+def test_a_picture_for_prints_stays_larger(client):
+    id = client.post("/event-images?large=true", content=picture((6000, 4000))).json()["id"]
+    with Image.open(io.BytesIO(client.get(f"/event-images/{id}").content)) as large:
+        assert large.size == (3600, 2400)
 
 
 @pytest.mark.parametrize("data", [b"", b"not a picture", picture()[:200], picture(format="GIF")])

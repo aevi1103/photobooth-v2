@@ -75,6 +75,9 @@ class CustomFilter(BaseModel):
     grain: Amount
 
 
+ImageId = Annotated[str, StringConstraints(pattern="^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")]
+
+
 class Collage(BaseModel):
     """Several photos on one print. What each design looks like is in apps/web/features/collage/lib/collage.ts."""
 
@@ -83,6 +86,7 @@ class Collage(BaseModel):
     design: Literal["plain", "rounded", "line", "film"] = "plain"
     border: Annotated[int, Field(ge=0, le=8)] = 3  # millimeters
     color: Annotated[str, StringConstraints(pattern="^#[0-9a-f]{6}$")] = "#ffffff"
+    background: ImageId | None = None  # a picture in place of the color
 
 
 class Event(BaseModel):
@@ -90,7 +94,7 @@ class Event(BaseModel):
 
     title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] = ""
     details: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
-    image: Annotated[str, StringConstraints(pattern="^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")] | None = None
+    image: ImageId | None = None
 
 
 class Theme(BaseModel):
@@ -155,10 +159,11 @@ class SettingsStore:
         return Settings()
 
     def save(self, settings: Settings) -> None:
-        """Also removes event images that are no longer used, in the same statement."""
+        """Also removes pictures that are no longer used, in the same statement."""
+        used = [id for id in (settings.event.image, settings.collage.background) if id]
         self._db.run(
-            "WITH unused AS (DELETE FROM event_images WHERE id IS DISTINCT FROM %s::uuid)"
+            "WITH unused AS (DELETE FROM event_images WHERE id <> ALL(%s::uuid[]))"
             " INSERT INTO settings (value) VALUES (%s)"
             " ON CONFLICT (id) DO UPDATE SET value = excluded.value, updated_at = now()",
-            (settings.event.image, Jsonb(settings.model_dump())),
+            (used, Jsonb(settings.model_dump())),
         )

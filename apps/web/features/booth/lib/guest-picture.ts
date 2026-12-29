@@ -1,5 +1,5 @@
 import { PAPER } from "@/features/collage/constants/collage";
-import { drawCollage, loadTitleFont } from "@/features/collage/lib/collage";
+import { drawCollage, loadBackground, loadTitleFont } from "@/features/collage/lib/collage";
 import {
   type LookPicture,
   loadPhotoPicture,
@@ -29,7 +29,10 @@ async function loadCollage(
       }),
     );
   }
-  const font = await loadTitleFont(event.title, theme.heading_font);
+  const [font, background] = await Promise.all([
+    loadTitleFont(event.title, theme.heading_font),
+    loadBackground(collage.background),
+  ]);
   const filtered = document.createElement("canvas");
   const renderer = createRenderer(filtered);
   const canvas = Object.assign(document.createElement("canvas"), PAPER);
@@ -42,11 +45,12 @@ async function loadCollage(
         renderer.draw(images[index], look);
         return filtered;
       };
-      drawCollage(context, photo, collage, event.title, font);
+      drawCollage(context, photo, collage, event.title, font, background);
     }),
     toJpeg: () => toJpeg(canvas),
     destroy() {
       for (const image of images) image.close();
+      background?.close();
       renderer.destroy();
     },
   };
