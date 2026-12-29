@@ -7,17 +7,17 @@ export function StartScreen({ event, onStart }: { event: BoothEvent; onStart: ()
   const [broken, setBroken] = useState<string | null>(null);
   const image = event.image === broken ? null : event.image;
   const text = (
-    <span id={id} className="contents">
+    <span id={id} className="flex min-h-0 max-w-full flex-col items-center gap-6 overflow-hidden text-center empty:hidden">
       {event.title && (
-        <span className="font-heading text-6xl font-bold text-balance break-words 2xl:text-8xl">{event.title}</span>
+        <span className="pt-[0.25em] pb-[0.15em] font-heading text-6xl font-bold text-balance break-words 2xl:text-8xl">{event.title}</span>
       )}
       {event.details && (
-        <span className="line-clamp-5 text-2xl whitespace-pre-line break-words 2xl:text-4xl">{event.details}</span>
+        <span className="line-clamp-5 shrink-0 text-2xl whitespace-pre-line break-words 2xl:text-4xl">{event.details}</span>
       )}
     </span>
   );
   const start = (
-    <span className="shrink-0 rounded-full bg-primary px-12 py-7 font-heading text-5xl font-bold whitespace-nowrap text-primary-foreground shadow-2xl group-focus-visible:ring-8 group-focus-visible:ring-ring group-active:scale-95 motion-safe:transition-transform 2xl:px-16 2xl:py-8 2xl:text-6xl">
+    <span className="shrink-0 rounded-[calc(var(--radius)*8)] bg-primary px-12 py-7 text-center font-heading text-5xl font-bold text-balance text-primary-foreground shadow-2xl group-focus-visible:ring-8 group-focus-visible:ring-ring group-active:scale-95 motion-safe:transition-transform 2xl:px-16 2xl:py-8 2xl:text-6xl">
       Touch to start
     </span>
   );
@@ -31,7 +31,7 @@ export function StartScreen({ event, onStart }: { event: BoothEvent; onStart: ()
       className="group absolute inset-0 outline-none"
     >
       {image ? (
-        <span className="absolute inset-0 grid grid-cols-[1.4fr_1fr] gap-10 bg-background p-10 text-foreground">
+        <span className="absolute inset-0 grid grid-cols-[1.4fr_1fr] grid-rows-[minmax(0,1fr)] gap-10 bg-background p-10 text-foreground">
           <span className="relative">
             {/* eslint-disable-next-line @next/next/no-img-element -- already the right size, and local */}
             <img

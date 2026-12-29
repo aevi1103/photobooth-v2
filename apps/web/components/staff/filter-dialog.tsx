@@ -1,7 +1,8 @@
 "use client";
 
 import { RotateCcw, Trash2, TriangleAlert } from "lucide-react";
-import { useId, useMemo } from "react";
+import { useMemo } from "react";
+import { Choice, names } from "@/components/staff/choice";
 import { LookPreview } from "@/components/staff/look-preview";
 import { SliderRow } from "@/components/staff/slider-row";
 import { Alert, AlertTitle } from "@/components/ui/alert";
@@ -9,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CHROME, type CustomFilter, FILMS, findFilter, NEUTRAL, WHITE_BALANCES, withBrightness } from "@/lib/look";
 import { cn } from "cn";
 
@@ -39,44 +39,11 @@ const EXTRAS: SliderSetting[] = [
   { key: "vignette", name: "Dark edges", min: 0, max: 100, step: 5, whole: true },
 ];
 
-const names = <K extends string>(options: Record<K, { name: string }>) =>
-  Object.fromEntries(Object.entries<{ name: string }>(options).map(([key, { name }]) => [key, name])) as Record<K, string>;
 const FILM_NAMES = names(FILMS);
 const WB_NAMES = names(WHITE_BALANCES);
 const CHROME_NAMES = names(CHROME);
 const RANGE_NAMES = { 100: "DR100", 200: "DR200", 400: "DR400" };
 const GRAIN_NAMES = { 0: "Off", 20: "Weak", 40: "Strong" };
-
-type ChoiceProps<K extends string> = {
-  name: string;
-  /** Shown as "Custom" if it is not one of the options. */
-  value: string;
-  options: Record<K, string>;
-  onChange: (value: K) => void;
-};
-
-function Choice<K extends string>({ name, value, options, onChange }: ChoiceProps<K>) {
-  const id = useId();
-  return (
-    <div className="grid min-w-0 gap-0.5">
-      <span id={id} className="text-base text-muted-foreground">
-        {name}
-      </span>
-      <Select value={value} onValueChange={(next) => next && onChange(next as K)}>
-        <SelectTrigger aria-labelledby={id} className="w-full min-w-0 text-lg data-[size=default]:h-16">
-          <SelectValue>{(options as Record<string, string>)[value] ?? "Custom"}</SelectValue>
-        </SelectTrigger>
-        <SelectContent alignItemWithTrigger={false}>
-          {Object.entries<string>(options).map(([key, label]) => (
-            <SelectItem key={key} value={key} className="h-12 text-lg">
-              {label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
 
 type FieldsProps = { filter: CustomFilter; onChange: (part: Partial<CustomFilter>) => void };
 

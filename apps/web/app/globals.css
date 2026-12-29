@@ -48,6 +48,31 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Staff can change these, see lib/theme.ts. */
+:root {
+  --font-sans: var(--font-inter);
+  --font-heading: var(--font-figtree);
+  --radius: 0.5rem;
+  --guest-heading: var(--font-figtree);
+  --guest-body: var(--font-inter);
+  --guest-scale: 1;
+}
+
+/* What guests read. Staff screens keep their own font and text size, so every setting stays in reach. */
+.guest {
+  --font-heading: var(--guest-heading);
+  --font-sans: var(--guest-body);
+  font-family: var(--font-sans);
+  --text-base: calc(1rem * var(--guest-scale));
+  --text-xl: calc(1.25rem * var(--guest-scale));
+  --text-2xl: calc(1.5rem * var(--guest-scale));
+  --text-3xl: calc(1.875rem * var(--guest-scale));
+  --text-4xl: calc(2.25rem * var(--guest-scale));
+  --text-5xl: calc(3rem * var(--guest-scale));
+  --text-6xl: calc(3.75rem * var(--guest-scale));
+  --text-8xl: calc(6rem * var(--guest-scale));
+}
+
 :root,
 .light {
   --card: oklch(1 0 0);
@@ -71,7 +96,6 @@
   --chart-3: oklch(0.466 0.025 107.3);
   --chart-4: oklch(0.394 0.023 107.4);
   --chart-5: oklch(0.286 0.016 107.4);
-  --radius: 0.5rem;
   --sidebar: oklch(0.988 0.003 106.5);
   --sidebar-foreground: oklch(0.153 0.006 107.1);
   --sidebar-primary: oklch(0.46184 0.05767 234.009);
@@ -127,5 +151,6 @@
   }
   html {
     @apply font-sans;
+    font-synthesis-weight: none; /* script fonts have one weight, and a faked bold looks smeared */
   }
 }

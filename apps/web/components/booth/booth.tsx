@@ -12,7 +12,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { CornerHold } from "@/components/staff/corner-hold";
 import { type Event, reduce, type State } from "@/lib/booth-machine";
 import type { GuestSettings } from "@/lib/booth-settings";
-import { applyTheme } from "@/lib/theme";
+import { applyTheme, DEFAULT_THEME } from "@/lib/theme";
 import { useIdle } from "@/lib/use-idle";
 
 const HEALTH_MS = 3_000;
@@ -66,7 +66,7 @@ const NOT_LOADED: GuestSettings = {
   filters: [],
   hidden: [],
   event: { title: "", details: "", image: null },
-  theme: { color: "default", mode: "dark" },
+  theme: DEFAULT_THEME,
 };
 
 /** What staff chose, read again before each guest. If that fails, the last known look stays. */
@@ -114,7 +114,7 @@ export function Booth() {
   const newId = () => crypto.randomUUID();
 
   return (
-    <main className="relative h-dvh overflow-hidden bg-black select-none">
+    <main className="guest relative h-dvh overflow-hidden bg-black select-none">
       <Preview />
 
       {state.name === "start" && (

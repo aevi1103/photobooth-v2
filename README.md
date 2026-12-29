@@ -50,7 +50,7 @@ Hold the top right corner of the start screen for 3 seconds, then enter `STAFF_P
   - The looks are the app's own estimates, applied to the finished JPEG. They are not Fujifilm's processing. Keep the camera itself on Provia/Standard and Auto WB, or its look is added twice
 
 - **Event** tab: a title, details and an image (JPEG, PNG or WebP) for the start screen. With an image, the event covers the live picture until a guest touches the screen. Without one, the text goes over the live picture
-- **Theme** tab: dark or light, and nine colors, for the guest and staff screens. The colors are the official [shadcn/ui](https://ui.shadcn.com/docs/theming) themes, in `apps/web/app/themes.css`
+- **Theme** tab: dark or light, nine colors, corners, and for the guest screens the heading font, text font (Google Fonts) and text size. The fonts are downloaded when the app is built, so the booth needs no internet for them. The colors are the official [shadcn/ui](https://ui.shadcn.com/docs/theming) themes, in `apps/web/app/themes.css`
 
 The staff screen closes after a minute without a touch or a key, and unsaved changes are dropped. Changes reach guests after **Save**. They are kept in the database.
 

@@ -8,6 +8,15 @@ test.beforeEach(async ({ request }) => {
   await resetSettings(request);
 });
 
+const PLAIN = {
+  color: "default",
+  mode: "dark",
+  heading_font: "figtree",
+  body_font: "inter",
+  radius: "medium",
+  text_size: "medium",
+};
+
 const pinPad = (page: Page) => page.getByRole("heading", { name: "Staff PIN" });
 
 async function holdCorner(page: Page, ms: number) {
@@ -152,7 +161,7 @@ test("changes the camera settings, and Undo drops unsaved ones", async ({ page, 
     filters: [],
     hidden: [],
     event: { title: "", details: "", image: null },
-    theme: { color: "default", mode: "dark" },
+    theme: PLAIN,
   });
 });
 
@@ -170,6 +179,7 @@ const shown = (page: Page, name: string) => row(page, name).getByRole("checkbox"
 async function pick(page: Page, name: string, option: string) {
   await page.getByRole("combobox", { name, exact: true }).click();
   await page.getByRole("option", { name: option, exact: true }).click();
+  await expect(page.getByRole("option")).toHaveCount(0); // closed, so the next list is not mixed up with this one
 }
 
 test("copies a whole Fujifilm recipe", async ({ page, request }) => {
@@ -441,7 +451,7 @@ test("the start screen shows the event in its theme", async ({ page, request }) 
   await button(page, "Rose").click();
   await button(page, "Save").click();
   await expect(button(page, "Undo")).toHaveCount(0);
-  expect((await settings(request)).theme).toEqual({ color: "rose", mode: "dark" });
+  expect((await settings(request)).theme).toEqual({ ...PLAIN, color: "rose" });
 
   for (const [width, height] of [[1280, 800], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
@@ -469,6 +479,80 @@ test("a missing event image never blocks the start screen", async ({ page, reque
   await button(page, "Touch to start").click();
   await reviewing(page);
 });
+
+test("fonts, corners and text size reach the guests", async ({ page, request }) => {
+  const online: string[] = [];
+  page.on("request", (sent) => !/^(blob:|data:|http:\/\/localhost)/.test(sent.url()) && online.push(sent.url()));
+  await signIn(page);
+  await tab(page, "Theme").click();
+  await pick(page, "Heading font", "Great Vibes");
+  await pick(page, "Text font", "Lora");
+  await pick(page, "Corners", "None");
+  await pick(page, "Guest text size", "Extra large");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "test-results/screens/theme-fonts.png" });
+  await button(page, "Save").click();
+  await expect(button(page, "Undo")).toHaveCount(0);
+  expect((await settings(request)).theme).toEqual({
+    ...PLAIN, heading_font: "great-vibes", body_font: "lora", radius: "none", text_size: "extra-large",
+  });
+
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("style", /great-vibes/);
+  await button(page, "Touch to start").click();
+  await reviewing(page);
+  const style = (name: string) =>
+    page.getByText(name, { exact: true }).first().evaluate((element) => {
+      const { fontFamily, fontSize, borderRadius } = getComputedStyle(element);
+      return { fontFamily, fontSize, borderRadius };
+    });
+  const heading = await style("Pick a filter");
+  expect(heading.fontFamily).toMatch(/^"?Great Vibes/);
+  expect(heading.fontSize).toBe("39px"); // 30 x 1.3
+  const done = await style("Done");
+  expect(done.fontFamily).toMatch(/^"?Lora/);
+  expect(done.borderRadius).toBe("0px");
+  expect(await page.evaluate(() => [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family).join())).toMatch(/Great Vibes/);
+  expect(online).toEqual([]); // fonts come with the app, so the booth needs no internet
+});
+
+for (const [heading_font, body_font] of [
+  ["montserrat", "poppins"], // the widest
+  ["great-vibes", "playfair-display"],
+]) {
+  test(`everything fits with ${heading_font} in the largest size`, async ({ page, request }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const png = Buffer.from(await picture(page, 600, 900));
+    const { id } = await (await request.post(`${mine().camera}/event-images`, { data: png })).json();
+    const theme = { ...PLAIN, heading_font, body_font, radius: "large", text_size: "extra-large" };
+    const event = { title: "Wonderful ".repeat(6), details: "A long line of details ".repeat(8), image: id };
+    const data = { ...(await settings(request)), theme, event };
+    expect((await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
+    const shot = async (name: string) => {
+      await page.waitForTimeout(500);
+      await expectFits(page);
+      await page.screenshot({ path: `test-results/screens/large-${heading_font}-${name}.png` });
+    };
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("style", new RegExp(heading_font));
+    const label = button(page, "Touch to start").getByText("Touch to start");
+    await expect(label).toBeInViewport({ ratio: 1 });
+    await shot("start");
+    await button(page, "Touch to start").click();
+    await reviewing(page);
+    await shot("review");
+    await signIn(page);
+    for (const name of ["Camera", "Filters", "Event", "Theme"]) {
+      await tab(page, name).click();
+      if (name === "Camera") await button(page, "Brightness: brighter").click(); // shows Undo and Save
+      await shot(name.toLowerCase());
+    }
+    await tab(page, "Filters").click();
+    await button(page, "Add filter").click();
+    await expect(box(page, "Dark edges")).toBeInViewport({ ratio: 1 });
+    await shot("filter");
+  });
+}
 
 test("the longest event text still leaves room for the button", async ({ page, request }) => {
   await page.setViewportSize({ width: 1280, height: 800 });

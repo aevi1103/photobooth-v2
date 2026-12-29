@@ -83,10 +83,17 @@ class Event(BaseModel):
 
 
 class Theme(BaseModel):
-    """The colors themselves are in apps/web/app/themes.css."""
+    """What each choice looks like is in apps/web/lib/theme.ts and apps/web/app/themes.css."""
 
     color: Literal["default", "red", "rose", "pink", "violet", "blue", "teal", "emerald", "amber"] = "default"
     mode: Literal["dark", "light"] = "dark"
+    heading_font: Literal[
+        "figtree", "inter", "montserrat", "poppins", "nunito", "oswald", "bebas-neue", "playfair-display", "lora",
+        "cormorant-garamond", "dancing-script", "great-vibes", "pacifico",
+    ] = "figtree"
+    body_font: Literal["figtree", "inter", "montserrat", "poppins", "nunito", "playfair-display", "lora"] = "inter"
+    radius: Literal["none", "small", "medium", "large"] = "medium"
+    text_size: Literal["small", "medium", "large", "extra-large"] = "medium"
 
 
 class Settings(BaseModel):

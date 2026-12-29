@@ -125,6 +125,7 @@ export function Dashboard({ onSignedOut, onLeave }: { onSignedOut: () => void; o
   const [unreachable, setUnreachable] = useState(false);
   const [working, setWorking] = useState(false);
   const [tab, setTab] = useState("photos");
+  const wide = tab === "filters" || tab === "theme"; // these need the whole width
   const settings = useSettings(onSignedOut);
   const { draft, choices, load } = settings;
 
@@ -191,8 +192,8 @@ export function Dashboard({ onSignedOut, onLeave }: { onSignedOut: () => void; o
           Back to booth
         </Button>
       </header>
-      <div className={cn("grid min-h-0 gap-6", tab !== "filters" && "grid-cols-[minmax(20rem,1fr)_2.4fr]")}>
-        {tab !== "filters" && ( // the filter settings need the whole width
+      <div className={cn("grid min-h-0 gap-6", !wide && "grid-cols-[minmax(20rem,1fr)_2.4fr]")}>
+        {!wide && (
           <section className="flex min-h-0 flex-col gap-4 overflow-y-auto">
             <div className="aspect-3/2 w-full shrink-0">
               <Preview />
@@ -288,7 +289,7 @@ export function Dashboard({ onSignedOut, onLeave }: { onSignedOut: () => void; o
             )}
           </TabsContent>
           <TabsContent value="theme" className="min-h-0 overflow-y-auto">
-            {draft && <ThemePanel theme={draft.theme} onChange={(theme) => settings.edit({ ...draft, theme })} />}
+            {draft && <ThemePanel theme={draft.theme} event={draft.event} onChange={(theme) => settings.edit({ ...draft, theme })} />}
           </TabsContent>
         </Tabs>
       </div>
