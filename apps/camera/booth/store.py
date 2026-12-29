@@ -1,19 +1,34 @@
-"""Photo files on disk: <root>/photos/<id>/{photo.json,original.jpg,filtered.jpg}."""
+"""Originals on disk, <root>/photos/<id>/original.jpg; their records and compressed copies in the database.
+
+A filtered photo is on disk (filtered.jpg) only until its compressed copy is in the database.
+"""
 
 import io
 import json
 import logging
 import os
 import shutil
+import threading
 import uuid
-from dataclasses import asdict, dataclass, replace
+from dataclasses import astuple, dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
+import psycopg
 from PIL import Image
 
+from .compress import CompressError, compress_jpeg
+from .db import Database
+
 log = logging.getLogger(__name__)
+
+# In the order of the Photo fields.
+UPSERT = """
+INSERT INTO photos (id, created_at, state, kind, width, height, filter) VALUES (%s, %s, %s, %s, %s, %s, %s)
+ON CONFLICT (id) DO UPDATE SET
+    state = excluded.state, width = excluded.width, height = excluded.height, filter = excluded.filter
+"""
 
 
 @dataclass
@@ -56,36 +71,103 @@ def jpeg_size(data: bytes) -> tuple[int, int]:
         raise ValueError("not a complete JPEG") from error
 
 
+def is_photo_id(id: str) -> bool:
+    try:
+        return str(uuid.UUID(id)) == id
+    except ValueError:
+        return False
+
+
 class PhotoStore:
-    def __init__(self, root: Path, min_free_bytes: int = 2_000_000_000):
+    def __init__(self, root: Path, db: Database, min_free_bytes: int = 2_000_000_000):
         self.root = Path(root)
+        self.db = db
         self.min_free_bytes = min_free_bytes
+        self.database_ok = True
         self._folder = self.root / "photos"
         self._folder.mkdir(parents=True, exist_ok=True)
         self._photos: dict[str, Photo] = {}
-        for record in self._folder.glob("*/photo.json"):
-            self._load(record)
+        self._unsaved: set[str] = set()  # records that the database does not have yet
+        self._syncing = threading.Lock()
+        self._uncompressed: set[str] = set()  # photos whose newest version is not in the database yet
+        self._filtered_file = threading.Lock()  # held while filtered.jpg is replaced or removed
+        self._load()
 
-    def _load(self, record: Path) -> None:
-        try:
-            photo = Photo(**json.loads(record.read_text()))
-            self._photos[photo.id] = photo
+    def _load(self) -> None:
+        known = [
+            Photo(**{**row, "id": str(row["id"]), "created_at": row["created_at"].isoformat()})
+            for row in self.db.run("SELECT * FROM photos")
+        ]
+        ids = {photo.id for photo in known}
+        for photo in known + [found for folder in self._folder.iterdir() if (found := self._from_disk(folder, ids))]:
             original = self.original_path(photo.id)
-            if photo.state == "pending" and original.exists():
-                # Power was cut after the photo was written but before its record was.
-                self.save_original(photo.id, original.read_bytes())
-        except (OSError, ValueError, TypeError) as error:
-            log.warning("skipping unreadable photo record %s: %s", record, error)
+            if photo.state == "saved" and not original.exists():
+                log.warning("photo %s is in the database, but its file is gone", photo.id)
+                continue
+            self._photos[photo.id] = photo
+            try:
+                if photo.state == "pending" and original.exists():
+                    # Power was cut after the photo was written but before its record was.
+                    self.save_original(photo.id, original.read_bytes())
+                elif photo.id not in ids:
+                    self._record(photo)
+            except (OSError, ValueError) as error:
+                log.warning("skipping unreadable photo %s: %s", photo.id, error)
+        have_image = {str(row["photo_id"]) for row in self.db.run("SELECT photo_id FROM images")}
+        for photo in self._saved():
+            if photo.id not in have_image or self.filtered_path(photo.id).exists():
+                self._uncompressed.add(photo.id)
+
+    def _from_disk(self, folder: Path, known: set[str]) -> Photo | None:
+        """A photo the database never got: taken during an outage, or before there was a database (photo.json)."""
+        if folder.name in known or not is_photo_id(folder.name):
+            return None
+        try:
+            photo = Photo(**json.loads((folder / "photo.json").read_text()))
+            if photo.id == folder.name:
+                return photo
+        except (OSError, ValueError, TypeError):
+            pass
+        original = folder / "original.jpg"
+        if not original.exists():
+            return None
+        created = datetime.fromtimestamp(original.stat().st_mtime, UTC).isoformat()
+        return Photo(folder.name, created, "pending", "recovered")
 
     def _path(self, id: str, name: str) -> Path:
-        if str(uuid.UUID(id)) != id:
+        if not is_photo_id(id):
             raise ValueError("id must be a lowercase UUID")
         return self._folder / id / name
 
     def _record(self, photo: Photo) -> Photo:
-        write_durably(self._path(photo.id, "photo.json"), json.dumps(asdict(photo)).encode())
+        """Never fails: during a database outage the record waits here, and the photo itself is safe on disk."""
         self._photos[photo.id] = photo
+        waiting = bool(self._unsaved)
+        self._unsaved.add(photo.id)
+        if not waiting:  # otherwise the next sync() tries, so a guest does not wait for a broken database
+            self.sync()
         return photo
+
+    def sync(self) -> None:
+        """Send waiting records to the database, and notice whether it answers."""
+        with self._syncing:
+            try:
+                if not self._unsaved:
+                    self.db.run("SELECT 1")
+                for id in list(self._unsaved):
+                    self._unsaved.discard(id)  # first, so a change made meanwhile is sent again
+                    try:
+                        self.db.run(UPSERT, astuple(self._photos[id]))
+                    except psycopg.OperationalError:
+                        self._unsaved.add(id)
+                        raise
+                    except psycopg.Error as error:
+                        log.error("the database refused the record of photo %s: %s", id, error)
+                self.database_ok = True
+            except psycopg.OperationalError as error:
+                if self.database_ok:
+                    log.warning("the database is not answering: %s", error)
+                self.database_ok = False
 
     def begin(self, id: str, kind: str) -> Photo:
         self._path(id, "").mkdir(exist_ok=True)
@@ -95,15 +177,55 @@ class PhotoStore:
     def save_original(self, id: str, data: bytes) -> Photo:
         width, height = jpeg_size(data)
         write_durably(self.original_path(id), data)
-        return self._record(replace(self._photos[id], state="saved", width=width, height=height))
+        photo = self._record(replace(self._photos[id], state="saved", width=width, height=height))
+        self._uncompressed.add(id)
+        return photo
 
     def save_filtered(self, id: str, data: bytes, filter: str) -> Photo:
         photo = self._photos[id]
         if photo.state != "saved":
             raise KeyError(id)
         jpeg_size(data)
-        write_durably(self.filtered_path(id), data)
-        return self._record(replace(photo, filter=filter))
+        with self._filtered_file:
+            write_durably(self.filtered_path(id), data)
+        photo = self._record(replace(photo, filter=filter))
+        self._uncompressed.add(id)
+        return photo
+
+    def compress_waiting(self) -> None:
+        """Put compressed copies into the database. Slow, so it runs in the background."""
+        for id in list(self._uncompressed):
+            if id in self._unsaved:
+                continue  # its record goes first
+            self._uncompressed.discard(id)  # first, so a filter chosen meanwhile is compressed again
+            try:
+                self._compress(id)
+            except psycopg.OperationalError:
+                self._uncompressed.add(id)
+                return
+            except (OSError, CompressError, psycopg.Error) as error:
+                log.error("photo %s stays on disk only, compressing it failed: %s", id, error)
+
+    def _compress(self, id: str) -> None:
+        filtered = self.filtered_path(id)
+        with self._filtered_file:
+            version = filtered.stat().st_ino if filtered.exists() else None
+            data = (filtered if version else self.original_path(id)).read_bytes()
+        self.db.run(
+            "INSERT INTO images (photo_id, jpeg) VALUES (%s, %s) ON CONFLICT (photo_id) DO UPDATE SET jpeg = excluded.jpeg",
+            (id, compress_jpeg(data)),
+        )
+        with self._filtered_file:
+            if version and filtered.exists() and filtered.stat().st_ino == version:
+                filtered.unlink()
+
+    def image(self, id: str) -> bytes | None:
+        """The photo as the guest left it: the waiting file, or else the copy in the database."""
+        try:
+            return self.filtered_path(id).read_bytes()
+        except FileNotFoundError:
+            rows = self.db.run("SELECT jpeg FROM images WHERE photo_id = %s", (id,))
+            return bytes(rows[0]["jpeg"]) if rows else None
 
     def mark_lost(self, id: str) -> None:
         self._record(replace(self._photos[id], state="lost"))

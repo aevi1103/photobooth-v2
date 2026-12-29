@@ -6,6 +6,7 @@ export const booth = (index: number) => ({
   web: `http://localhost:${3010 + index}`,
   camera: `http://127.0.0.1:${8010 + index}`,
   data: `test-results/data-${index}`,
+  database: `postgresql://booth@127.0.0.1:5434/booth_${index}`, // started by scripts/with-test-db.sh
 });
 
 /** The booth that belongs to the worker running this test. */
@@ -26,7 +27,15 @@ export const settings = async (request: APIRequestContext) =>
 export const resetSettings = async (request: APIRequestContext) => {
   const exposure = { shutter: "1/125", aperture: "f/5.6", iso: "200" };
   const data = { exposure, brightness: 0, filters: [] };
-  expect((await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
+  // Refused while the previous test's photo is still being taken.
+  await expect.poll(async () => (await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
+};
+
+/** The photo as the guest left it. */
+export const filteredPhoto = async (request: APIRequestContext, id: string) => {
+  const response = await request.get(`${mine().camera}/photos/${id}/filtered`);
+  expect(response.status()).toBe(200);
+  return response.body();
 };
 
 export const photos = async (request: APIRequestContext) => (await request.get(`${mine().camera}/photos?limit=1`)).json();

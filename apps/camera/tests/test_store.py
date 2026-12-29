@@ -40,16 +40,19 @@ def test_rejects_other_image_formats(store):
 def test_power_loss_leftovers_are_not_listed(store, jpeg):
     store.begin(ID, "guest")
     (store.original_path(ID).parent / "original.jpg.tmp").write_bytes(jpeg[:100])
-    assert PhotoStore(store.root).recent(10) == []
+    assert PhotoStore(store.root, store.db).recent(10) == []
 
 
-def test_unreadable_record_does_not_break_the_list(store):
-    good, bad = str(uuid.uuid4()), str(uuid.uuid4())
-    for id in (good, bad):
-        store.begin(id, "guest")
-        store.save_original(id, small_jpeg())
-    (store.original_path(bad).parent / "photo.json").write_text("{")
-    assert [p.id for p in PhotoStore(store.root).recent(10)] == [good]
+def test_a_folder_that_is_not_a_photo_does_not_break_the_start(store):
+    (store.root / "photos" / "notes").mkdir()
+    (store.root / "photos" / ".DS_Store").write_text("")
+    damaged = store.root / "photos" / str(uuid.uuid4())
+    damaged.mkdir()
+    (damaged / "photo.json").write_text("{")
+    (damaged / "original.jpg").write_text("not a photo")
+    store.begin(ID, "guest")
+    store.save_original(ID, small_jpeg())
+    assert [p.id for p in PhotoStore(store.root, store.db).recent(10)] == [ID]
 
 
 @pytest.mark.parametrize("bad", ["../x", "", "a/b", "not-a-uuid"])
@@ -58,8 +61,8 @@ def test_rejects_bad_ids(store, bad):
         store.original_path(bad)
 
 
-def test_low_space(tmp_path):
-    assert PhotoStore(tmp_path, min_free_bytes=2**62).has_space() is False
+def test_low_space(tmp_path, db):
+    assert PhotoStore(tmp_path, db, min_free_bytes=2**62).has_space() is False
 
 
 def test_filtered_copy_leaves_the_original_alone(store):
@@ -94,5 +97,5 @@ def test_recent_is_newest_first_and_counts_saved_only(store):
 def test_power_loss_between_photo_and_record_keeps_the_photo(store):
     store.begin(ID, "guest")
     store.original_path(ID).write_bytes(small_jpeg())
-    photo = PhotoStore(store.root).get(ID)
+    photo = PhotoStore(store.root, store.db).get(ID)
     assert (photo.state, photo.width) == ("saved", 60)

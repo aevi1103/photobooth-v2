@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
-import { button, expectFits, mine, photos, resetSettings, reviewing, settings, simulate, status, test } from "./booth";
+import { button, expectFits, filteredPhoto, mine, photos, resetSettings, reviewing, settings, simulate, status, test } from "./booth";
 
 test.beforeEach(async ({ request }) => {
   await simulate(request, "ok");
@@ -123,7 +123,7 @@ const slide = (page: Page, name: string, times: number, key = "ArrowRight") =>
   });
 
 /** The average brightness of the middle of a saved photo. */
-const middle = (page: Page, id: string, version: string) =>
+const middle = (page: Page, jpeg: Buffer) =>
   page.evaluate(
     async (base64) => {
       const image = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${base64}`)).blob());
@@ -131,7 +131,7 @@ const middle = (page: Page, id: string, version: string) =>
       context.drawImage(image, image.width / 4, image.height / 8, 50, 50, 0, 0, 1, 1);
       return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
     },
-    readFileSync(`${mine().data}/photos/${id}/${version}.jpg`).toString("base64"),
+    jpeg.toString("base64"),
   );
 
 test("changes the camera settings, and Undo drops unsaved ones", async ({ page, request }) => {
@@ -145,7 +145,7 @@ test("changes the camera settings, and Undo drops unsaved ones", async ({ page, 
   await button(page, "Shutter: brighter").click();
   await button(page, "Brightness: brighter").click();
   await button(page, "Save").click();
-  await expect(button(page, "Save")).toHaveCount(0);
+  await expect(button(page, "Undo")).toHaveCount(0);
   expect(await settings(request)).toEqual({
     exposure: { shutter: "1/100", aperture: "f/6.4", iso: "250" },
     brightness: 10,
@@ -176,12 +176,12 @@ test("a new filter and the brightness reach the guest's saved photo", async ({ p
   await slide(page, "Blue", 4, "ArrowLeft");
   await slide(page, "Color", 1, "Home"); // no color
   await button(page, "Save").click();
-  await expect(button(page, "Save")).toHaveCount(0);
+  await expect(button(page, "Undo")).toHaveCount(0);
   expect((await settings(request)).filters).toMatchObject([{ name: "Party", red: 2, green: 0, blue: -4 }]);
   await tab(page, "Camera").click();
   for (let i = 0; i < 4; i++) await button(page, "Brightness: brighter").click();
   await button(page, "Save").click();
-  await expect(button(page, "Save")).toHaveCount(0);
+  await expect(button(page, "Undo")).toHaveCount(0);
   await button(page, "Back to booth").click();
 
   await button(page, "Touch to start").click();
@@ -191,8 +191,8 @@ test("a new filter and the brightness reach the guest's saved photo", async ({ p
   await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({ timeout: 15_000 });
   const [photo] = await photos(request);
   expect(photo.filter).toMatch(/^custom-/);
-  const before = await middle(page, photo.id, "original");
-  const after = await middle(page, photo.id, "filtered");
+  const before = await middle(page, readFileSync(`${mine().data}/photos/${photo.id}/original.jpg`));
+  const after = await middle(page, await filteredPhoto(request, photo.id));
   expect(Math.max(...after) - Math.min(...after)).toBeLessThanOrEqual(4);
   const luma = ([r, g, b]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
   expect(luma(after)).toBeGreaterThan(luma(before) * 1.15);
@@ -233,7 +233,7 @@ for (const [width, height] of [
     await expectFits(page);
     await page.screenshot({ path: `test-results/screens/filters-${width}.png` });
     await button(page, "Save").click();
-    await expect(button(page, "Save")).toHaveCount(0);
+    await expect(button(page, "Undo")).toHaveCount(0);
     await button(page, "Back to booth").click();
     await button(page, "Touch to start").click();
     await reviewing(page);

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID
 
+import psycopg
 from fastapi import FastAPI, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
@@ -16,6 +17,8 @@ from pydantic import BaseModel, ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .camera import SimulatedCamera
+from .compress import require_ffmpeg
+from .db import Database
 from .service import Booth, BoothError
 from .settings import CHOICES, Settings
 from .store import Photo, PhotoStore
@@ -29,6 +32,7 @@ STATUS_CODES = {
     "download_failed": 502,
     "offline": 503,
     "storage_low": 507,
+    "database": 503,
 }
 
 
@@ -100,26 +104,40 @@ def create_app(booth: Booth) -> FastAPI:
     def photos(limit: Annotated[int, Query(ge=1, le=100)] = 12) -> list[Photo]:
         return booth.store.recent(limit)
 
+    @app.exception_handler(psycopg.OperationalError)
+    def database_error(_, error: psycopg.OperationalError):
+        return problem(503, "database", "The database is not answering.")
+
     @app.get("/photos/{id}/thumbnail")
     def thumbnail(id: UUID):
-        filtered, original = booth.store.filtered_path(str(id)), booth.store.original_path(str(id))
-        path = filtered if filtered.exists() else original
-        if not path.exists():
+        original = booth.store.original_path(str(id))
+        if not original.exists():
             return problem(404, "not_found", NOT_FOUND)
+        try:
+            data = booth.store.image(str(id))
+        except psycopg.OperationalError:
+            data = None
         out = io.BytesIO()
-        with Image.open(path) as image:
+        with Image.open(io.BytesIO(data) if data else original) as image:
             image.draft("RGB", (480, 480))  # decodes at reduced size, which is much faster
             image.thumbnail((480, 480))
             image.convert("RGB").save(out, "JPEG", quality=80)
         return Response(out.getvalue(), media_type="image/jpeg")
 
-    @app.get("/photos/{id}/{version}")
-    def photo_file(id: UUID, version: Literal["original", "filtered"]):
-        store = booth.store
-        path = store.original_path(str(id)) if version == "original" else store.filtered_path(str(id))
+    @app.get("/photos/{id}/original")
+    def original(id: UUID):
+        path = booth.store.original_path(str(id))
         if not path.exists():
             return problem(404, "not_found", NOT_FOUND)
         return FileResponse(path, media_type="image/jpeg")
+
+    @app.get("/photos/{id}/filtered")
+    def filtered(id: UUID):
+        photo = booth.store.get(str(id))
+        data = booth.store.image(str(id)) if photo and photo.filter else None
+        if not data:
+            return problem(404, "not_found", NOT_FOUND)
+        return Response(data, media_type="image/jpeg")
 
     @app.put("/photos/{id}/filtered")
     async def save_filtered(id: UUID, filter: Annotated[str, Query(pattern="^([a-z]{1,20}|custom-[0-9a-f]{8})$")], request: Request):
@@ -146,6 +164,7 @@ def create_app(booth: Booth) -> FastAPI:
 
 
 def from_env() -> FastAPI:
+    require_ffmpeg()
     kind = os.environ.get("BOOTH_CAMERA", "fake")
     try:
         if kind == "fake":
@@ -156,6 +175,8 @@ def from_env() -> FastAPI:
             camera = GPhotoCamera()
         else:
             raise SystemExit(f"BOOTH_CAMERA must be fake or gphoto, not {kind!r}")
-        return create_app(Booth(camera, PhotoStore(Path(os.environ.get("BOOTH_DATA", "../../data")))))
+        db = Database(os.environ.get("DATABASE_URL", "postgresql://booth@127.0.0.1:5433/booth"))
+        db.prepare(wait_seconds=60)
+        return create_app(Booth(camera, PhotoStore(Path(os.environ.get("BOOTH_DATA", "../../data")), db)))
     except ValidationError as error:
         raise SystemExit(f"BOOTH_SHUTTER, BOOTH_APERTURE or BOOTH_ISO cannot be used: {error}") from error

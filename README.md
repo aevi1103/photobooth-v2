@@ -3,14 +3,15 @@
 Guests take a real flash photo with a Fujifilm X-T3, pick a filter and finish by themselves.
 
 - `apps/web`: guest and staff screens, filters (Next.js)
-- `apps/camera`: camera and photo files (Python)
+- `apps/camera`: camera, photo files and database records (Python)
+- PostgreSQL in Docker: compressed photos and their records, camera settings and custom filters
 
 ## Start with a simulated camera
 
 Needs Docker.
 
 ```bash
-cp .env.example .env    # then set STAFF_PIN
+cp .env.example .env    # then set STAFF_PIN and POSTGRES_PASSWORD
 docker compose up --build
 ```
 
@@ -18,7 +19,7 @@ Open http://localhost:3000 in Chrome and allow the camera. The live preview uses
 
 ## Start with the X-T3 on a Mac
 
-Docker on a Mac cannot reach USB devices, so the camera service runs outside Docker. It also needs [uv](https://docs.astral.sh/uv/) and pnpm.
+Docker on a Mac cannot reach USB devices, so the camera service runs outside Docker. It also needs [uv](https://docs.astral.sh/uv/), pnpm and ffmpeg (`brew install ffmpeg`).
 
 ```bash
 # Terminal 1. Keeps stopping macOS's own camera program (ptpcamerad) while it runs.
@@ -45,18 +46,33 @@ Hold the top right corner of the start screen for 3 seconds, then enter `STAFF_P
 - **Camera** tab: aperture, ISO, shutter (up to 1/250, the fastest that works with flash) and brightness. Brightness is added by the app to what guests see and save, never to the original
 - **Filters** tab: up to 8 custom filters, with a Fujifilm-style white balance shift (red, green, blue, -9 to +9), previewed on the newest photo. Guests see them after the built-in ones
 
-Changes reach guests after **Save**. They are kept in `data/settings.json`.
+Changes reach guests after **Save**. They are kept in the database.
 
 ## Photos
 
-Everything is in `data/`: the full-size original of every photo, and the filtered copy. Nothing is deleted automatically. Copy the folder after each event. Below 2 GB free, the booth stops taking photos.
+| Where | What |
+|---|---|
+| `data/photos/` | The untouched full-size original of every photo, as a backup |
+| Database | A compressed copy of every photo (up to 3600x2400, made with ffmpeg) with the guest's filter; time, type and filter; camera settings and custom filters |
+
+Nothing is deleted automatically. Below 2 GB free, the booth stops taking photos.
+
+Compressing runs in the background about a second after each photo. A filtered photo waits in `data/photos/` until its copy is in the database. If the database stops during an event, photos are still taken, and everything is added when it returns.
+
+After each event, copy `data/` and back up the database:
+
+```bash
+docker compose exec -T db pg_dump -U booth booth > booth-backup.sql
+```
+
+`docker compose down` keeps the database. **`docker compose down -v` deletes it**, with your settings and filters.
 
 ## Develop and test
 
 ```bash
 pnpm install
-pnpm dev      # both apps, simulated camera, PIN 1234
-pnpm test     # all tests, including the browser tests
+pnpm dev      # both apps, simulated camera, PIN 1234; needs .env and Docker
+pnpm test     # all tests, including the browser tests; needs Docker
 pnpm smoke    # the Docker setup; needs port 3000 free
 ```
 

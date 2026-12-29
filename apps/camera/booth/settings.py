@@ -1,13 +1,15 @@
-"""What staff can change from the app: exposure, brightness and custom filters. Kept in <root>/settings.json."""
+"""What staff can change from the app: exposure, brightness and custom filters. Kept in the database."""
 
 import logging
 import os
 from pathlib import Path
 from typing import Annotated, Literal
 
+import psycopg
+from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from .store import write_durably
+from .db import Database
 
 log = logging.getLogger(__name__)
 
@@ -71,16 +73,25 @@ class Settings(BaseModel):
 
 
 class SettingsStore:
-    def __init__(self, root: Path):
-        self._path = Path(root) / "settings.json"
+    def __init__(self, root: Path, db: Database):
+        self._old_file = Path(root) / "settings.json"  # used before there was a database
+        self._db = db
 
     def load(self) -> Settings:
-        if self._path.exists():
-            try:
-                return Settings.model_validate_json(self._path.read_bytes())
-            except (OSError, ValueError) as error:
-                log.error("using the default settings, %s cannot be read: %s", self._path, error)
+        rows = self._db.run("SELECT value FROM settings")
+        try:
+            if rows:
+                return Settings.model_validate(rows[0]["value"])
+            if self._old_file.exists():
+                settings = Settings.model_validate_json(self._old_file.read_bytes())
+                self.save(settings)
+                return settings
+        except (OSError, ValueError, psycopg.Error) as error:
+            log.error("using the default settings, the saved ones cannot be read: %s", error)
         return Settings()
 
     def save(self, settings: Settings) -> None:
-        write_durably(self._path, settings.model_dump_json(indent=2).encode())
+        self._db.run(
+            "INSERT INTO settings (value) VALUES (%s) ON CONFLICT (id) DO UPDATE SET value = excluded.value, updated_at = now()",
+            (Jsonb(settings.model_dump()),),
+        )

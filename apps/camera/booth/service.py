@@ -6,6 +6,8 @@ import uuid
 from datetime import UTC, datetime
 from typing import NoReturn
 
+import psycopg
+
 from .camera import Camera, CameraError, CameraInfo
 from .settings import Settings, SettingsStore
 from .store import Photo, PhotoStore, jpeg_size
@@ -13,6 +15,7 @@ from .store import Photo, PhotoStore, jpeg_size
 log = logging.getLogger(__name__)
 
 IDLE_SECONDS = 5
+COMPRESS_SECONDS = 1
 
 
 class BoothError(Exception):
@@ -25,12 +28,13 @@ class Booth:
     def __init__(self, camera: Camera, store: PhotoStore):
         self.camera = camera
         self.store = store
-        self._settings_store = SettingsStore(store.root)
+        self._settings_store = SettingsStore(store.root, store.db)
         self.settings = self._settings_store.load()
         self.camera.exposure = self.settings.exposure
         self._capturing = threading.Lock()  # one photo at a time; a second press is refused
         self._usb = threading.Lock()  # held for every camera call; a press waits for it
         self._stopping = threading.Event()
+        self._compressing: threading.Thread | None = None
         self._info: CameraInfo | None = None  # None while disconnected
         self._model = ""
         self._last_error: dict | None = None
@@ -41,19 +45,31 @@ class Booth:
 
     def start(self) -> None:
         threading.Thread(target=self._run, daemon=True, name="camera-check").start()
+        self._compressing = threading.Thread(target=self._compress, daemon=True, name="compress")
+        self._compressing.start()
 
     def stop(self) -> None:
         self._stopping.set()
+        if self._compressing:
+            self._compressing.join()
         with self._usb:
             self.camera.close()
 
     def _run(self) -> None:
         while not self._stopping.is_set():
             try:
+                self.store.sync()
                 self.idle_check()
             except Exception:
                 log.exception("camera check failed")
             self._stopping.wait(IDLE_SECONDS)
+
+    def _compress(self) -> None:
+        while not self._stopping.wait(COMPRESS_SECONDS):
+            try:
+                self.store.compress_waiting()
+            except Exception:
+                log.exception("compressing photos failed")
 
     def idle_check(self) -> None:
         """Reconnect after a drop and collect stranded photos. Never fires."""
@@ -123,8 +139,9 @@ class Booth:
                         self._info = self.camera.apply_exposure()
         except CameraError as error:
             self._disconnected(error)
-        except OSError as error:
-            self._fail("storage_low", f"The settings could not be written to disk: {error}")
+        except psycopg.Error as error:
+            log.warning("settings not saved: %s", error)
+            self._fail("database", "The database is not answering, so the settings were not saved.")
         finally:
             self._capturing.release()
         return self.settings
@@ -132,12 +149,15 @@ class Booth:
     def status(self) -> dict:
         """Uses only remembered values, so it answers at once during a capture."""
         info = self._info
+        warnings = list(info.warnings) if info else []
+        if not self.store.database_ok:
+            warnings.append("The database is not answering. Photos are still saved, but settings cannot be changed.")
         return {
             "connected": info is not None,
             "busy": self._capturing.locked(),
             "model": self._model,
             "battery": info.battery if info else None,
-            "warnings": info.warnings if info else [],
+            "warnings": warnings,
             "simulated": self.camera.simulated,
             "free_bytes": self.store.free_bytes(),
             "storage_low": not self.store.has_space(),

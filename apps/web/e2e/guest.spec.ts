@@ -1,6 +1,6 @@
-import { existsSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { expect } from "@playwright/test";
-import { button, expectFits, mine, photos, reviewing, simulate, status, test } from "./booth";
+import { button, expectFits, filteredPhoto, mine, photos, reviewing, simulate, status, test } from "./booth";
 
 test.beforeEach(async ({ request }) => {
   await simulate(request, "ok");
@@ -19,9 +19,9 @@ test("take a photo, choose Mono, and finish", async ({ page, request }) => {
   await expect(button(page, "Touch to start")).toBeVisible({ timeout: 7_000 });
   const [photo] = await photos(request);
   expect(photo).toMatchObject({ kind: "guest", filter: "mono", width: 6240 });
-  for (const name of ["original", "filtered"]) {
-    expect(existsSync(`${mine().data}/photos/${photo.id}/${name}.jpg`)).toBe(true);
-  }
+  expect((await filteredPhoto(request, photo.id)).length).toBeGreaterThan(10_000);
+  // Only the original stays on disk; the compressed copy moves into the database.
+  await expect.poll(() => readdirSync(`${mine().data}/photos/${photo.id}`), { timeout: 10_000 }).toEqual(["original.jpg"]);
 });
 
 test("one retake", async ({ page, request }) => {

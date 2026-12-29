@@ -3,9 +3,9 @@
   "private": true,
   "packageManager": "pnpm@11.3.0",
   "scripts": {
-    "dev": "turbo run dev",
+    "dev": "docker compose -f compose.yaml -f compose.mac-usb.yaml up --detach --wait db && turbo run dev",
     "build": "turbo run build",
-    "test": "turbo run test",
+    "test": "scripts/with-test-db.sh turbo run test",
     "lint": "turbo run lint",
     "smoke": "scripts/docker-smoke.sh",
     "camera:mac": "BOOTH_CAMERA=gphoto scripts/mac-camera.sh uv run --directory apps/camera --env-file ../../.env uvicorn --factory booth.api:from_env --host 127.0.0.1 --port 8000"

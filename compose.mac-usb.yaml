@@ -1,4 +1,4 @@
-# The web app in Docker, with the real camera on a Mac: Docker Desktop cannot reach USB devices.
+# The web app and database in Docker, with the real camera on a Mac: Docker Desktop cannot reach USB devices.
 # How to start it: README.md
 services:
   web:
@@ -7,3 +7,5 @@ services:
     depends_on: !reset {}
   camera:
     profiles: ["off"]
+  db:
+    ports: ["127.0.0.1:5433:5432"] # for the camera service, which runs outside Docker

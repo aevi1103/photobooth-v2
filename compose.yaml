@@ -1,4 +1,4 @@
-# Both apps with a simulated camera.
+# The booth with a simulated camera.
 name: photobooth
 services:
   web:
@@ -16,6 +16,28 @@ services:
     build: { context: ., dockerfile: apps/camera/Dockerfile }
     environment:
       BOOTH_CAMERA: fake
+      DATABASE_URL: postgresql://booth@db:5432/booth
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes: ["${BOOTH_DATA_DIR:-./data}:/data"]
     init: true
     stop_grace_period: 60s # a photo being saved is finished first
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Photo records and settings. The photo files are in ./data.
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: booth
+      POSTGRES_DB: booth
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+    volumes: ["postgres:/var/lib/postgresql"]
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "booth"] # not the socket: that answers too early
+      interval: 2s
+      start_period: 30s
+      retries: 5
+
+volumes:
+  postgres:

@@ -1,8 +1,10 @@
 import io
+import os
 
 import pytest
 from PIL import Image
 
+from booth.db import Database
 from booth.store import PhotoStore
 
 
@@ -13,6 +15,21 @@ def jpeg() -> bytes:
     return out.getvalue()
 
 
+@pytest.fixture(scope="session")
+def database():
+    # Started by scripts/with-test-db.sh.
+    database = Database(os.environ.get("TEST_DATABASE_URL", "postgresql://booth@127.0.0.1:5434/booth_test"))
+    database.prepare(wait_seconds=0)
+    yield database
+    database.close()
+
+
 @pytest.fixture
-def store(tmp_path) -> PhotoStore:
-    return PhotoStore(tmp_path, min_free_bytes=0)
+def db(database) -> Database:
+    database.run("TRUNCATE photos, images, settings")
+    return database
+
+
+@pytest.fixture
+def store(tmp_path, db) -> PhotoStore:
+    return PhotoStore(tmp_path, db, min_free_bytes=0)

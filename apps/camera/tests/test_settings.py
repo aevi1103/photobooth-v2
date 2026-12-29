@@ -111,26 +111,40 @@ def test_refuses_bad_settings(client, change):
 def test_filters_saved_before_white_balance_existed_still_load(store):
     old = {key: value for key, value in SOFT.items() if key not in ("red", "green", "blue")}
     (store.root / "settings.json").write_text(json.dumps({"filters": [old]}))
-    [loaded] = SettingsStore(store.root).load().filters
+    [loaded] = SettingsStore(store.root, store.db).load().filters
     assert (loaded.name, loaded.red, loaded.green, loaded.blue) == ("Soft", 0, 0, 0)
+
+
+def test_settings_file_from_before_the_database_is_imported_once(store):
+    file = store.root / "settings.json"
+    file.write_text(json.dumps({"brightness": 30}))
+    assert SettingsStore(store.root, store.db).load().brightness == 30
+    file.write_text(json.dumps({"brightness": 60}))
+    assert SettingsStore(store.root, store.db).load().brightness == 30
+
+
+def test_damaged_settings_in_the_database_never_stop_the_booth(store):
+    store.db.run("""INSERT INTO settings (value) VALUES ('{"brightness": 900}')""")
+    assert SettingsStore(store.root, store.db).load() == Settings()
 
 
 @pytest.mark.parametrize("damaged", ["{", '{"brightness": 900}'])
 def test_a_damaged_file_never_stops_the_booth(store, damaged):
     (store.root / "settings.json").write_text(damaged)
-    assert SettingsStore(store.root).load() == Settings()
+    assert SettingsStore(store.root, store.db).load() == Settings()
 
 
-def test_env_sets_the_first_exposure_until_staff_save(monkeypatch, tmp_path):
+def test_env_sets_the_first_exposure_until_staff_save(monkeypatch, tmp_path, db):
     monkeypatch.setenv("BOOTH_ISO", "400")
-    store = SettingsStore(tmp_path)
+    store = SettingsStore(tmp_path, db)
     assert store.load().exposure.iso == "400"
     store.save(Settings(exposure=Exposure(shutter="1/60", aperture="f/8", iso="800")))
     assert store.load().exposure.iso == "800"
-    assert json.loads((tmp_path / "settings.json").read_text())["exposure"]["iso"] == "800"
+    assert not (tmp_path / "settings.json").exists()
 
 
-def test_env_exposure_that_cannot_work_stops_the_start(monkeypatch, tmp_path):
+def test_env_exposure_that_cannot_work_stops_the_start(monkeypatch, tmp_path, db):
+    monkeypatch.setenv("DATABASE_URL", db.url)
     monkeypatch.setenv("BOOTH_DATA", str(tmp_path))
     monkeypatch.setenv("BOOTH_SHUTTER", "1/500")
     with pytest.raises(SystemExit, match="BOOTH_SHUTTER"):

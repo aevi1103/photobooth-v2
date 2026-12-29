@@ -82,7 +82,7 @@ def test_filtered_copy(client):
     assert client.get(url).status_code == 404
     data = small_jpeg()
     assert client.put(f"{url}?filter=mono", content=data).json()["filter"] == "mono"
-    assert client.get(url).content == data
+    assert Image.open(io.BytesIO(client.get(url).content)).size == (60, 40)
 
 
 def test_filtered_copy_errors(client):

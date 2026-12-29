@@ -1,0 +1,21 @@
+# A throwaway database for the tests. Started and removed by scripts/with-test-db.sh.
+name: photobooth-test
+services:
+  db:
+    image: postgres:18-alpine
+    environment: { POSTGRES_USER: booth, POSTGRES_DB: booth_test, POSTGRES_HOST_AUTH_METHOD: trust }
+    command: ["-c", "fsync=off"]
+    ports: ["127.0.0.1:5434:5432"]
+    tmpfs: [/var/lib/postgresql]
+    configs: [{ source: databases, target: /docker-entrypoint-initdb.d/databases.sql }]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "booth", "-d", "booth_test"] # not the socket: that answers too early
+      interval: 1s
+      retries: 30
+# One for each browser test worker.
+configs:
+  databases:
+    content: |
+      CREATE DATABASE booth_0;
+      CREATE DATABASE booth_1;
+      CREATE DATABASE booth_2;

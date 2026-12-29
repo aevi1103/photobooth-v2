@@ -6,6 +6,7 @@ dependencies = [
   "fastapi==0.170.1",
   "gphoto2==2.6.4",
   "pillow==13.0.0",
+  "psycopg[binary]==3.3.11",
   "uvicorn==0.58.0",
 ]
 

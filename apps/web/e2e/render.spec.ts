@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import ts from "typescript";
-import { mine, test } from "./booth";
+import { filteredPhoto, mine, test } from "./booth";
 
 /** Serves the real renderer to a blank page, so no test page ships with the app. */
 async function openRenderer(page: Page) {
@@ -67,7 +67,7 @@ test("a full-size photo stays large enough to print", async ({ page }) => {
   expect(result.height).toBeGreaterThanOrEqual(2400);
 });
 
-test("a 25 MB photo passes through the app unchanged", async ({ request }) => {
+test("a 25 MB photo is accepted, and the original stays unchanged", async ({ request }) => {
   const id = randomUUID();
   const origin = { origin: mine().web };
   expect((await request.post("/api/capture", { data: { id }, headers: origin })).status()).toBe(200);
@@ -76,8 +76,7 @@ test("a 25 MB photo passes through the app unchanged", async ({ request }) => {
   const large = Buffer.concat([original, Buffer.alloc(25_000_000 - original.length, 7)]);
   const saved = await request.put(`/api/photos/${id}/filtered?filter=mono`, { data: large, headers: origin });
   expect(saved.status()).toBe(200);
-  const stored = readFileSync(`${mine().data}/photos/${id}/filtered.jpg`);
+  expect((await filteredPhoto(request, id)).length).toBeGreaterThan(10_000);
   const sha = (data: Buffer) => createHash("sha256").update(data).digest("hex");
-  expect(sha(stored)).toBe(sha(large));
   expect(sha(original)).toBe(sha(readFileSync(`${mine().data}/photos/${id}/original.jpg`)));
 });
