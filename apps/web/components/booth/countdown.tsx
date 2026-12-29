@@ -4,7 +4,7 @@ import { useCallback, useEffect } from "react";
 import { beep } from "@/lib/beep";
 import { useSecondsLeft } from "@/lib/use-seconds-left";
 
-export function Countdown({ from, onDone }: { from: number; onDone: () => void }) {
+export function Countdown({ from, label, onDone }: { from: number; label?: string; onDone: () => void }) {
   const shoot = useCallback(() => {
     beep(1320, 0.5);
     onDone();
@@ -22,6 +22,9 @@ export function Countdown({ from, onDone }: { from: number; onDone: () => void }
       >
         {seconds}
       </p>
+      {label && (
+        <p className="absolute top-10 rounded-full bg-black/60 px-8 py-3 text-4xl font-bold text-white tabular-nums">{label}</p>
+      )}
     </div>
   );
 }

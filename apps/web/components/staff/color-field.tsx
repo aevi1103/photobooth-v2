@@ -4,17 +4,25 @@ import { useId, useState } from "react";
 import { HexColorPicker } from "react-colorful";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { COLORS, DEFAULT_COLORS, parseColor, type Theme } from "@/lib/theme";
+import { parseColor } from "@/lib/theme";
 import { cn } from "cn";
 
-type Props = { theme: Theme; chosen: string; onChange: (color: string) => void };
+type Props = {
+  /** #rrggbb, or "default" */
+  value: string;
+  /** What "default" looks like. Without it there is no such choice. */
+  fallback?: string;
+  quick: Record<string, string>;
+  chosen: string;
+  onChange: (color: string) => void;
+};
 
 /** Any color: by hand, from a few good ones, or typed. */
-export function ColorField({ theme, chosen, onChange }: Props) {
+export function ColorField({ value, fallback, quick, chosen, onChange }: Props) {
   const id = useId();
   const [typed, setTyped] = useState<string | null>(null); // null while nobody is typing
   const error = typed !== null && !parseColor(typed);
-  const color = theme.color === "default" ? DEFAULT_COLORS[theme.mode] : theme.color;
+  const color = value === "default" && fallback ? fallback : value;
   return (
     <div role="group" aria-label="Color" className="grid grid-cols-2 gap-3">
       {/* The side room keeps the round handle whole at the edges. */}
@@ -29,16 +37,18 @@ export function ColorField({ theme, chosen, onChange }: Props) {
       <div className="grid content-between">
         <ToggleGroup
           aria-label="Quick colors"
-          value={[theme.color]}
+          value={[value]}
           onValueChange={([next]) => next && onChange(next)}
           className="grid w-full grid-cols-4"
         >
-          <ToggleGroupItem value="default" variant="outline" className={cn("col-span-4 h-16 text-xl", chosen)}>
-            Default
-          </ToggleGroupItem>
-          {Object.entries(COLORS).map(([name, value]) => (
-            <ToggleGroupItem key={value} value={value} variant="outline" aria-label={name} className={cn("h-16 px-0", chosen)}>
-              <span aria-hidden className="size-9 rounded-full border" style={{ background: value }} />
+          {fallback && (
+            <ToggleGroupItem value="default" variant="outline" className={cn("col-span-4 h-16 text-xl", chosen)}>
+              Default
+            </ToggleGroupItem>
+          )}
+          {Object.entries(quick).map(([name, option]) => (
+            <ToggleGroupItem key={option} value={option} variant="outline" aria-label={name} className={cn("h-16 px-0", chosen)}>
+              <span aria-hidden className="size-9 rounded-full border" style={{ background: option }} />
             </ToggleGroupItem>
           ))}
         </ToggleGroup>

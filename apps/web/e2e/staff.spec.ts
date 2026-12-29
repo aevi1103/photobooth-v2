@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
-import { button, expectFits, filteredPhoto, mine, photos, resetSettings, reviewing, settings, simulate, status, test } from "./booth";
+import { button, enter, expectFits, filteredPhoto, mine, photos, resetSettings, reviewing, settings, signIn, simulate, status, test } from "./booth";
 
 test.beforeEach(async ({ request }) => {
   await simulate(request, "ok");
@@ -24,17 +24,6 @@ async function holdCorner(page: Page, ms: number) {
   await page.mouse.down();
   await page.waitForTimeout(ms);
   await page.mouse.up();
-}
-
-async function enter(page: Page, pin: string) {
-  for (const digit of pin) await button(page, digit).click();
-  await button(page, "Enter").click();
-}
-
-async function signIn(page: Page) {
-  await page.goto("/staff");
-  await enter(page, "2468");
-  await expect(page.getByRole("heading", { name: "Staff", exact: true })).toBeVisible();
 }
 
 test("only a long hold in the corner opens the PIN pad", async ({ page }) => {
@@ -159,6 +148,7 @@ test("changes the camera settings, and Undo drops unsaved ones", async ({ page, 
     exposure: { shutter: "1/100", aperture: "f/6.4", iso: "250" },
     brightness: 10,
     countdown: 3,
+    collage: { enabled: false, photos: 3, design: "plain", border: 3, color: "#ffffff" },
     filters: [],
     hidden: [],
     event: { title: "", details: "", image: null },
@@ -633,7 +623,7 @@ for (const [heading_font, body_font] of [
     await expect(page.getByRole("heading", { name: "Thank you!" })).toBeInViewport({ ratio: 1, timeout: 15_000 });
     await shot("done");
     await signIn(page);
-    for (const name of ["Camera", "Filters", "Event", "Theme"]) {
+    for (const name of ["Camera", "Filters", "Event", "Theme", "Collage"]) {
       await tab(page, name).click();
       if (name === "Camera") await button(page, "Brightness: brighter").click(); // shows Undo and Save
       await shot(name.toLowerCase());

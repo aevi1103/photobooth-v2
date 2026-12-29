@@ -1,0 +1,10 @@
+import { badRequest, callCamera, isPhotoId } from "@/lib/camera-client";
+import { guarded } from "@/lib/guard";
+import { isFilterId } from "@/lib/look";
+
+export const PUT = guarded(async (request, { params }: { params: Promise<{ id: string }> }) => {
+  const { id } = await params;
+  const filter = new URL(request.url).searchParams.get("filter") ?? "";
+  if (!isPhotoId(id) || !isFilterId(filter)) return badRequest();
+  return callCamera(`/collages/${id}?filter=${filter}`, { method: "PUT", body: request.body, duplex: "half" });
+});

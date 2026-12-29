@@ -138,3 +138,27 @@ def test_thumbnail_is_small_and_shows_the_chosen_look(client, store):
     filtered = client.get(f"/photos/{ID}/thumbnail")
     assert Image.open(io.BytesIO(filtered.content)).size == (60, 40)
     assert client.get(f"/photos/{uuid.uuid4()}/thumbnail").status_code == 404
+
+
+def test_a_collage_is_kept_like_a_photo(client, store):
+    capture(client)
+    collage = str(uuid.uuid4())
+    for _ in range(2):  # the web app may send it again
+        saved = client.put(f"/collages/{collage}?filter=mono", content=small_jpeg())
+        assert saved.status_code == 200
+    newest = client.get("/photos").json()[0]
+    assert (newest["id"], newest["kind"], newest["filter"], newest["width"]) == (collage, "collage", "mono", 60)
+    assert client.get(f"/photos/{collage}/original").content == small_jpeg()
+    assert client.get(f"/photos/{collage}/thumbnail").status_code == 200
+    assert store.db.run("SELECT kind FROM photos WHERE id = %s", (collage,)) == [{"kind": "collage"}]
+
+
+def test_a_collage_never_replaces_a_photo(client):
+    capture(client)
+    before = client.get(f"/photos/{ID}/original").content
+    assert client.put(f"/collages/{ID}?filter=none", content=small_jpeg()).status_code == 409
+    assert client.get(f"/photos/{ID}/original").content == before
+    other = str(uuid.uuid4())
+    assert client.put(f"/collages/{other}?filter=none", content=b"not a picture").status_code == 415
+    assert client.put(f"/collages/{other}?filter=../x", content=small_jpeg()).status_code == 422
+    assert len(client.get("/photos").json()) == 1

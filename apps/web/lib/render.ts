@@ -97,6 +97,12 @@ function createProgram(gl: WebGLRenderingContext) {
   return program;
 }
 
+export function toJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Could not save the photo."))), "image/jpeg", 0.92),
+  );
+}
+
 export function createRenderer(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext("webgl", { preserveDrawingBuffer: true, antialias: false, alpha: false });
   if (!gl) throw new Error("This browser cannot show photo filters (WebGL is off).");
@@ -156,11 +162,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       if (gl.getError() !== gl.NO_ERROR || gl.isContextLost()) throw new Error("Could not apply the photo filter.");
     },
-    toJpeg(): Promise<Blob> {
-      return new Promise((resolve, reject) =>
-        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Could not save the photo."))), "image/jpeg", 0.92),
-      );
-    },
+    toJpeg: () => toJpeg(canvas),
     /** Frees the graphics memory at once; browsers allow only a few of these at a time. */
     destroy() {
       gl.getExtension("WEBGL_lose_context")?.loseContext();

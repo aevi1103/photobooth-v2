@@ -51,6 +51,9 @@ Hold the top right corner of the start screen for 3 seconds, then enter `STAFF_P
 
 - **Event** tab: a title, details and an image (JPEG, PNG or WebP) for the start screen. With an image, the event covers the live picture until a guest touches the screen. Without one, the text goes over the live picture. The image is also on the thank you screen, which counts down 5 seconds to the next guest
 - **Theme** tab: dark or light, any main color (color picker, quick colors or a code like `#c70036`), corners, and for the guest screens the heading font, text font (Google Fonts) and text size. The fonts are downloaded when the app is built, so the booth needs no internet for them. Text on the main color turns black or white by itself, whichever is easier to read
+- **Collage** tab: guests get one photo, or a collage of 2 to 4 taken one after another with one touch. Choose the frame design (plain, rounded photos, inner line, film strip), color and border (0 to 8 mm)
+  - The result is one 4x6 inch print at 600 dpi with the same strip twice; cut it down the middle. The event title goes below the photos in the theme's heading font
+  - Touch a collage in the **Photos** tab to print or download it. For full-size strips choose 4x6 paper and borderless in the print window
 
 The staff screen closes after a minute without a touch or a key, and unsaved changes are dropped. Changes reach guests after **Save**. They are kept in the database.
 
@@ -58,8 +61,8 @@ The staff screen closes after a minute without a touch or a key, and unsaved cha
 
 | Where | What |
 |---|---|
-| `data/photos/` | The untouched full-size original of every photo, as a backup |
-| Database | A compressed copy of every photo (up to 3600x2400, made with ffmpeg) with the guest's filter; time, type and filter; camera and countdown settings, custom filters, the event with its image, and the theme |
+| `data/photos/` | The untouched full-size original of every photo, as a backup, and every collage |
+| Database | A compressed copy of every photo (up to 3600x2400, made with ffmpeg) with the guest's filter; time, type and filter; camera, countdown and collage settings, custom filters, the event with its image, and the theme |
 
 Nothing is deleted automatically. Below 2 GB free, the booth stops taking photos.
 

@@ -63,3 +63,14 @@ export async function expectFits(page: Page, minimum = 64) {
 
 export const reviewing = (page: Page) =>
   expect(page.getByRole("heading", { name: "Pick a filter" })).toBeVisible({ timeout: 15_000 });
+
+export async function enter(page: Page, pin: string) {
+  for (const digit of pin) await button(page, digit).click();
+  await button(page, "Enter").click();
+}
+
+export async function signIn(page: Page) {
+  await page.goto("/staff");
+  await enter(page, "2468");
+  await expect(page.getByRole("heading", { name: "Staff", exact: true })).toBeVisible();
+}

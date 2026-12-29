@@ -4,6 +4,8 @@ import { ArrowLeft, Camera, RefreshCw, TriangleAlert } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Preview } from "@/components/booth/preview";
 import { CameraPanel } from "@/components/staff/camera-panel";
+import { CollageDialog } from "@/components/staff/collage-dialog";
+import { CollagePanel } from "@/components/staff/collage-panel";
 import { EventPanel } from "@/components/staff/event-panel";
 import { FiltersPanel } from "@/components/staff/filters-panel";
 import { ThemePanel } from "@/components/staff/theme-panel";
@@ -27,7 +29,7 @@ type Status = {
   photo_count: number;
   last_error: { message: string; at: string } | null;
 };
-type Photo = { id: string; created_at: string; kind: "guest" | "staff" | "recovered"; filter: string | null };
+type Photo = { id: string; created_at: string; kind: "guest" | "staff" | "recovered" | "collage"; filter: string | null };
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
@@ -45,7 +47,8 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-function PhotoTile({ photo }: { photo: Photo }) {
+/** With collages on, guests' photos get no filtered copy of their own, so that is not worth a badge. */
+function PhotoTile({ photo, collages, onOpen }: { photo: Photo; collages: boolean; onOpen: () => void }) {
   return (
     <li className="relative min-h-0 overflow-hidden rounded-md bg-card">
       {/* The filter is in the address so the picture updates once a filtered copy is saved. */}
@@ -59,8 +62,17 @@ function PhotoTile({ photo }: { photo: Photo }) {
         <Badge variant="secondary">{time(photo.created_at)}</Badge>
         {photo.kind === "staff" && <Badge>Staff</Badge>}
         {photo.kind === "recovered" && <Badge>Recovered</Badge>}
-        {photo.kind === "guest" && !photo.filter && <Badge>No filtered copy</Badge>}
+        {photo.kind === "collage" && <Badge>Collage</Badge>}
+        {photo.kind === "guest" && !photo.filter && !collages && <Badge>No filtered copy</Badge>}
       </div>
+      {photo.kind === "collage" && (
+        <button
+          type="button"
+          aria-label={`Collage taken at ${time(photo.created_at)}`}
+          onClick={onOpen}
+          className="absolute inset-0 rounded-md outline-none focus-visible:ring-4 focus-visible:ring-ring focus-visible:ring-inset"
+        />
+      )}
     </li>
   );
 }
@@ -125,7 +137,8 @@ export function Dashboard({ onSignedOut, onLeave }: { onSignedOut: () => void; o
   const [unreachable, setUnreachable] = useState(false);
   const [working, setWorking] = useState(false);
   const [tab, setTab] = useState("photos");
-  const wide = tab === "filters" || tab === "theme"; // these need the whole width
+  const [opened, setOpened] = useState<string | null>(null);
+  const wide = tab === "filters" || tab === "theme" || tab === "collage"; // these need the whole width
   const settings = useSettings(onSignedOut);
   const { draft, choices, load } = settings;
 
@@ -168,6 +181,7 @@ export function Dashboard({ onSignedOut, onLeave }: { onSignedOut: () => void; o
     setWorking(false);
   }
 
+  const newest = photos.find((photo) => photo.kind !== "collage")?.id; // for the previews
   const connected = Boolean(status?.connected) && !unreachable;
   const problems = [
     unreachable && "The camera service is not answering.",
@@ -225,7 +239,7 @@ export function Dashboard({ onSignedOut, onLeave }: { onSignedOut: () => void; o
         <Tabs value={tab} onValueChange={setTab} className="min-h-0 min-w-0 gap-4">
           <div className="flex items-center gap-3">
             <TabsList className="mr-auto group-data-horizontal/tabs:h-[4.5rem]">
-              {["Photos", "Camera", "Filters", "Event", "Theme"].map((name) => (
+              {["Photos", "Camera", "Filters", "Event", "Theme", "Collage"].map((name) => (
                 <TabsTrigger key={name} value={name.toLowerCase()} className="px-3 text-xl 2xl:px-6">
                   {name}
                 </TabsTrigger>
@@ -256,20 +270,25 @@ export function Dashboard({ onSignedOut, onLeave }: { onSignedOut: () => void; o
           <TabsContent value="photos" className="min-h-0">
             <ul aria-label="Newest photos" className="grid h-full min-h-0 grid-cols-4 grid-rows-3 gap-3">
               {photos.map((photo) => (
-                <PhotoTile key={photo.id} photo={photo} />
+                <PhotoTile
+                  key={photo.id}
+                  photo={photo}
+                  collages={Boolean(draft?.collage.enabled)}
+                  onOpen={() => setOpened(photo.id)}
+                />
               ))}
             </ul>
           </TabsContent>
           <TabsContent value="camera" className="min-h-0 overflow-y-auto">
             {draft && choices && (
-              <CameraPanel settings={draft} choices={choices} photoId={photos[0]?.id} onChange={settings.edit} />
+              <CameraPanel settings={draft} choices={choices} photoId={newest} onChange={settings.edit} />
             )}
           </TabsContent>
           <TabsContent value="filters" className="min-h-0 overflow-y-auto">
             {draft && (
               <FiltersPanel
                 settings={draft}
-                photoId={photos[0]?.id}
+                photoId={newest}
                 saving={settings.saving}
                 error={settings.error}
                 onChange={settings.edit}
@@ -291,8 +310,20 @@ export function Dashboard({ onSignedOut, onLeave }: { onSignedOut: () => void; o
           <TabsContent value="theme" className="min-h-0 overflow-y-auto">
             {draft && <ThemePanel theme={draft.theme} event={draft.event} onChange={(theme) => settings.edit({ ...draft, theme })} />}
           </TabsContent>
+          <TabsContent value="collage" className="min-h-0 overflow-y-auto">
+            {draft && (
+              <CollagePanel
+                collage={draft.collage}
+                title={draft.event.title.trim()}
+                font={draft.theme.heading_font}
+                photoId={newest}
+                onChange={(collage) => settings.edit({ ...draft, collage })}
+              />
+            )}
+          </TabsContent>
         </Tabs>
       </div>
+      {opened && <CollageDialog id={opened} onClose={() => setOpened(null)} />}
     </main>
   );
 }

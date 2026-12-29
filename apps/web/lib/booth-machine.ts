@@ -1,19 +1,21 @@
+/** A guest gets `shots` photos, more than one for a collage. `taken` holds the ids of those that are done. */
+type Series = { taken: string[]; shots: number; retakeUsed: boolean };
 export type State =
   | { name: "start" }
-  | { name: "countdown"; id: string; attempt: 1 | 2; retakeUsed: boolean }
-  | { name: "capturing"; id: string; attempt: 1 | 2; retakeUsed: boolean }
-  | { name: "review"; id: string; filter: string; retakeUsed: boolean }
-  | { name: "saving"; id: string; filter: string }
+  | ({ name: "countdown" | "capturing"; id: string; attempt: 1 | 2 } & Series)
+  | { name: "review"; ids: string[]; filter: string; retakeUsed: boolean }
+  | { name: "saving"; ids: string[]; filter: string }
   | { name: "done" }
-  | { name: "failed"; retakeUsed: boolean }
+  | ({ name: "failed" } & Series)
   | { name: "host" };
 
 export type Event =
-  | { type: "START" | "RETAKE" | "TRY_AGAIN"; id: string }
+  | { type: "START"; id: string; shots: number }
+  | { type: "RETAKE" | "TRY_AGAIN"; id: string }
+  | { type: "CAPTURED"; nextId: string }
   | {
       type:
         | "COUNTDOWN_DONE"
-        | "CAPTURED"
         | "CAPTURE_FAILED"
         | "DONE"
         | "SAVED"
@@ -28,7 +30,9 @@ export type Event =
 export function reduce(state: State, event: Event): State {
   switch (state.name) {
     case "start":
-      if (event.type === "START") return { name: "countdown", id: event.id, attempt: 1, retakeUsed: false };
+      if (event.type === "START") {
+        return { name: "countdown", id: event.id, taken: [], shots: event.shots, attempt: 1, retakeUsed: false };
+      }
       if (event.type === "OFFLINE") return { name: "host" };
       return state;
     case "countdown":
@@ -36,16 +40,22 @@ export function reduce(state: State, event: Event): State {
       if (event.type === "OFFLINE") return { name: "host" };
       return state;
     case "capturing": {
-      const { id, attempt, retakeUsed } = state;
-      if (event.type === "CAPTURED") return { name: "review", id, filter: "none", retakeUsed };
-      if (event.type === "CAPTURE_FAILED") return attempt === 1 ? { name: "failed", retakeUsed } : { name: "host" };
+      const { id, attempt, taken, shots, retakeUsed } = state;
+      if (event.type === "CAPTURED") {
+        const ids = [...taken, id];
+        if (ids.length >= shots) return { name: "review", ids, filter: "none", retakeUsed };
+        return { name: "countdown", id: event.nextId, taken: ids, shots, attempt: 1, retakeUsed };
+      }
+      if (event.type === "CAPTURE_FAILED") {
+        return attempt === 1 ? { name: "failed", taken, shots, retakeUsed } : { name: "host" };
+      }
       return state;
     }
     case "review":
       if (event.type === "PICK") return { ...state, filter: event.filter };
-      if (event.type === "DONE" || event.type === "IDLE") return { name: "saving", id: state.id, filter: state.filter };
+      if (event.type === "DONE" || event.type === "IDLE") return { name: "saving", ids: state.ids, filter: state.filter };
       if (event.type === "RETAKE" && !state.retakeUsed) {
-        return { name: "countdown", id: event.id, attempt: 1, retakeUsed: true };
+        return { name: "countdown", id: event.id, taken: [], shots: state.ids.length, attempt: 1, retakeUsed: true };
       }
       return state;
     case "saving":
@@ -54,7 +64,7 @@ export function reduce(state: State, event: Event): State {
       return event.type === "DONE_TIMEOUT" ? { name: "start" } : state;
     case "failed":
       if (event.type === "TRY_AGAIN") {
-        return { name: "countdown", id: event.id, attempt: 2, retakeUsed: state.retakeUsed };
+        return { ...state, name: "countdown", id: event.id, attempt: 2 };
       }
       if (event.type === "IDLE") return { name: "start" };
       if (event.type === "OFFLINE") return { name: "host" };

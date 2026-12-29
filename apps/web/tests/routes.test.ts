@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import * as capture from "@/app/api/capture/route";
+import * as collages from "@/app/api/collages/[id]/route";
 import * as eventImage from "@/app/api/event-image/[id]/route";
 import * as health from "@/app/api/health/route";
 import * as filtered from "@/app/api/photos/[id]/filtered/route";
@@ -85,10 +86,11 @@ test("a photo can be saved with a custom filter", async () => {
   expect(String(camera.mock.calls[0][0])).toMatch(/filter=custom-0a1b2c3d$/);
 });
 
-test("guests get the look, countdown, event and theme, not the camera settings", async () => {
+test("guests get the look, countdown, collage, event and theme, not the camera settings", async () => {
   const shown = {
     brightness: 10,
     countdown: 5,
+    collage: { enabled: true, photos: 3 },
     filters: [],
     hidden: ["mono"],
     event: { title: "Ana & Ben", details: "", image: null },
@@ -117,6 +119,7 @@ test("other websites are refused on every route", async () => {
     capture.POST(send("POST", JSON.stringify({ id: ID }), evil)),
     original.GET(send("GET", undefined, evil), params(ID)),
     filtered.PUT(send("PUT", "x", evil), params(ID)),
+    collages.PUT(send("PUT", "x", evil), params(ID)),
     login.POST(send("POST", '{"pin":"2468"}', evil)),
     status.GET(send("GET", undefined, evil)),
     look.GET(send("GET", undefined, evil)),
@@ -124,7 +127,7 @@ test("other websites are refused on every route", async () => {
     eventImage.GET(send("GET", undefined, evil), params(ID)),
     addEventImage.POST(send("POST", "x", evil)),
   ]);
-  expect(responses.map((response) => response.status)).toEqual(Array(10).fill(403));
+  expect(responses.map((response) => response.status)).toEqual(Array(11).fill(403));
   expect(camera).not.toHaveBeenCalled();
 });
 
@@ -161,4 +164,14 @@ test("a wrong PIN is refused and then locked", async () => {
   expect(locked.status).toBe(429);
   expect(await locked.json()).toMatchObject({ retryAfter: 60 });
   expect((await login.POST(send("POST", "[]"))).status).toBe(400);
+});
+
+test("a collage needs a real id and filter", async () => {
+  const put = (id: string, filter: string) =>
+    collages.PUT(send("PUT", "x", {}, `http://localhost:3000/api?filter=${filter}`), params(id));
+  expect((await put("../status", "mono")).status).toBe(400);
+  expect((await put(ID, "nonsense")).status).toBe(400);
+  expect(camera).not.toHaveBeenCalled();
+  expect((await put(ID, "mono")).status).toBe(200);
+  expect(String(camera.mock.calls[0][0])).toBe(`http://camera.invalid/collages/${ID}?filter=mono`);
 });

@@ -5,13 +5,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { type BoothLook, findFilter, guestFilters, withBrightness } from "@/lib/look";
-import { createRenderer } from "@/lib/render";
+import type { GuestSettings } from "@/lib/booth-settings";
+import { drawCollage, loadTitleFont, PAPER } from "@/lib/collage";
+import type { Look } from "@/lib/filters";
+import { findFilter, guestFilters, withBrightness } from "@/lib/look";
+import { createRenderer, toJpeg } from "@/lib/render";
+import { cn } from "cn";
 
 type Props = {
-  id: string;
+  /** More than one makes a collage. */
+  ids: string[];
   filter: string;
-  look: BoothLook;
+  look: GuestSettings;
   saving: boolean;
   canRetake: boolean;
   onPick: (filter: string) => void;
@@ -20,30 +25,72 @@ type Props = {
   onSaved: () => void;
 };
 
-type Loaded = { image: ImageBitmap; renderer: ReturnType<typeof createRenderer> };
+/** What the guest sees and gets: one photo, or several on one print. */
+type Picture = { draw: (look: Look) => void; toJpeg: () => Promise<Blob>; destroy: () => void };
 
-async function load(id: string, canvas: HTMLCanvasElement): Promise<Loaded> {
+const COLLAGE_PHOTO_WIDTH = 1800; // enough for the largest place on a print, and quick to filter again
+
+async function loadPhoto(id: string, options?: ImageBitmapOptions) {
   const response = await fetch(`/api/photos/${id}/original`);
   if (!response.ok) throw new Error(`photo: ${response.status}`);
-  return { image: await createImageBitmap(await response.blob()), renderer: createRenderer(canvas) };
+  return createImageBitmap(await response.blob(), options);
 }
 
-async function save(id: string, filter: string, jpeg: Blob) {
+async function load(ids: string[], canvas: HTMLCanvasElement, { collage, event }: GuestSettings): Promise<Picture> {
+  if (ids.length === 1) {
+    const image = await loadPhoto(ids[0]);
+    const renderer = createRenderer(canvas);
+    return {
+      draw: (look) => renderer.draw(image, look),
+      toJpeg: renderer.toJpeg,
+      destroy() {
+        image.close();
+        renderer.destroy();
+      },
+    };
+  }
+  const images: ImageBitmap[] = [];
+  // One at a time: a full-size photo takes 100 MB while it is opened.
+  for (const id of ids) images.push(await loadPhoto(id, { resizeWidth: COLLAGE_PHOTO_WIDTH, resizeQuality: "high" }));
+  const font = await loadTitleFont(event.title);
+  const filtered = document.createElement("canvas");
+  const renderer = createRenderer(filtered);
+  Object.assign(canvas, PAPER);
+  const context = canvas.getContext("2d")!;
+  return {
+    draw(look) {
+      const photo = (index: number) => {
+        renderer.draw(images[index], look);
+        return filtered;
+      };
+      drawCollage(context, photo, collage, event.title, font);
+    },
+    toJpeg: () => toJpeg(canvas),
+    destroy() {
+      images.forEach((image) => image.close());
+      renderer.destroy();
+    },
+  };
+}
+
+async function save(path: string, jpeg: Blob) {
   for (let tries = 1; tries <= 3; tries++) {
     try {
-      const response = await fetch(`/api/photos/${id}/filtered?filter=${filter}`, { method: "PUT", body: jpeg });
+      const response = await fetch(path, { method: "PUT", body: jpeg });
       if (response.ok) return;
-      console.error(`save ${id}: ${response.status}`);
+      console.error(`save ${path}: ${response.status}`);
     } catch (error) {
-      console.error(`save ${id}:`, error);
+      console.error(`save ${path}:`, error);
     }
   }
 }
 
-export function Review({ id, filter, look, saving, canRetake, onPick, onRetake, onDone, onSaved }: Props) {
+export function Review({ ids, filter, look, saving, canRetake, onPick, onRetake, onDone, onSaved }: Props) {
   const frame = useRef<HTMLDivElement>(null);
-  const loading = useRef<Promise<Loaded>>(null);
-  const [photo, setPhoto] = useState<Loaded | "failed" | null>(null);
+  const loading = useRef<Promise<Picture>>(null);
+  const [photo, setPhoto] = useState<Picture | "failed" | null>(null);
+  const collage = ids.length > 1;
+  const [collageId] = useState(() => crypto.randomUUID());
   const picture = useMemo(() => withBrightness(findFilter(filter, look.filters), look.brightness), [filter, look]);
 
   useEffect(() => {
@@ -52,7 +99,7 @@ export function Review({ id, filter, look, saving, canRetake, onPick, onRetake, 
     canvas.className = "size-full object-contain";
     frame.current?.append(canvas);
     let left = false;
-    const promise = load(id, canvas);
+    const promise = load(ids, canvas, look);
     loading.current = promise;
     promise.then(
       (loaded) => !left && setPhoto(loaded),
@@ -65,17 +112,14 @@ export function Review({ id, filter, look, saving, canRetake, onPick, onRetake, 
       left = true;
       canvas.remove();
       promise.then(
-        ({ image, renderer }) => {
-          image.close();
-          renderer.destroy();
-        },
+        (loaded) => loaded.destroy(),
         () => {},
       );
     };
-  }, [id]);
+  }, [ids, look]);
 
   useEffect(() => {
-    if (photo && photo !== "failed") photo.renderer.draw(photo.image, picture);
+    if (photo && photo !== "failed") photo.draw(picture);
   }, [photo, picture]);
 
   useEffect(() => {
@@ -83,9 +127,10 @@ export function Review({ id, filter, look, saving, canRetake, onPick, onRetake, 
     let left = false;
     (async () => {
       try {
-        const { image, renderer } = await loading.current!;
-        renderer.draw(image, picture);
-        await save(id, filter, await renderer.toJpeg());
+        const loaded = await loading.current!;
+        loaded.draw(picture);
+        const path = collage ? `/api/collages/${collageId}` : `/api/photos/${ids[0]}/filtered`;
+        await save(`${path}?filter=${filter}`, await loaded.toJpeg());
       } catch (error) {
         console.error("save:", error);
       }
@@ -95,15 +140,21 @@ export function Review({ id, filter, look, saving, canRetake, onPick, onRetake, 
     return () => {
       left = true;
     };
-  }, [saving, id, filter, picture, onSaved]);
+  }, [saving, ids, collage, collageId, filter, picture, onSaved]);
 
   return (
-    <div className="absolute inset-0 grid grid-rows-[minmax(0,1fr)_auto] gap-6 bg-background p-6">
-      <div ref={frame} className="relative min-h-0">
+    // A collage is tall, so it gets the whole height and the filters go beside it.
+    <div
+      className={cn(
+        "absolute inset-0 grid gap-6 bg-background p-6",
+        collage ? "grid-cols-[auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]" : "grid-rows-[minmax(0,1fr)_auto]",
+      )}
+    >
+      <div ref={frame} className={cn("relative min-h-0", collage && "aspect-2/3 h-full")}>
         {photo === "failed" && (
           // The filters could not start: show the photo itself.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/api/photos/${id}/original`} alt="Your photo" className="absolute inset-0 size-full object-contain" />
+          <img src={`/api/photos/${ids[0]}/original`} alt="Your photo" className="absolute inset-0 size-full object-contain" />
         )}
         {(!photo || saving) && (
           <div className="absolute inset-0 grid place-items-center">
@@ -111,7 +162,7 @@ export function Review({ id, filter, look, saving, canRetake, onPick, onRetake, 
           </div>
         )}
       </div>
-      <div className="grid min-w-0 gap-3">
+      <div className={cn("grid min-w-0 gap-3", collage && "self-end")}>
         <div className="flex items-end justify-between gap-6">
           <h1 id="filters" className="font-heading text-3xl font-bold">
             Pick a filter

@@ -5,12 +5,12 @@ import { ColorField } from "@/components/staff/color-field";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { BoothEvent } from "@/lib/booth-settings";
-import { BODY_FONTS, fontFamily, FONTS, MODES, RADII, TEXT_SIZES, type Theme } from "@/lib/theme";
+import { BODY_FONTS, COLORS, DEFAULT_COLORS, fontFamily, FONTS, MODES, RADII, TEXT_SIZES, type Theme } from "@/lib/theme";
 import { cn } from "cn";
 
 const RADIUS_NAMES = names(RADII);
 const SIZE_NAMES = names(TEXT_SIZES);
-const chosen = "aria-pressed:border-foreground aria-pressed:ring-2 aria-pressed:ring-foreground";
+export const chosen = "aria-pressed:border-foreground aria-pressed:ring-2 aria-pressed:ring-foreground";
 
 type Props = { theme: Theme; event: BoothEvent; onChange: (theme: Theme) => void };
 
@@ -31,7 +31,13 @@ export function ThemePanel({ theme, event, onChange }: Props) {
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <ColorField theme={theme} chosen={chosen} onChange={(color) => change({ color })} />
+        <ColorField
+          value={theme.color}
+          fallback={DEFAULT_COLORS[theme.mode]}
+          quick={COLORS}
+          chosen={chosen}
+          onChange={(color) => change({ color })}
+        />
         <div className="grid grid-cols-2 gap-x-3 gap-y-2">
           <Choice
             name="Heading font"

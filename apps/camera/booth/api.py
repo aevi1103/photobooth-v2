@@ -51,6 +51,7 @@ def problem(status: int, code: str, message: str) -> JSONResponse:
 
 
 NOT_FOUND = "There is no such photo."
+FilterId = Annotated[str, Query(pattern="^([a-z]{1,20}|custom-[0-9a-f]{8})$")]
 
 
 async def read_limited(request: Request) -> bytes | None:
@@ -151,7 +152,7 @@ def create_app(booth: Booth) -> FastAPI:
         return Response(data, media_type="image/jpeg")
 
     @app.put("/photos/{id}/filtered")
-    async def save_filtered(id: UUID, filter: Annotated[str, Query(pattern="^([a-z]{1,20}|custom-[0-9a-f]{8})$")], request: Request):
+    async def save_filtered(id: UUID, filter: FilterId, request: Request):
         data = await read_limited(request)
         if data is None:
             return problem(413, "too_large", "The photo is larger than 30 MB.")
@@ -159,6 +160,18 @@ def create_app(booth: Booth) -> FastAPI:
             return await run_in_threadpool(booth.store.save_filtered, str(id), data, filter)
         except KeyError:
             return problem(404, "not_found", NOT_FOUND)
+        except ValueError:
+            return problem(415, "not_jpeg", "The file is not a complete JPEG.")
+
+    @app.put("/collages/{id}")
+    async def save_collage(id: UUID, filter: FilterId, request: Request):
+        data = await read_limited(request)
+        if data is None:
+            return problem(413, "too_large", "The collage is larger than 30 MB.")
+        try:
+            return await run_in_threadpool(booth.store.save_collage, str(id), data, filter)
+        except KeyError:
+            return problem(409, "not_collage", "This id belongs to a photo.")
         except ValueError:
             return problem(415, "not_jpeg", "The file is not a complete JPEG.")
 

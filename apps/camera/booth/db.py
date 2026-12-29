@@ -10,13 +10,13 @@ from psycopg.rows import dict_row
 
 log = logging.getLogger(__name__)
 
-# shortcut: created if missing, never altered. Add a migration tool with the first change to a table.
+# shortcut: created if missing, and every change must be safe to repeat. Add a migration tool once one is not.
 TABLES = """
 CREATE TABLE IF NOT EXISTS photos (
     id uuid PRIMARY KEY,
     created_at timestamptz NOT NULL,
     state text NOT NULL CHECK (state IN ('pending', 'saved', 'lost')),
-    kind text NOT NULL CHECK (kind IN ('guest', 'staff', 'recovered')),
+    kind text NOT NULL,
     width integer NOT NULL,
     height integer NOT NULL,
     filter text
@@ -34,6 +34,9 @@ CREATE TABLE IF NOT EXISTS event_images (
     id uuid PRIMARY KEY,
     webp bytea NOT NULL
 );
+-- Set again at every start, because older databases have it without 'collage'.
+ALTER TABLE photos DROP CONSTRAINT IF EXISTS photos_kind_check;
+ALTER TABLE photos ADD CONSTRAINT photos_kind_check CHECK (kind IN ('guest', 'staff', 'recovered', 'collage'));
 """
 
 

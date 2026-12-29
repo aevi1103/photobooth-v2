@@ -91,6 +91,8 @@ export const NEUTRAL: Omit<CustomFilter, "id" | "name"> = {
 
 export const isCustomId = (id: string) => /^custom-[0-9a-f]{8}$/.test(id);
 
+export const isFilterId = (id: string) => isCustomId(id) || FILTERS.some((known) => known.id === id);
+
 /** 50 is one stop of light. The 2.2 is because photo values are not linear. */
 const gain = (brightness: number) => {
   const k = 2 ** (brightness / 50 / 2.2);

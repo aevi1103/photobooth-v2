@@ -74,6 +74,16 @@ class CustomFilter(BaseModel):
     grain: Amount
 
 
+class Collage(BaseModel):
+    """Several photos on one print. What each design looks like is in apps/web/lib/collage.ts."""
+
+    enabled: bool = False
+    photos: Annotated[int, Field(ge=2, le=4)] = 3
+    design: Literal["plain", "rounded", "line", "film"] = "plain"
+    border: Annotated[int, Field(ge=0, le=8)] = 3  # millimeters
+    color: Annotated[str, StringConstraints(pattern="^#[0-9a-f]{6}$")] = "#ffffff"
+
+
 class Event(BaseModel):
     """Shown on the start screen."""
 
@@ -100,6 +110,7 @@ class Settings(BaseModel):
     exposure: Exposure = Field(default_factory=Exposure)
     brightness: Signed = 0
     countdown: Annotated[int, Field(ge=3, le=10)] = 3  # seconds before the photo
+    collage: Collage = Field(default_factory=Collage)
     filters: Annotated[list[CustomFilter], Field(max_length=20)] = []
     # Filters that guests do not get. The unfiltered photo ("none") cannot be hidden.
     hidden: Annotated[

@@ -1,10 +1,11 @@
 import { readdirSync } from "node:fs";
 import { expect } from "@playwright/test";
-import { button, expectFits, filteredPhoto, mine, photos, reviewing, simulate, status, test } from "./booth";
+import { button, expectFits, filteredPhoto, mine, photos, resetSettings, reviewing, simulate, status, test } from "./booth";
 
 test.beforeEach(async ({ request }) => {
   await simulate(request, "ok");
   await expect.poll(async () => (await status(request)).connected, { timeout: 10_000 }).toBe(true);
+  await resetSettings(request); // a test before this one may have left a collage on
 });
 
 test("take a photo, choose Mono, and finish", async ({ page, request }) => {

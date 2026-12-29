@@ -44,6 +44,7 @@ def test_defaults_and_choices(client):
     body = client.get("/settings").json()
     assert body["settings"] == {
         "exposure": {"shutter": "1/125", "aperture": "f/5.6", "iso": "200"}, "brightness": 0, "countdown": 3,
+        "collage": {"enabled": False, "photos": 3, "design": "plain", "border": 3, "color": "#ffffff"},
         "filters": [], "hidden": [],
         "event": {"title": "", "details": "", "image": None}, "theme": {
             "color": "default", "mode": "dark", "heading_font": "figtree", "body_font": "inter", "radius": "medium",
@@ -59,6 +60,7 @@ def test_defaults_and_choices(client):
 def test_settings_reach_the_camera_and_survive_a_restart(client, cam, store):
     new = {
         "exposure": {"shutter": "1/60", "aperture": "f/8", "iso": "800"}, "brightness": 25, "countdown": 10,
+        "collage": {"enabled": True, "photos": 4, "design": "film", "border": 8, "color": "#000000"},
         "filters": [SOFT], "hidden": ["mono", SOFT["id"]], "event": {"title": "Ana & Ben", "details": "June 5\nGarden", "image": None},
         "theme": {
             "color": "#c70036", "mode": "light", "heading_font": "great-vibes", "body_font": "lora", "radius": "none",
@@ -129,6 +131,11 @@ def test_exposure_cannot_change_during_a_photo(client, booth):
         {"event": {"details": "x" * 201}},
         {"event": {"image": "../status"}},
         {"countdown": 2},
+        {"collage": {"photos": 1}},
+        {"collage": {"photos": 5}},
+        {"collage": {"design": "baroque"}},
+        {"collage": {"border": 9}},
+        {"collage": {"color": "white"}},
         {"countdown": 11},
         {"countdown": 3.5},
         {"theme": {"color": "beige"}},

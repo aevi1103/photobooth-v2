@@ -36,7 +36,7 @@ class Photo:
     id: str
     created_at: str
     state: Literal["pending", "saved", "lost"]
-    kind: Literal["guest", "staff", "recovered"]
+    kind: Literal["guest", "staff", "recovered", "collage"]
     width: int = 0
     height: int = 0
     filter: str | None = None
@@ -189,6 +189,19 @@ class PhotoStore:
         with self._filtered_file:
             write_durably(self.filtered_path(id), data)
         photo = self._record(replace(photo, filter=filter))
+        self._uncompressed.add(id)
+        return photo
+
+    def save_collage(self, id: str, data: bytes, filter: str) -> Photo:
+        """Photos that the web app put on one print. Kept like a photo; sending it again changes nothing."""
+        known = self.get(id)
+        if known and known.kind != "collage":
+            raise KeyError(id)
+        width, height = jpeg_size(data)
+        self._path(id, "").mkdir(exist_ok=True)
+        sync_folder(self._folder)
+        write_durably(self.original_path(id), data)
+        photo = self._record(Photo(id, datetime.now(UTC).isoformat(), "saved", "collage", width, height, filter))
         self._uncompressed.add(id)
         return photo
 

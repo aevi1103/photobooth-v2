@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { CornerHold } from "@/components/staff/corner-hold";
 import { type Event, reduce, type State } from "@/lib/booth-machine";
+import { DEFAULT_COLLAGE } from "@/lib/collage";
 import type { GuestSettings } from "@/lib/booth-settings";
 import { applyTheme, DEFAULT_THEME } from "@/lib/theme";
 import { useIdle } from "@/lib/use-idle";
@@ -64,6 +65,7 @@ function useHealth(screen: State["name"], dispatch: (event: Event) => void) {
 const NOT_LOADED: GuestSettings = {
   brightness: 0,
   countdown: 3,
+  collage: DEFAULT_COLLAGE,
   filters: [],
   hidden: [],
   event: { title: "", details: "", image: null },
@@ -86,6 +88,8 @@ function useLook(screen: State["name"]) {
   return look;
 }
 
+const newId = () => crypto.randomUUID();
+
 export function Booth() {
   const [state, dispatch] = useReducer(reduce, { name: "start" });
   const requested = useRef("");
@@ -99,7 +103,7 @@ export function Booth() {
     if (!capturingId || requested.current === capturingId) return;
     requested.current = capturingId; // one request per press, even if React runs this twice
     fetch("/api/capture", { method: "POST", body: JSON.stringify({ id: capturingId }) }).then(
-      (response) => dispatch({ type: response.ok ? "CAPTURED" : "CAPTURE_FAILED" }),
+      (response) => dispatch(response.ok ? { type: "CAPTURED", nextId: newId() } : { type: "CAPTURE_FAILED" }),
       () => dispatch({ type: "CAPTURE_FAILED" }),
     );
   }, [capturingId]);
@@ -107,17 +111,23 @@ export function Booth() {
   const countdownDone = useCallback(() => dispatch({ type: "COUNTDOWN_DONE" }), []);
   const nextGuest = useCallback(() => dispatch({ type: "DONE_TIMEOUT" }), []);
   const saved = useCallback(() => dispatch({ type: "SAVED" }), []);
-  const newId = () => crypto.randomUUID();
+  const shots = look.collage.enabled ? look.collage.photos : 1;
 
   return (
     <main className="guest relative h-dvh overflow-hidden bg-black select-none">
       <Preview />
 
       {state.name === "start" && (
-        <StartScreen event={look.event} onStart={() => dispatch({ type: "START", id: newId() })} />
+        <StartScreen event={look.event} onStart={() => dispatch({ type: "START", id: newId(), shots })} />
       )}
 
-      {state.name === "countdown" && <Countdown from={look.countdown} onDone={countdownDone} />}
+      {state.name === "countdown" && (
+        <Countdown
+          from={look.countdown}
+          label={state.shots > 1 ? `Photo ${state.taken.length + 1} of ${state.shots}` : undefined}
+          onDone={countdownDone}
+        />
+      )}
 
       {state.name === "capturing" && (
         <div className="absolute inset-0 grid place-items-center">
@@ -127,8 +137,8 @@ export function Booth() {
 
       {(state.name === "review" || state.name === "saving") && (
         <Review
-          key={state.id}
-          id={state.id}
+          key={state.ids.join()}
+          ids={state.ids}
           filter={state.filter}
           look={look}
           saving={state.name === "saving"}

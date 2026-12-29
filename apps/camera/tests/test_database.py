@@ -115,3 +115,13 @@ def test_one_bad_record_does_not_hold_up_the_others(db, store):
     store.begin(good, "guest")
     store.sync()
     assert [row["id"] for row in rows(db)] == [good]
+
+
+def test_a_database_from_before_collages_accepts_them(db, store):
+    db.run(
+        "ALTER TABLE photos DROP CONSTRAINT photos_kind_check;"
+        " ALTER TABLE photos ADD CONSTRAINT photos_kind_check CHECK (kind IN ('guest', 'staff', 'recovered'))"
+    )
+    db.prepare(wait_seconds=0)
+    store.begin(ID, "collage")
+    assert rows(db)[0]["kind"] == "collage"
