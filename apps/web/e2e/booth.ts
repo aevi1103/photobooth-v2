@@ -143,3 +143,12 @@ export const picture = (page: Page, width: number, height: number) =>
     },
     [width, height],
   );
+
+export const guestPicture = (page: Page) => page.locator('canvas:not([aria-label="Live picture"])');
+
+export const livePicture = (page: Page) => page.getByRole("img", { name: "Live picture" });
+
+export const expectLivePicture = (page: Page) =>
+  expect
+    .poll(() => livePicture(page).evaluate((canvas: HTMLCanvasElement) => canvas.width))
+    .toBe(1024);

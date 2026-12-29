@@ -51,6 +51,8 @@
 - Decide "fired or not" from `shuttercounter` plus the camera's file list, read after the 2s cache expires. This applies to the "before" reading too: leave at least 2.5s after the previous reading, or a safe retry is refused
 - Expect an autofocus error about once in 25 to 50 shots. Retry by itself when nothing fired; the guest waits about 4s instead of 1s
 - Keep the `CameraFile` object alive while copying its data; otherwise the bytes are garbage
+- **Take the live preview over USB, not HDMI (changed 2026-12-29; the Cam Link is no longer used).** In photo mode the X-T3's HDMI picture has only about 450 lines of detail, whatever the menu settings; movie mode is sharp but refuses USB control. `capture_preview` gives 1024x768 (3:2 inside black bars) at 54-59 frames/s with `liveviewsize` `XGA` and `d173` `3`
+- During the USB preview the camera refuses every setting (-1 or -2). Open a new session first, about 0.5s. It gives no preview (-110) while a photo waits on the camera, so download and delete before starting it again
 - Ignore the EXIF flash field. It said yes for 2 much darker TTL photos, and no for all 99 manual-flash photos, which were clearly lit. Judge by brightness
 - Use manual flash: brightness stayed within 162-173 across 99 photos, against 40-122 in the TTL run. The test power overexposed close objects, so set power and aperture at the venue
 - `capturemode` reads "Self-timer" although no delay is active (`capturedelay` is 0), so do not warn on it; check `capturedelay`

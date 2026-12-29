@@ -21,6 +21,21 @@ def booth(cam, store):
     return Booth(cam, store)
 
 
+@pytest.fixture
+def running(booth):
+    booth.start()
+    wait_until(lambda: booth.status()["connected"])
+    yield booth
+    booth.stop()
+
+
+def wait_until(ready, seconds=5):
+    end = time.monotonic() + seconds
+    while not ready():
+        assert time.monotonic() < end, "waited too long"
+        time.sleep(0.01)
+
+
 def failure(booth, id=ID) -> str:
     with pytest.raises(BoothError) as error:
         booth.capture(id)
@@ -202,3 +217,65 @@ def test_shutter_fired_without_a_file_is_reported_as_lost(booth, cam, store, mon
     monkeypatch.setattr(cam, "fire", lambda: cam.fail("download_failed"))
     assert failure(booth) == "lost"
     assert store.get(ID).state == "lost"
+
+
+def frames(booth, count) -> list[bytes | None]:
+    number, found = booth.live.number, []
+    for _ in range(count):
+        number, frame = booth.live.next(number)
+        found.append(frame)
+    return found
+
+
+def test_the_live_picture_moves(running):
+    first, second = frames(running, 2)
+    assert first[:2] == b"\xff\xd8" and first != second
+
+
+def test_the_camera_gives_no_live_picture_while_nobody_watches(running, cam, monkeypatch):
+    frames(running, 1)
+    monkeypatch.setattr("booth.live.WATCHED_SECONDS", 0.1)
+    time.sleep(0.4)
+    number = running.live.number
+    time.sleep(0.3)
+    assert running.live.number == number
+
+
+def test_a_new_viewer_never_gets_an_old_picture(running, cam):
+    frames(running, 1)
+    cam.mode = "no_preview"
+    time.sleep(0.2)
+    assert frames(running, 1) == [None]
+
+
+def test_photos_and_checks_get_their_turn_during_the_live_picture(running, cam):
+    watching = threading.Event()
+
+    def watch():
+        while not watching.is_set():
+            frames(running, 5)
+
+    viewers = [threading.Thread(target=watch) for _ in range(2)]
+    for viewer in viewers:
+        viewer.start()
+    try:
+        frames(running, 2)
+        started = time.monotonic()
+        assert running.capture(ID).state == "saved"
+        assert time.monotonic() - started < 2
+        cam.press_shutter_button()
+        running.idle_check()
+        assert cam.files == {}
+        assert running.store.count() == 2
+        assert frames(running, 1) != [None]
+    finally:
+        watching.set()
+        for viewer in viewers:
+            viewer.join()
+
+
+def test_photos_still_work_without_the_live_picture(running, cam):
+    cam.mode = "no_preview"
+    assert frames(running, 1) == [None]
+    assert running.status()["connected"]
+    assert running.capture(ID).state == "saved"

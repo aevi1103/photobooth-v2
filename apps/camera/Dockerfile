@@ -12,4 +12,4 @@ USER booth
 ENV BOOTH_DATA=/data
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --start-interval=1s \
   CMD ["python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/status', timeout=4)"]
-CMD ["uvicorn", "--factory", "booth.api:from_env", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+CMD ["uvicorn", "--factory", "booth.api:from_env", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--timeout-graceful-shutdown", "3"]

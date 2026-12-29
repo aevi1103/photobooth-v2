@@ -5,6 +5,8 @@ import {
   enter,
   expectFits,
   filteredPhoto,
+  guestPicture,
+  livePicture,
   mine,
   openBooth,
   photos,
@@ -528,7 +530,7 @@ test("the start screen shows the event in its theme", async ({ page, request }) 
   // Without an image, the live picture stays.
   await page.goto("/");
   await expect(page.getByText("Ana & Ben")).toBeVisible();
-  await expect(page.locator("video")).toBeInViewport();
+  await expect(livePicture(page)).toBeInViewport();
   await page.waitForTimeout(500);
   await expectFits(page);
   await page.screenshot({ path: "test-results/screens/event-text.png" });
@@ -868,7 +870,7 @@ for (const [width, height] of [
     await page.waitForTimeout(800);
     await expectFits(page);
     await expect(button(page, "Original")).toBeInViewport({ ratio: 1 });
-    const photo = (await page.locator("canvas").boundingBox())!;
+    const photo = (await guestPicture(page).boundingBox())!;
     expect(photo.height).toBeGreaterThan(height / 2); // the filters leave room for the photo
     await page.screenshot({ path: `test-results/screens/review-custom-${width}.png` });
     const longest = button(page, "Vintage Kodachrome");

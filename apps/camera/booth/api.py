@@ -11,7 +11,7 @@ import psycopg
 from fastapi import FastAPI, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from PIL import Image
 from pydantic import BaseModel, ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -30,6 +30,7 @@ STATUS_CODES = {
     "raw_mode": 409,
     "lost": 410,
     "not_fired": 502,
+    "no_preview": 502,
     "download_failed": 502,
     "offline": 503,
     "storage_low": 507,
@@ -94,6 +95,18 @@ def create_app(booth: Booth) -> FastAPI:
     @app.get("/status")
     def status() -> dict:
         return booth.status()
+
+    @app.get("/preview")
+    async def preview() -> StreamingResponse:
+        """The live picture without an end: each JPEG after its length in 4 bytes. Length 0: none for a second."""
+
+        async def frames():
+            number = booth.live.number
+            while True:
+                number, frame = await run_in_threadpool(booth.live.next, number)
+                yield len(frame or b"").to_bytes(4) + (frame or b"")
+
+        return StreamingResponse(frames(), media_type="application/octet-stream")
 
     @app.post("/capture")
     def capture(request: CaptureRequest) -> Photo:

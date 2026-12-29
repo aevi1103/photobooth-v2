@@ -1,10 +1,14 @@
 import { readdirSync } from "node:fs";
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import {
   button,
   expectFits,
+  expectLivePicture,
   filteredPhoto,
+  guestPicture,
+  livePicture,
   mine,
+  openBooth,
   photos,
   ready,
   reviewing,
@@ -78,7 +82,7 @@ test("a guest who walks away leaves nothing on the screen", async ({ page, reque
   await page.goto("/");
   await button(page, "Touch to start").click();
   await reviewing(page);
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(guestPicture(page)).toBeVisible();
   await page.clock.runFor(40_000);
   await button(page, "Warm").click(); // a touch starts the wait again
   await page.clock.runFor(40_000);
@@ -87,35 +91,35 @@ test("a guest who walks away leaves nothing on the screen", async ({ page, reque
   await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({ timeout: 15_000 });
   await page.clock.runFor(5_500);
   await expect(button(page, "Touch to start")).toBeVisible();
-  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(guestPicture(page)).toHaveCount(0);
   expect((await photos(request))[0].filter).toBe("warm");
 });
 
-test("photos still work without the preview, and the preview returns", async ({ page }) => {
-  await page.addInitScript(() => {
-    const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-    const flags = window as unknown as { unplugged?: boolean };
-    navigator.mediaDevices.getUserMedia = (options) =>
-      flags.unplugged
-        ? Promise.reject(new DOMException("unplugged", "NotFoundError"))
-        : real(options);
-  });
-  await page.goto("/");
-  const video = page.locator("video");
-  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.videoWidth)).toBeGreaterThan(0);
-  await video.evaluate((element: HTMLVideoElement) => {
-    (window as unknown as { unplugged?: boolean }).unplugged = true;
-    const [track] = (element.srcObject as MediaStream).getTracks();
-    track.stop();
-    track.dispatchEvent(new globalThis.Event("ended"));
-  });
-  await expect(page.getByText("Preview unavailable")).toBeVisible();
+const look = (page: Page) =>
+  livePicture(page).evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+
+test("the live picture moves and fills its place without black bars", async ({ page }) => {
+  await openBooth(page);
+  await expectLivePicture(page);
+  const first = await look(page);
+  await expect.poll(() => look(page)).not.toBe(first);
+  const { width, height } = (await livePicture(page).boundingBox())!;
+  expect(width / height).toBeCloseTo(3 / 2, 2);
+  await page.screenshot({ path: "test-results/screens/live-picture.png" });
+});
+
+test("photos still work without the preview, and the preview returns", async ({
+  page,
+  request,
+}) => {
+  await openBooth(page);
+  await expectLivePicture(page);
+  await simulate(request, "no_preview");
+  await expect(page.getByText("Preview unavailable")).toBeVisible({ timeout: 8_000 });
   await button(page, "Touch to start").click();
   await reviewing(page);
   await button(page, "Done").click();
-  await page.evaluate(() => {
-    (window as unknown as { unplugged?: boolean }).unplugged = false;
-  });
+  await simulate(request, "ok");
   await expect(button(page, "Touch to start")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Preview unavailable")).toBeHidden({ timeout: 8_000 });
 });
@@ -150,15 +154,13 @@ for (const [width, height] of [
     await page.goto("/");
     const shot = (name: string) =>
       page.screenshot({ path: `test-results/screens/${name}-${width}.png` });
-    await expect
-      .poll(() => page.locator("video").evaluate((v: HTMLVideoElement) => v.videoWidth))
-      .toBeGreaterThan(0);
+    await expectLivePicture(page);
     await expectFits(page);
     await shot("start");
     await button(page, "Touch to start").click();
     await page.waitForTimeout(500);
     await shot("countdown");
-    await expect(page.locator("canvas")).toBeVisible({ timeout: 15_000 });
+    await expect(guestPicture(page)).toBeVisible({ timeout: 15_000 });
     await expectFits(page);
     await shot("review");
     await button(page, "Done").click();

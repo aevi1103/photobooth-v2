@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import {
   button,
   expectFits,
+  guestPicture,
   mine,
   openBooth,
   photos,
@@ -73,7 +74,7 @@ test("staff set up a collage, a guest takes it, and staff print it", async ({ pa
   for (const number of [1, 2, 3])
     await expect(page.getByText(`Photo ${number} of 3`)).toBeVisible({ timeout: 15_000 });
   await reviewing(page);
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(guestPicture(page)).toBeVisible();
   expect((await status(request)).photo_count).toBe(before + 3);
   await button(page, "Mono").click();
   await page.waitForTimeout(1_000);

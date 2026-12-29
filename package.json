@@ -9,7 +9,7 @@
     "coverage": "scripts/with-test-db.sh turbo run coverage",
     "lint": "turbo run lint",
     "smoke": "scripts/docker-smoke.sh",
-    "camera:mac": "BOOTH_CAMERA=gphoto scripts/mac-camera.sh uv run --directory apps/camera --env-file ../../.env uvicorn --factory booth.api:from_env --host 127.0.0.1 --port 8000"
+    "camera:mac": "BOOTH_CAMERA=gphoto scripts/mac-camera.sh uv run --directory apps/camera --env-file ../../.env uvicorn --factory booth.api:from_env --host 127.0.0.1 --port 8000 --timeout-graceful-shutdown 3"
   },
   "devDependencies": {
     "turbo": "2.11.18"

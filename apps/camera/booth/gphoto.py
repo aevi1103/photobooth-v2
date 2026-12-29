@@ -24,6 +24,7 @@ class GPhotoCamera:
         self._camera: gp.Camera | None = None
         self._warnings: list[str] = []
         self._counter_read_at = float("-inf")
+        self._previewing = False
         self.exposure = Exposure()
 
     def connect(self) -> CameraInfo:
@@ -35,13 +36,16 @@ class GPhotoCamera:
         return self.apply_exposure()
 
     def apply_exposure(self) -> CameraInfo:
+        self._end_preview()
         # While tethered the camera ignores its dials, so exposure has to come from here.
         settings = {
             "shutterspeed": self.exposure.shutter,
             "f-number": self.exposure.aperture,
             "iso": self.exposure.iso,
             "imagesize": "6240x4160",
-            "d359": "3",  # exposure preview off; otherwise the HDMI preview is nearly black
+            "d359": "3",  # exposure preview off; otherwise the live picture is nearly black
+            "liveviewsize": "XGA",  # 1024x768
+            "d173": "3",  # a quarter of the bytes of "1", and just as sharp
         }
         for name, value in settings.items():
             try:
@@ -65,6 +69,16 @@ class GPhotoCamera:
         model = self._call(lambda camera: camera.get_abilities().model)
         return CameraInfo(model, int(battery[0]) if battery else None, self._warnings)
 
+    def preview(self) -> bytes:
+        if self._camera is None:
+            raise CameraError("offline")
+        try:
+            self._previewing = True
+            file = self._camera.capture_preview()  # must outlive the copy below
+            return bytes(memoryview(file.get_data_and_size()))
+        except gp.GPhoto2Error as error:
+            raise CameraError("no_preview", str(error)) from error
+
     def fire(self) -> str:
         """Fire once. Tries again only when the camera itself shows that no photo was taken.
 
@@ -80,6 +94,7 @@ class GPhotoCamera:
                 return f"{path.folder}/{path.name}"
             except gp.GPhoto2Error as error:
                 log.warning("capture attempt %s failed: %s", attempt, error)
+            self._end_preview()
             self._release_shutter()
             time.sleep(CACHE_SECONDS)
             counter_now, files_now = self._evidence()
@@ -117,11 +132,18 @@ class GPhotoCamera:
 
     def close(self) -> None:
         camera, self._camera = self._camera, None
+        self._previewing = False
         if camera:
             try:
                 camera.exit()
             except gp.GPhoto2Error as error:
                 log.debug("disconnect reported %s", error)  # normal for the X-T3 after a capture
+
+    def _end_preview(self) -> None:
+        """The X-T3 refuses every setting during its live picture. A new session ends it, in about half a second."""
+        if self._previewing:
+            self.close()
+            self._camera = self._open()
 
     def _open(self) -> gp.Camera:
         for _ in range(10):  # macOS may hold the camera for a moment

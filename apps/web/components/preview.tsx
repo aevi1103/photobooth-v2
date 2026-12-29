@@ -7,17 +7,16 @@ import { useMountEffect } from "@/hooks/use-mount-effect";
 import { showLivePicture } from "@/lib/live-picture";
 
 export function Preview() {
-  const video = useRef<HTMLVideoElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
   const [available, setAvailable] = useState(true);
-  useMountEffect(() => showLivePicture(video.current!, setAvailable));
+  useMountEffect(() => showLivePicture(canvas.current!, setAvailable));
 
   return (
     <div className="relative mx-auto aspect-3/2 h-full max-w-full overflow-hidden bg-card">
-      <video
-        ref={video}
-        autoPlay
-        muted
-        playsInline
+      <canvas
+        ref={canvas}
+        role="img"
+        aria-label="Live picture"
         className="size-full -scale-x-100 object-cover"
       />
       {!available && (

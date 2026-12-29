@@ -15,7 +15,7 @@ cp .env.example .env    # then set STAFF_PIN and POSTGRES_PASSWORD
 docker compose up --build
 ```
 
-Open http://localhost:3000 in Chrome and allow the camera. The live preview uses the Cam Link or a webcam.
+Open http://localhost:3000 in Chrome. The live preview and the photos both come from the camera over USB; no HDMI cable or capture card is needed. The preview pauses for about a second while a photo is taken.
 
 ## Start with the X-T3 on a Mac
 

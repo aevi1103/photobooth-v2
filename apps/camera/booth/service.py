@@ -9,6 +9,7 @@ from typing import NoReturn
 import psycopg
 
 from .camera import Camera, CameraError, CameraInfo
+from .live import LivePicture
 from .settings import Settings, SettingsStore
 from .store import Photo, PhotoStore, jpeg_size
 
@@ -34,6 +35,7 @@ class Booth:
         self._capturing = threading.Lock()  # one photo at a time; a second press is refused
         self._usb = threading.Lock()  # held for every camera call; a press waits for it
         self._stopping = threading.Event()
+        self.live = LivePicture(self._take_preview)
         self._compressing: threading.Thread | None = None
         self._info: CameraInfo | None = None  # None while disconnected
         self._model = ""
@@ -45,6 +47,7 @@ class Booth:
 
     def start(self) -> None:
         threading.Thread(target=self._run, daemon=True, name="camera-check").start()
+        threading.Thread(target=self.live.run, args=(self._stopping,), daemon=True, name="live-picture").start()
         self._compressing = threading.Thread(target=self._compress, daemon=True, name="compress")
         self._compressing.start()
 
@@ -73,7 +76,7 @@ class Booth:
 
     def idle_check(self) -> None:
         """Reconnect after a drop and collect stranded photos. Never fires."""
-        if self._capturing.locked() or not self._usb.acquire(blocking=False):
+        if self._capturing.locked() or not self._usb.acquire(timeout=1):
             return
         try:
             if self._stopping.is_set():
@@ -89,6 +92,14 @@ class Booth:
             self._note("storage_low", f"The photo could not be written to disk: {error}")
         finally:
             self._usb.release()
+
+    def _take_preview(self) -> bytes | None:
+        if self._capturing.locked() or self._info is None:
+            return None
+        with self._usb:
+            if self._stopping.is_set() or self._info is None:
+                return None
+            return self.camera.preview()
 
     # --- commands ---
 

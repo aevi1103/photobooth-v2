@@ -49,7 +49,7 @@ class FakeXT3:
         self.config = {
             "imageformat": "JPEG Fine", "imagesize": "6240x3512", "shutterspeed": "1/8", "f-number": "f/2.8",
             "iso": "1600", "d359": "1", "d208": "772", "d36b": "85,0,0", "capturedelay": "0",
-            "shuttercounter": "100", "opcode": "",
+            "shuttercounter": "100", "opcode": "", "liveviewsize": "VGA", "d173": "1",
         }  # fmt: skip
         self.refused = set()
         self.writes = []
@@ -57,11 +57,13 @@ class FakeXT3:
         self.captures = []
         self.capture_calls = 0
         self.init_errors = []
+        self.live = False
         self.errors = []  # raised by the next reads of the storage list
 
     def init(self):
         if self.init_errors:
             raise gp.GPhoto2Error(self.init_errors.pop(0))
+        self.live = False
 
     def exit(self):
         raise gp.GPhoto2Error(gp.GP_ERROR_CAMERA_BUSY)  # what the X-T3 really does after a capture
@@ -73,6 +75,8 @@ class FakeXT3:
         return Widget(self.config[name])
 
     def set_single_config(self, name, widget):
+        if self.live:  # what the X-T3 really does during its live picture
+            raise gp.GPhoto2Error(gp.GP_ERROR_BAD_PARAMETERS)
         self.writes.append((name, widget.value))
         if name not in self.refused:
             self.config[name] = widget.value
@@ -84,6 +88,10 @@ class FakeXT3:
 
     def folder_list_files(self, folder):
         return Files(self.files)
+
+    def capture_preview(self):
+        self.live = True
+        return type("File", (), {"get_data_and_size": lambda self: b"frame"})()
 
     def capture(self, _):
         self.capture_calls += 1
@@ -126,7 +134,8 @@ def test_bundled_library_version():
 
 def test_every_connect_applies_the_settings(xt3):
     camera = GPhotoCamera()
-    wanted = {"shutterspeed": "1/125", "f-number": "f/5.6", "iso": "200", "imagesize": "6240x4160", "d359": "3"}
+    wanted = {"shutterspeed": "1/125", "f-number": "f/5.6", "iso": "200", "imagesize": "6240x4160", "d359": "3",
+              "liveviewsize": "XGA", "d173": "3"}  # fmt: skip
     for _ in range(2):
         xt3.writes.clear()
         info = camera.connect()
@@ -263,3 +272,17 @@ def test_memory_card_photos_are_never_touched(camera, xt3, monkeypatch):
     monkeypatch.setattr(xt3, "get_storageinfo", lambda: [Storage(), card])
     xt3.files = ["a.jpg"]
     assert camera.list_files() == ["/store_1/a.jpg"]
+
+
+def test_a_changed_exposure_is_accepted_during_the_live_picture(camera, xt3):
+    assert camera.preview() == b"frame"
+    camera.exposure = Exposure(shutter="1/60", aperture="f/4", iso="800")
+    assert camera.apply_exposure().warnings == []
+    assert xt3.config["shutterspeed"] == "1/60"
+
+
+def test_the_shutter_button_is_released_after_a_failed_shot_during_the_live_picture(camera, xt3):
+    camera.preview()
+    xt3.captures = [(gp.GP_ERROR_CAMERA_BUSY, False, False)]
+    camera.fire()
+    assert ("d208", "4") in xt3.writes
