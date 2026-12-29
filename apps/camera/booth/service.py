@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from typing import NoReturn
 
 from .camera import Camera, CameraError, CameraInfo
+from .settings import Settings, SettingsStore
 from .store import Photo, PhotoStore, jpeg_size
 
 log = logging.getLogger(__name__)
@@ -24,6 +25,9 @@ class Booth:
     def __init__(self, camera: Camera, store: PhotoStore):
         self.camera = camera
         self.store = store
+        self._settings_store = SettingsStore(store.root)
+        self.settings = self._settings_store.load()
+        self.camera.exposure = self.settings.exposure
         self._capturing = threading.Lock()  # one photo at a time; a second press is refused
         self._usb = threading.Lock()  # held for every camera call; a press waits for it
         self._stopping = threading.Event()
@@ -103,6 +107,27 @@ class Booth:
             raise BoothError(error.code, str(error)) from error
         finally:
             self._capturing.release()
+
+    def update_settings(self, new: Settings) -> Settings:
+        """Saved even while the camera is disconnected; it gets the exposure when it connects."""
+        if not self._capturing.acquire(blocking=False):
+            raise BoothError("busy", "A photo is being taken. Try again.")
+        try:
+            changed = new.exposure != self.settings.exposure
+            self._settings_store.save(new)
+            self.settings = new
+            if changed:
+                with self._usb:
+                    self.camera.exposure = new.exposure
+                    if self._info is not None:
+                        self._info = self.camera.apply_exposure()
+        except CameraError as error:
+            self._disconnected(error)
+        except OSError as error:
+            self._fail("storage_low", f"The settings could not be written to disk: {error}")
+        finally:
+            self._capturing.release()
+        return self.settings
 
     def status(self) -> dict:
         """Uses only remembered values, so it answers at once during a capture."""

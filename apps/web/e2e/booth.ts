@@ -20,6 +20,15 @@ export const simulate = async (request: APIRequestContext, mode: string) =>
 
 export const status = async (request: APIRequestContext) => (await request.get(`${mine().camera}/status`)).json();
 
+export const settings = async (request: APIRequestContext) =>
+  (await (await request.get(`${mine().camera}/settings`)).json()).settings;
+
+export const resetSettings = async (request: APIRequestContext) => {
+  const exposure = { shutter: "1/125", aperture: "f/5.6", iso: "200" };
+  const data = { exposure, brightness: 0, filters: [] };
+  expect((await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
+};
+
 export const photos = async (request: APIRequestContext) => (await request.get(`${mine().camera}/photos?limit=1`)).json();
 
 export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });

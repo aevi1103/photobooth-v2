@@ -3,9 +3,13 @@
 import { ArrowLeft, Camera, RefreshCw, TriangleAlert } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Preview } from "@/components/booth/preview";
+import { CameraPanel } from "@/components/staff/camera-panel";
+import { FiltersPanel } from "@/components/staff/filters-panel";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { BoothSettings, Choices } from "@/lib/booth-settings";
 
 const POLL_MS = 3_000;
 
@@ -57,11 +61,59 @@ function PhotoTile({ photo }: { photo: Photo }) {
   );
 }
 
+/** One draft for both tabs, so one Save covers everything. */
+function useSettings(onSignedOut: () => void) {
+  const [saved, setSaved] = useState<BoothSettings | null>(null);
+  const [draft, setDraft] = useState<BoothSettings | null>(null);
+  const [choices, setChoices] = useState<Choices | null>(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    const response = await fetch("/api/staff/settings").catch(() => null);
+    if (!response?.ok) return;
+    const body = await response.json();
+    setSaved(body.settings);
+    setDraft(body.settings);
+    setChoices(body.choices);
+  }, []);
+
+  async function save() {
+    setSaving(true);
+    const response = await fetch("/api/staff/settings", { method: "PUT", body: JSON.stringify(draft) }).catch(() => null);
+    setSaving(false);
+    if (response?.status === 401) return onSignedOut();
+    const body = await response?.json().catch(() => null);
+    if (!response?.ok) return setError(`Not saved. ${body?.message ?? "Try again."}`);
+    setError("");
+    setSaved(body);
+    setDraft(body);
+  }
+
+  return {
+    draft,
+    choices,
+    error,
+    saving,
+    unsaved: JSON.stringify(draft) !== JSON.stringify(saved),
+    nameless: Boolean(draft?.filters.some((filter) => !filter.name.trim())),
+    load,
+    save,
+    edit: setDraft,
+    undo() {
+      setDraft(saved);
+      setError("");
+    },
+  };
+}
+
 export function Dashboard({ onSignedOut, onLeave }: { onSignedOut: () => void; onLeave: () => void }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [unreachable, setUnreachable] = useState(false);
   const [working, setWorking] = useState(false);
+  const settings = useSettings(onSignedOut);
+  const { draft, choices, load } = settings;
 
   const refresh = useCallback(async () => {
     try {
@@ -83,6 +135,12 @@ export function Dashboard({ onSignedOut, onLeave }: { onSignedOut: () => void; o
     const timer = setInterval(refresh, POLL_MS);
     return () => clearInterval(timer);
   }, [refresh]);
+
+  const missing = !draft;
+  useEffect(() => {
+     
+    if (missing) load(); // status is a new object on every poll, so this tries again until it works
+  }, [missing, status, load]);
 
   async function command(path: string) {
     setWorking(true);
@@ -143,11 +201,53 @@ export function Dashboard({ onSignedOut, onLeave }: { onSignedOut: () => void; o
             </Alert>
           )}
         </section>
-        <ul aria-label="Newest photos" className="grid min-h-0 grid-cols-4 grid-rows-3 gap-3">
-          {photos.map((photo) => (
-            <PhotoTile key={photo.id} photo={photo} />
-          ))}
-        </ul>
+        <Tabs defaultValue="photos" className="min-h-0 gap-4">
+          <div className="flex items-center gap-3">
+            <TabsList className="mr-auto group-data-horizontal/tabs:h-[4.5rem]">
+              {["Photos", "Camera", "Filters"].map((name) => (
+                <TabsTrigger key={name} value={name.toLowerCase()} className="px-6 text-xl">
+                  {name}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {settings.unsaved && (
+              <>
+                <Button variant="outline" size="touch" className="h-16 text-xl" disabled={settings.saving} onClick={settings.undo}>
+                  Undo
+                </Button>
+                <Button
+                  size="touch"
+                  className="h-16 text-xl"
+                  disabled={settings.saving || settings.nameless}
+                  onClick={() => settings.save().then(refresh)}
+                >
+                  {settings.saving ? "Saving…" : "Save"}
+                </Button>
+              </>
+            )}
+          </div>
+          {settings.error && (
+            <Alert variant="destructive">
+              <TriangleAlert />
+              <AlertTitle className="text-base">{settings.error}</AlertTitle>
+            </Alert>
+          )}
+          <TabsContent value="photos" className="min-h-0">
+            <ul aria-label="Newest photos" className="grid h-full min-h-0 grid-cols-4 grid-rows-3 gap-3">
+              {photos.map((photo) => (
+                <PhotoTile key={photo.id} photo={photo} />
+              ))}
+            </ul>
+          </TabsContent>
+          <TabsContent value="camera" className="min-h-0 overflow-y-auto">
+            {draft && choices && (
+              <CameraPanel settings={draft} choices={choices} photoId={photos[0]?.id} onChange={settings.edit} />
+            )}
+          </TabsContent>
+          <TabsContent value="filters" className="min-h-0 overflow-y-auto">
+            {draft && <FiltersPanel settings={draft} photoId={photos[0]?.id} onChange={settings.edit} />}
+          </TabsContent>
+        </Tabs>
       </div>
     </main>
   );

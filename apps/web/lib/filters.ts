@@ -19,17 +19,17 @@ function then(prev: Affine, next: Affine): Affine {
 	return out;
 }
 
-const saturation = (s: number): Affine =>
+export const saturation = (s: number): Affine =>
 	[0, 1, 2].flatMap((row) => [
 		...luma.map((weight, col) => (1 - s) * weight + (row === col ? s : 0)),
 		0,
 	]);
-const contrast = (k: number): Affine =>
+export const contrast = (k: number): Affine =>
 	[0, 1, 2].flatMap((row) => [
 		...[0, 1, 2].map((col) => (row === col ? k : 0)),
 		0.5 * (1 - k),
 	]);
-const tint = (r: number, g: number, b: number): Affine => [
+export const tint = (r: number, g: number, b: number): Affine => [
 	r,
 	0,
 	0,
@@ -43,7 +43,7 @@ const tint = (r: number, g: number, b: number): Affine => [
 	b,
 	0,
 ];
-const lift = (r: number, g: number, b: number): Affine => [
+export const lift = (r: number, g: number, b: number): Affine => [
 	1,
 	0,
 	0,
@@ -61,7 +61,7 @@ const sepia: Affine = [
 	0.393, 0.769, 0.189, 0, 0.349, 0.686, 0.168, 0, 0.272, 0.534, 0.131, 0,
 ];
 
-const chain = (...steps: Affine[]) => steps.reduce(then, identity);
+export const chain = (...steps: Affine[]) => steps.reduce(then, identity);
 
 export const FILTERS = [
 	{ id: "none", name: "Original", rows: identity, vignette: 0, grain: 0 },
@@ -129,8 +129,4 @@ export const FILTERS = [
 	},
 ] as const;
 
-export type FilterId = (typeof FILTERS)[number]["id"];
-
-export function getFilter(id: string) {
-	return FILTERS.find((filter) => filter.id === id) ?? FILTERS[0];
-}
+export type Look = { rows: readonly number[]; vignette: number; grain: number };

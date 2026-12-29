@@ -1,0 +1,52 @@
+import { expect, test } from "vitest";
+import { FILTERS } from "@/lib/filters";
+import { type CustomFilter, findFilter, NEUTRAL, newFilter, toLook, withBrightness } from "@/lib/look";
+
+/** What the shader does to one colour, without the vignette and grain. */
+const apply = (rows: readonly number[], rgb: number[]) =>
+  [0, 1, 2].map((r) => rgb.reduce((sum, value, c) => sum + rows[r * 4 + c] * value, rows[r * 4 + 3]));
+const skin = [0.8, 0.5, 0.4];
+const custom = (change: Partial<CustomFilter>) =>
+  apply(toLook({ id: "custom-00000000", name: "Test", ...NEUTRAL, ...change }).rows, skin);
+const mean = (rgb: number[]) => (rgb[0] + rgb[1] + rgb[2]) / 3;
+const spread = (rgb: number[]) => Math.max(...rgb) - Math.min(...rgb);
+
+test("a neutral custom filter changes nothing", () => {
+  custom({}).forEach((value, i) => expect(value).toBeCloseTo(skin[i]));
+  expect(toLook(newFilter([]))).toMatchObject({ vignette: 0, grain: 0 });
+});
+
+test("each slider does what its name says", () => {
+  expect(mean(custom({ brightness: 50 }))).toBeGreaterThan(mean(skin));
+  expect(mean(custom({ brightness: -50 }))).toBeLessThan(mean(skin));
+  expect(spread(custom({ contrast: 50 }))).toBeGreaterThan(spread(skin));
+  expect(spread(custom({ saturation: -100 }))).toBeCloseTo(0);
+  const warm = custom({ warmth: 100 });
+  expect(warm[0]).toBeGreaterThan(skin[0]);
+  expect(warm[2]).toBeLessThan(skin[2]);
+  const black = apply(toLook({ ...newFilter([]), fade: 100 }).rows, [0, 0, 0]);
+  expect(mean(black)).toBeGreaterThan(0.1);
+  expect(toLook({ ...newFilter([]), vignette: 100, grain: 100 })).toMatchObject({ vignette: 0.6, grain: 0.2 });
+});
+
+test("photo brightness works with every filter, and 0 leaves it alone", () => {
+  for (const filter of FILTERS) {
+    expect(withBrightness(filter, 0)).toBe(filter);
+    expect(mean(apply(withBrightness(filter, 40).rows, skin))).toBeGreaterThan(mean(apply(filter.rows, skin)));
+  }
+});
+
+test("new filters get an unused name and id", () => {
+  const first = newFilter([]);
+  const second = newFilter([first]);
+  expect([first.name, second.name]).toEqual(["Custom 1", "Custom 2"]);
+  expect(first.id).toMatch(/^custom-[0-9a-f]{8}$/);
+  expect(newFilter([second]).name).toBe("Custom 1");
+});
+
+test("a filter deleted while a guest chooses falls back to Original", () => {
+  const mine = { ...newFilter([]), name: "Mine" };
+  expect(findFilter(mine.id, [mine]).name).toBe("Mine");
+  expect(findFilter("mono", [mine]).name).toBe("Mono");
+  expect(findFilter(mine.id, []).name).toBe("Original");
+});

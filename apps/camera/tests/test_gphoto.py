@@ -4,6 +4,7 @@ import pytest
 from booth import gphoto
 from booth.camera import CameraError
 from booth.gphoto import GPhotoCamera
+from booth.settings import Exposure
 
 
 class Widget:
@@ -139,6 +140,15 @@ def test_exposure_comes_from_the_environment(xt3, monkeypatch):
     monkeypatch.setenv("BOOTH_ISO", "400")
     GPhotoCamera().connect()
     assert (xt3.config["shutterspeed"], xt3.config["f-number"], xt3.config["iso"]) == ("1/160", "f/8", "400")
+
+
+def test_a_changed_exposure_is_sent_and_checked(camera, xt3):
+    camera.exposure = Exposure(shutter="1/60", aperture="f/1.4", iso="800")
+    xt3.refused.add("f-number")
+    info = camera.apply_exposure()
+    assert (xt3.config["shutterspeed"], xt3.config["iso"]) == ("1/60", "800")
+    assert info.warnings == ["The camera did not accept f-number f/1.4."]
+    assert xt3.capture_calls == 0
 
 
 def test_refused_setting_is_a_warning(xt3):

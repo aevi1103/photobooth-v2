@@ -21,6 +21,7 @@ function render(page: Page, options: { width: number; height: number; filters: s
   return page.evaluate(async ({ width, height, filters }) => {
     const load = (name: string) => import(`/__render/${name}`);
     const { createRenderer } = await load("render");
+    const { FILTERS } = await load("filters");
     const source = new OffscreenCanvas(width, height);
     const context = source.getContext("2d")!;
     context.fillStyle = "rgb(200, 80, 40)";
@@ -31,7 +32,7 @@ function render(page: Page, options: { width: number; height: number; filters: s
     const renderer = createRenderer(document.createElement("canvas"));
     const results = [];
     for (const filter of filters) {
-      renderer.draw(image, filter);
+      renderer.draw(image, FILTERS.find((known: { id: string }) => known.id === filter));
       const jpeg = await createImageBitmap(await renderer.toJpeg());
       const out = new OffscreenCanvas(jpeg.width, jpeg.height).getContext("2d")!;
       out.drawImage(jpeg, 0, 0);

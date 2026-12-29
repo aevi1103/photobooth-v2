@@ -1,0 +1,82 @@
+"""What staff can change from the app: exposure, brightness and custom filters. Kept in <root>/settings.json."""
+
+import logging
+import os
+from pathlib import Path
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+
+from .store import write_durably
+
+log = logging.getLogger(__name__)
+
+# From the X-T3's own list. Shutter stops at 1/250: anything faster leaves a dark band with flash.
+SHUTTERS = ("1/30", "1/40", "1/50", "1/60", "1/80", "1/100", "1/125", "1/160", "1/200", "1/250")
+APERTURES = (
+    "f/1.2", "f/1.4", "f/1.6", "f/1.8", "f/2", "f/2.2", "f/2.5", "f/2.8", "f/3.2", "f/3.6", "f/4", "f/4.5", "f/5",
+    "f/5.6", "f/6.4", "f/7.1", "f/8", "f/9", "f/10", "f/11", "f/13", "f/14", "f/16", "f/18", "f/20", "f/22",
+)  # fmt: skip
+ISOS = (
+    "160", "200", "250", "320", "400", "500", "640", "800", "1000", "1250", "1600", "2000", "2500", "3200",
+    "4000", "5000", "6400",
+)  # fmt: skip
+CHOICES = {"shutter": SHUTTERS, "aperture": APERTURES, "iso": ISOS}
+
+Signed = Annotated[int, Field(ge=-100, le=100)]
+Amount = Annotated[int, Field(ge=0, le=100)]
+
+
+def from_env(name: str, default: str):
+    return Field(default_factory=lambda: os.environ.get(name, default))
+
+
+class Exposure(BaseModel):
+    """The environment sets the values used until staff save their own."""
+
+    model_config = ConfigDict(validate_default=True)
+
+    shutter: Literal[SHUTTERS] = from_env("BOOTH_SHUTTER", "1/125")
+    aperture: Literal[APERTURES] = from_env("BOOTH_APERTURE", "f/5.6")
+    iso: Literal[ISOS] = from_env("BOOTH_ISO", "200")
+
+
+class CustomFilter(BaseModel):
+    id: Annotated[str, StringConstraints(pattern="^custom-[0-9a-f]{8}$")]
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12)]
+    brightness: Signed
+    contrast: Signed
+    saturation: Signed
+    warmth: Signed
+    fade: Amount
+    vignette: Amount
+    grain: Amount
+
+
+class Settings(BaseModel):
+    exposure: Exposure = Field(default_factory=Exposure)
+    brightness: Signed = 0
+    filters: Annotated[list[CustomFilter], Field(max_length=8)] = []
+
+    @field_validator("filters")
+    @classmethod
+    def ids_are_unique(cls, filters):
+        if len({filter.id for filter in filters}) != len(filters):
+            raise ValueError("two filters share an id")
+        return filters
+
+
+class SettingsStore:
+    def __init__(self, root: Path):
+        self._path = Path(root) / "settings.json"
+
+    def load(self) -> Settings:
+        if self._path.exists():
+            try:
+                return Settings.model_validate_json(self._path.read_bytes())
+            except (OSError, ValueError) as error:
+                log.error("using the default settings, %s cannot be read: %s", self._path, error)
+        return Settings()
+
+    def save(self, settings: Settings) -> None:
+        write_durably(self._path, settings.model_dump_json(indent=2).encode())

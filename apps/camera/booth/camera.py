@@ -7,6 +7,8 @@ from typing import NoReturn, Protocol
 
 from PIL import Image, ImageDraw, ImageFont
 
+from .settings import Exposure
+
 MESSAGES = {
     "offline": "The camera is not connected.",
     "not_fired": "The camera could not focus or was busy. No photo was taken.",
@@ -30,8 +32,12 @@ class CameraInfo:
 
 class Camera(Protocol):
     simulated: bool
+    exposure: Exposure  # sent on every connect
 
     def connect(self) -> CameraInfo: ...
+    def apply_exposure(self) -> CameraInfo:
+        """Send a changed exposure now. Never fires."""
+
     def check(self) -> CameraInfo:
         """Confirm the camera still answers. Never fires."""
 
@@ -51,6 +57,8 @@ class SimulatedCamera:
     def __init__(self, size: tuple[int, int] = (6240, 4160)):
         self.size = size
         self.mode = "ok"
+        self.exposure = Exposure()
+        self.exposures_applied = 0
         self.shots_fired = 0
         self.files: dict[str, bytes] = {}
         self._next_file = 1
@@ -60,6 +68,11 @@ class SimulatedCamera:
 
     def connect(self) -> CameraInfo:
         return self.check()
+
+    def apply_exposure(self) -> CameraInfo:
+        info = self.check()
+        self.exposures_applied += 1
+        return info
 
     def check(self) -> CameraInfo:
         self._require_online()

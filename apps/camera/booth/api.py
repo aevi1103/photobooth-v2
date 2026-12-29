@@ -12,11 +12,12 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from PIL import Image
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .camera import SimulatedCamera
 from .service import Booth, BoothError
+from .settings import CHOICES, Settings
 from .store import Photo, PhotoStore
 
 MAX_UPLOAD = 30_000_000
@@ -87,6 +88,14 @@ def create_app(booth: Booth) -> FastAPI:
         booth.reconnect()
         return booth.status()
 
+    @app.get("/settings")
+    def settings() -> dict:
+        return {"settings": booth.settings, "choices": CHOICES}
+
+    @app.put("/settings")
+    def update_settings(new: Settings) -> Settings:
+        return booth.update_settings(new)
+
     @app.get("/photos")
     def photos(limit: Annotated[int, Query(ge=1, le=100)] = 12) -> list[Photo]:
         return booth.store.recent(limit)
@@ -113,7 +122,7 @@ def create_app(booth: Booth) -> FastAPI:
         return FileResponse(path, media_type="image/jpeg")
 
     @app.put("/photos/{id}/filtered")
-    async def save_filtered(id: UUID, filter: Annotated[str, Query(pattern="^[a-z]{1,20}$")], request: Request):
+    async def save_filtered(id: UUID, filter: Annotated[str, Query(pattern="^([a-z]{1,20}|custom-[0-9a-f]{8})$")], request: Request):
         data = bytearray()
         async for chunk in request.stream():
             data += chunk
@@ -138,12 +147,15 @@ def create_app(booth: Booth) -> FastAPI:
 
 def from_env() -> FastAPI:
     kind = os.environ.get("BOOTH_CAMERA", "fake")
-    if kind == "fake":
-        camera = SimulatedCamera()
-    elif kind == "gphoto":
-        from .gphoto import GPhotoCamera
+    try:
+        if kind == "fake":
+            camera = SimulatedCamera()
+        elif kind == "gphoto":
+            from .gphoto import GPhotoCamera
 
-        camera = GPhotoCamera()
-    else:
-        raise SystemExit(f"BOOTH_CAMERA must be fake or gphoto, not {kind!r}")
-    return create_app(Booth(camera, PhotoStore(Path(os.environ.get("BOOTH_DATA", "../../data")))))
+            camera = GPhotoCamera()
+        else:
+            raise SystemExit(f"BOOTH_CAMERA must be fake or gphoto, not {kind!r}")
+        return create_app(Booth(camera, PhotoStore(Path(os.environ.get("BOOTH_DATA", "../../data")))))
+    except ValidationError as error:
+        raise SystemExit(f"BOOTH_SHUTTER, BOOTH_APERTURE or BOOTH_ISO cannot be used: {error}") from error

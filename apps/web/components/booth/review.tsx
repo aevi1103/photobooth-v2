@@ -1,19 +1,21 @@
 "use client";
 
 import { RotateCcw } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { type FilterId, FILTERS } from "@/lib/filters";
+import { FILTERS } from "@/lib/filters";
+import { type BoothLook, findFilter, withBrightness } from "@/lib/look";
 import { createRenderer } from "@/lib/render";
 
 type Props = {
   id: string;
-  filter: FilterId;
+  filter: string;
+  look: BoothLook;
   saving: boolean;
   canRetake: boolean;
-  onPick: (filter: FilterId) => void;
+  onPick: (filter: string) => void;
   onRetake: () => void;
   onDone: () => void;
   onSaved: () => void;
@@ -27,7 +29,7 @@ async function load(id: string, canvas: HTMLCanvasElement): Promise<Loaded> {
   return { image: await createImageBitmap(await response.blob()), renderer: createRenderer(canvas) };
 }
 
-async function save(id: string, filter: FilterId, jpeg: Blob) {
+async function save(id: string, filter: string, jpeg: Blob) {
   for (let tries = 1; tries <= 3; tries++) {
     try {
       const response = await fetch(`/api/photos/${id}/filtered?filter=${filter}`, { method: "PUT", body: jpeg });
@@ -39,10 +41,11 @@ async function save(id: string, filter: FilterId, jpeg: Blob) {
   }
 }
 
-export function Review({ id, filter, saving, canRetake, onPick, onRetake, onDone, onSaved }: Props) {
+export function Review({ id, filter, look, saving, canRetake, onPick, onRetake, onDone, onSaved }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const loading = useRef<Promise<Loaded>>(null);
   const [photo, setPhoto] = useState<Loaded | "failed" | null>(null);
+  const picture = useMemo(() => withBrightness(findFilter(filter, look.filters), look.brightness), [filter, look]);
 
   useEffect(() => {
     // A canvas cannot be used again once its renderer is destroyed, so each load gets a new one.
@@ -73,8 +76,8 @@ export function Review({ id, filter, saving, canRetake, onPick, onRetake, onDone
   }, [id]);
 
   useEffect(() => {
-    if (photo && photo !== "failed") photo.renderer.draw(photo.image, filter);
-  }, [photo, filter]);
+    if (photo && photo !== "failed") photo.renderer.draw(photo.image, picture);
+  }, [photo, picture]);
 
   useEffect(() => {
     if (!saving) return;
@@ -82,7 +85,7 @@ export function Review({ id, filter, saving, canRetake, onPick, onRetake, onDone
     (async () => {
       try {
         const { image, renderer } = await loading.current!;
-        renderer.draw(image, filter);
+        renderer.draw(image, picture);
         await save(id, filter, await renderer.toJpeg());
       } catch (error) {
         console.error("save:", error);
@@ -93,7 +96,7 @@ export function Review({ id, filter, saving, canRetake, onPick, onRetake, onDone
     return () => {
       left = true;
     };
-  }, [saving, id, filter, onSaved]);
+  }, [saving, id, filter, picture, onSaved]);
 
   return (
     <div className="absolute inset-0 grid grid-rows-[minmax(0,1fr)_auto] gap-6 bg-background p-6">
@@ -117,11 +120,11 @@ export function Review({ id, filter, saving, canRetake, onPick, onRetake, onDone
           <ToggleGroup
             aria-labelledby="filters"
             value={[filter]}
-            onValueChange={([picked]) => picked && onPick(picked as FilterId)}
+            onValueChange={([picked]) => picked && onPick(picked)}
             disabled={saving || photo === "failed"}
             className="grid grid-cols-4 2xl:grid-cols-8"
           >
-            {FILTERS.map(({ id: value, name }) => (
+            {[...FILTERS, ...look.filters].map(({ id: value, name }) => (
               <ToggleGroupItem
                 key={value}
                 value={value}

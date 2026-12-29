@@ -2,10 +2,12 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import * as capture from "@/app/api/capture/route";
 import * as health from "@/app/api/health/route";
 import * as filtered from "@/app/api/photos/[id]/filtered/route";
+import * as look from "@/app/api/look/route";
 import * as original from "@/app/api/photos/[id]/original/route";
 import * as login from "@/app/api/staff/login/route";
 import * as photos from "@/app/api/staff/photos/route";
 import * as reconnect from "@/app/api/staff/reconnect/route";
+import * as settings from "@/app/api/staff/settings/route";
 import * as status from "@/app/api/staff/status/route";
 import * as thumbnail from "@/app/api/staff/photos/[id]/thumbnail/route";
 import * as testShot from "@/app/api/staff/test-shot/route";
@@ -75,6 +77,20 @@ test("photo routes refuse ids and filters that are not real", async () => {
   expect(camera).not.toHaveBeenCalled();
 });
 
+test("a photo can be saved with a custom filter", async () => {
+  const url = "http://localhost:3000/api?filter=custom-0a1b2c3d";
+  expect((await filtered.PUT(send("PUT", "x", {}, url), params(ID))).status).toBe(200);
+  expect(String(camera.mock.calls[0][0])).toMatch(/filter=custom-0a1b2c3d$/);
+});
+
+test("guests get the brightness and filters, not the camera settings", async () => {
+  const body = { settings: { exposure: { iso: "200" }, brightness: 10, filters: [] }, choices: {} };
+  camera.mockResolvedValueOnce(Response.json(body));
+  expect(await (await look.GET(send("GET"))).json()).toEqual({ brightness: 10, filters: [] });
+  camera.mockRejectedValueOnce(new TypeError("fetch failed"));
+  expect((await look.GET(send("GET"))).status).toBe(503);
+});
+
 test("other websites are refused on every route", async () => {
   const evil = { host: "evil.example", origin: "http://evil.example" };
   const responses = await Promise.all([
@@ -84,8 +100,10 @@ test("other websites are refused on every route", async () => {
     filtered.PUT(send("PUT", "x", evil), params(ID)),
     login.POST(send("POST", '{"pin":"2468"}', evil)),
     status.GET(send("GET", undefined, evil)),
+    look.GET(send("GET", undefined, evil)),
+    settings.PUT(send("PUT", "{}", evil)),
   ]);
-  expect(responses.map((response) => response.status)).toEqual(Array(6).fill(403));
+  expect(responses.map((response) => response.status)).toEqual(Array(8).fill(403));
   expect(camera).not.toHaveBeenCalled();
 });
 
@@ -96,8 +114,10 @@ test("staff routes need a sign-in", async () => {
     testShot.POST(send("POST")),
     reconnect.POST(send("POST")),
     thumbnail.GET(send("GET"), params(ID)),
+    settings.GET(send("GET")),
+    settings.PUT(send("PUT", "{}")),
   ]);
-  expect(responses.map((response) => response.status)).toEqual([401, 401, 401, 401, 401]);
+  expect(responses.map((response) => response.status)).toEqual(Array(7).fill(401));
   expect(camera).not.toHaveBeenCalled();
 });
 

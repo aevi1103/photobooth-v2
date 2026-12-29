@@ -1,4 +1,4 @@
-import { type FilterId, getFilter } from "./filters";
+import type { Look } from "./filters";
 
 const vertex = `
 attribute vec2 position;
@@ -101,12 +101,11 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   }
 
   return {
-    draw(image: ImageBitmap, filterId: FilterId) {
+    draw(image: ImageBitmap, look: Look) {
       if (image !== loaded) upload(image);
-      const filter = getFilter(filterId);
-      gl.uniform4fv(uniform("filterRows"), filter.rows);
-      gl.uniform1f(uniform("vignette"), filter.vignette);
-      gl.uniform1f(uniform("grain"), filter.grain);
+      gl.uniform4fv(uniform("filterRows"), look.rows);
+      gl.uniform1f(uniform("vignette"), look.vignette);
+      gl.uniform1f(uniform("grain"), look.grain);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       if (gl.getError() !== gl.NO_ERROR || gl.isContextLost()) throw new Error("Could not apply the photo filter.");
     },

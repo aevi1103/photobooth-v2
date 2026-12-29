@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { CornerHold } from "@/components/staff/corner-hold";
 import { type Event, reduce, type State } from "@/lib/booth-machine";
+import type { BoothLook } from "@/lib/look";
 import { useIdle } from "@/lib/use-idle";
 
 const HEALTH_MS = 3_000;
@@ -58,10 +59,24 @@ function useHealth(screen: State["name"], dispatch: (event: Event) => void) {
   return simulated;
 }
 
+/** What staff chose, read again before each guest. If that fails, the last known look stays. */
+function useLook(screen: State["name"]) {
+  const [look, setLook] = useState<BoothLook>({ brightness: 0, filters: [] });
+  useEffect(() => {
+    if (screen !== "start") return;
+    fetch("/api/look")
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`look: ${response.status}`))))
+      .then(setLook)
+      .catch((error) => console.error(error));
+  }, [screen]);
+  return look;
+}
+
 export function Booth() {
   const [state, dispatch] = useReducer(reduce, { name: "start" });
   const requested = useRef("");
   const simulated = useHealth(state.name, dispatch);
+  const look = useLook(state.name);
   const idle = useCallback(() => dispatch({ type: "IDLE" }), []);
   useIdle(state.name === "review" || state.name === "failed", IDLE_MS, idle);
 
@@ -114,6 +129,7 @@ export function Booth() {
           key={state.id}
           id={state.id}
           filter={state.filter}
+          look={look}
           saving={state.name === "saving"}
           canRetake={state.name === "review" && !state.retakeUsed}
           onPick={(filter) => dispatch({ type: "PICK", filter })}

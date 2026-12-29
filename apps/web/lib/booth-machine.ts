@@ -1,11 +1,9 @@
-import type { FilterId } from "@/lib/filters";
-
 export type State =
   | { name: "start" }
   | { name: "countdown"; id: string; attempt: 1 | 2; retakeUsed: boolean }
   | { name: "capturing"; id: string; attempt: 1 | 2; retakeUsed: boolean }
-  | { name: "review"; id: string; filter: FilterId; retakeUsed: boolean }
-  | { name: "saving"; id: string; filter: FilterId }
+  | { name: "review"; id: string; filter: string; retakeUsed: boolean }
+  | { name: "saving"; id: string; filter: string }
   | { name: "done" }
   | { name: "failed"; retakeUsed: boolean }
   | { name: "host" };
@@ -24,7 +22,7 @@ export type Event =
         | "OFFLINE"
         | "RECOVERED";
     }
-  | { type: "PICK"; filter: FilterId };
+  | { type: "PICK"; filter: string };
 
 /** Events that don't fit the current screen change nothing, so a double tap is harmless. */
 export function reduce(state: State, event: Event): State {

@@ -1,7 +1,6 @@
 """The real Fujifilm camera over USB. Why each workaround exists: docs/superpowers/plans, "Verified on the real X-T3"."""
 
 import logging
-import os
 import re
 import time
 from collections.abc import Callable
@@ -9,6 +8,7 @@ from collections.abc import Callable
 import gphoto2 as gp
 
 from .camera import CameraError, CameraInfo
+from .settings import Exposure
 
 log = logging.getLogger(__name__)
 
@@ -24,14 +24,7 @@ class GPhotoCamera:
         self._camera: gp.Camera | None = None
         self._warnings: list[str] = []
         self._counter_read_at = float("-inf")
-        # While tethered the camera ignores its dials, so exposure has to come from here.
-        self._settings = {
-            "shutterspeed": os.environ.get("BOOTH_SHUTTER", "1/125"),
-            "f-number": os.environ.get("BOOTH_APERTURE", "f/5.6"),
-            "iso": os.environ.get("BOOTH_ISO", "200"),
-            "imagesize": "6240x4160",
-            "d359": "3",  # exposure preview off; otherwise the HDMI preview is nearly black
-        }
+        self.exposure = Exposure()
 
     def connect(self) -> CameraInfo:
         self.close()
@@ -39,7 +32,18 @@ class GPhotoCamera:
         self._require_jpeg()
         if self._read("d208") == HALF_PRESSED:
             self._release_shutter()
-        for name, value in self._settings.items():
+        return self.apply_exposure()
+
+    def apply_exposure(self) -> CameraInfo:
+        # While tethered the camera ignores its dials, so exposure has to come from here.
+        settings = {
+            "shutterspeed": self.exposure.shutter,
+            "f-number": self.exposure.aperture,
+            "iso": self.exposure.iso,
+            "imagesize": "6240x4160",
+            "d359": "3",  # exposure preview off; otherwise the HDMI preview is nearly black
+        }
+        for name, value in settings.items():
             try:
                 self._write(name, value)
             except gp.GPhoto2Error as error:
@@ -47,7 +51,7 @@ class GPhotoCamera:
         time.sleep(CACHE_SECONDS)
         self._warnings = [
             f"The camera did not accept {name} {value}."
-            for name, value in self._settings.items()
+            for name, value in settings.items()
             if self._read(name) != value
         ]
         delay = re.search(r"\d+", self._read("capturedelay"))

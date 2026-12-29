@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
-import { button, expectFits, simulate, status, test } from "./booth";
+import { button, expectFits, mine, photos, resetSettings, reviewing, settings, simulate, status, test } from "./booth";
 
 test.beforeEach(async ({ request }) => {
   await simulate(request, "ok");
   await expect.poll(async () => (await status(request)).connected, { timeout: 10_000 }).toBe(true);
+  await resetSettings(request);
 });
 
 const pinPad = (page: Page) => page.getByRole("heading", { name: "Staff PIN" });
@@ -114,6 +116,92 @@ test("returns to the booth after a minute without a touch", async ({ page }) => 
   await expect(button(page, "Touch to start")).toBeVisible();
 });
 
+const tab = (page: Page, name: string) => page.getByRole("tab", { name });
+const slide = (page: Page, name: string, times: number, key = "ArrowRight") =>
+  page.getByRole("slider", { name }).press(key).then(async () => {
+    for (let i = 1; i < times; i++) await page.getByRole("slider", { name }).press(key);
+  });
+
+/** The average brightness of the middle of a saved photo. */
+const middle = (page: Page, id: string, version: string) =>
+  page.evaluate(
+    async (base64) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${base64}`)).blob());
+      const context = new OffscreenCanvas(1, 1).getContext("2d")!;
+      context.drawImage(image, image.width / 4, image.height / 8, 50, 50, 0, 0, 1, 1);
+      return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    },
+    readFileSync(`${mine().data}/photos/${id}/${version}.jpg`).toString("base64"),
+  );
+
+test("changes the camera settings, and Undo drops unsaved ones", async ({ page, request }) => {
+  await signIn(page);
+  await tab(page, "Camera").click();
+  await button(page, "ISO: brighter").click();
+  await button(page, "Undo").click();
+  await expect(page.getByRole("group", { name: "ISO" }).getByRole("status")).toHaveText("200");
+  await button(page, "ISO: brighter").click();
+  await button(page, "Aperture: darker").click();
+  await button(page, "Shutter: brighter").click();
+  await button(page, "Brightness: brighter").click();
+  await button(page, "Save").click();
+  await expect(button(page, "Save")).toHaveCount(0);
+  expect(await settings(request)).toEqual({
+    exposure: { shutter: "1/100", aperture: "f/6.4", iso: "250" },
+    brightness: 10,
+    filters: [],
+  });
+});
+
+test("says so when settings cannot be saved", async ({ page }) => {
+  await signIn(page);
+  await tab(page, "Camera").click();
+  await button(page, "ISO: brighter").click();
+  await page.route("**/api/staff/settings", (route) =>
+    route.fulfill({ status: 409, json: { code: "busy", message: "A photo is being taken. Try again." } }),
+  );
+  await button(page, "Save").click();
+  await expect(page.getByText("Not saved. A photo is being taken. Try again.")).toBeVisible();
+  await expect(button(page, "Save")).toBeEnabled();
+});
+
+test("a new filter and the brightness reach the guest's saved photo", async ({ page, request }) => {
+  await signIn(page);
+  await tab(page, "Filters").click();
+  await button(page, "Add filter").click();
+  await page.getByLabel("Name").fill("");
+  await expect(button(page, "Save")).toBeDisabled();
+  await page.getByLabel("Name").fill("Party");
+  await slide(page, "Color", 1, "Home"); // no color
+  await button(page, "Save").click();
+  await expect(button(page, "Save")).toHaveCount(0);
+  await tab(page, "Camera").click();
+  for (let i = 0; i < 4; i++) await button(page, "Brightness: brighter").click();
+  await button(page, "Save").click();
+  await expect(button(page, "Save")).toHaveCount(0);
+  await button(page, "Back to booth").click();
+
+  await button(page, "Touch to start").click();
+  await reviewing(page);
+  await button(page, "Party").click();
+  await button(page, "Done").click();
+  await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({ timeout: 15_000 });
+  const [photo] = await photos(request);
+  expect(photo.filter).toMatch(/^custom-/);
+  const before = await middle(page, photo.id, "original");
+  const after = await middle(page, photo.id, "filtered");
+  expect(Math.max(...after) - Math.min(...after)).toBeLessThanOrEqual(4);
+  const luma = ([r, g, b]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  expect(luma(after)).toBeGreaterThan(luma(before) * 1.15);
+
+  // Deleting it takes it away from guests.
+  await signIn(page);
+  await tab(page, "Filters").click();
+  await button(page, "Delete Party").click();
+  await button(page, "Save").click();
+  await expect.poll(async () => (await settings(request)).filters).toEqual([]);
+});
+
 for (const [width, height] of [
   [1280, 800],
   [1920, 1080],
@@ -130,5 +218,24 @@ for (const [width, height] of [
     await page.waitForTimeout(800);
     await expectFits(page);
     await page.screenshot({ path: `test-results/screens/staff-${width}.png` });
+    await tab(page, "Camera").click();
+    await button(page, "Brightness: brighter").click();
+    await page.waitForTimeout(1_000);
+    await expectFits(page);
+    await page.screenshot({ path: `test-results/screens/camera-${width}.png` });
+    await tab(page, "Filters").click();
+    for (let i = 0; i < 8; i++) await button(page, "Add filter").click();
+    await slide(page, "Warmth", 10);
+    await page.waitForTimeout(1_000);
+    await expectFits(page);
+    await page.screenshot({ path: `test-results/screens/filters-${width}.png` });
+    await button(page, "Save").click();
+    await expect(button(page, "Save")).toHaveCount(0);
+    await button(page, "Back to booth").click();
+    await button(page, "Touch to start").click();
+    await reviewing(page);
+    await page.waitForTimeout(800);
+    await expectFits(page);
+    await page.screenshot({ path: `test-results/screens/review-custom-${width}.png` });
   });
 }
