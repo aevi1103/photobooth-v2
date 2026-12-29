@@ -11,9 +11,10 @@ export default defineConfig({
   reporter: "line",
   use: {
     viewport: { width: 1920, height: 1080 },
+    channel: "chromium", // the real browser: unlike the smaller test one, it uses the graphics chip
     trace: "retain-on-failure",
     launchOptions: {
-      args: ["--enable-unsafe-swiftshader"],
+      args: process.platform === "darwin" ? ["--use-angle=metal"] : ["--enable-unsafe-swiftshader"],
     },
   },
   webServer: Array.from({ length: BOOTHS }, (_, index) => booth(index)).flatMap(

@@ -2,7 +2,6 @@
 
 import { useReducer, useState } from "react";
 import { IdleTimer } from "@/components/idle-timer";
-import { Preview } from "@/components/preview";
 import { Badge } from "@/components/ui/badge";
 import { ANNOUNCEMENTS } from "../constants/announcements";
 import { useGuestSettings } from "../hooks/use-guest-settings";
@@ -11,6 +10,7 @@ import type { GuestSettings } from "../types/guest-settings";
 import { BoothScreen } from "./booth-screen";
 import { CornerHold } from "./corner-hold";
 import { HealthWatch } from "./health-watch";
+import { LiveStage } from "./live-stage";
 
 const IDLE_MS = 45_000;
 
@@ -20,11 +20,12 @@ export function Booth({ initialSettings }: { initialSettings: GuestSettings }) {
   const { settings, refresh } = useGuestSettings(initialSettings);
   const atStart = state.name === "start";
   const atHost = state.name === "host";
+  const posing = state.name === "countdown" || state.name === "capturing";
   const waitsForGuest = state.name === "review" || state.name === "failed";
 
   return (
     <main className="guest relative h-dvh overflow-hidden bg-black select-none">
-      <Preview />
+      <LiveStage posing={posing} covered={!posing && !(atStart && !settings.event.image)} />
       <HealthWatch
         key={atHost ? "host" : "guest"}
         atHost={atHost}
@@ -37,7 +38,7 @@ export function Booth({ initialSettings }: { initialSettings: GuestSettings }) {
       {simulated && (
         <Badge
           variant="destructive"
-          className="absolute top-4 left-4 h-8 bg-background px-4 text-base"
+          className="absolute top-4 left-4 h-8 bg-background dark:bg-background px-4 text-base"
         >
           Simulated camera
         </Badge>

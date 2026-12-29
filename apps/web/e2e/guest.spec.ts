@@ -108,6 +108,53 @@ test("the live picture moves and fills its place without black bars", async ({ p
   await page.screenshot({ path: "test-results/screens/live-picture.png" });
 });
 
+test("the live picture is framed in the middle, over moving waves", async ({ page }) => {
+  await openBooth(page);
+  await expectLivePicture(page);
+  for (const [width, height] of [
+    [1280, 800],
+    [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await button(page, "Touch to start").click();
+    await expect(page.getByRole("timer")).toBeVisible();
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: `test-results/screens/countdown-${width}.png` });
+    const box = (await livePicture(page).boundingBox())!;
+    expect(box.x + box.width / 2).toBeCloseTo(width / 2, 0);
+    expect(box.y + box.height / 2).toBeCloseTo(height / 2, 0);
+    expect(box.height).toBeLessThan(height * 0.8);
+    expect(box.height).toBeGreaterThan(height * 0.6);
+    const waves = (await page.locator("canvas[aria-hidden]").boundingBox())!;
+    expect(waves).toEqual({ x: 0, y: 0, width, height });
+    await reviewing(page);
+    await button(page, "Done").click();
+    await expect(button(page, "Touch to start")).toBeVisible({ timeout: 15_000 });
+  }
+});
+
+test("the booth works on a screen that cannot draw the waves", async ({ page }) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string) {
+      return kind.startsWith("webgl") ? null : getContext.call(this, kind);
+    } as typeof getContext;
+  });
+  await openBooth(page);
+  await expectLivePicture(page);
+  await expect(button(page, "Touch to start")).toBeVisible();
+});
+
+test("the live picture is sharpened", async ({ page }) => {
+  await openBooth(page);
+  await expectLivePicture(page);
+  const brightest = await livePicture(page).evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext("2d")!.getImageData(0, 300, canvas.width, 1);
+    return Math.max(...data.filter((_, index) => index % 4 === 1));
+  });
+  expect(brightest).toBeGreaterThan(225); // the bar is 211, and its edges stand out
+});
+
 test("photos still work without the preview, and the preview returns", async ({
   page,
   request,

@@ -3,6 +3,8 @@ const CHECK_MS = 1_000;
 const RETRY_MS = 1_000;
 const LENGTH_BYTES = 4;
 
+export const SHARPEN_ID = "sharpen-live-picture";
+
 type Bytes = Uint8Array<ArrayBuffer>;
 
 function join(first: Bytes, second: Bytes): Bytes {
@@ -31,7 +33,9 @@ async function draw(canvas: HTMLCanvasElement, picture: Bytes) {
     canvas.width = image.width;
     canvas.height = image.height;
   }
-  canvas.getContext("2d")!.drawImage(image, 0, 0);
+  const context = canvas.getContext("2d")!;
+  context.filter = `url(#${SHARPEN_ID})`;
+  context.drawImage(image, 0, 0);
   image.close();
 }
 

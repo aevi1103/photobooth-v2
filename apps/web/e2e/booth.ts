@@ -106,7 +106,7 @@ export async function signIn(page: Page) {
 
 /** Call before the first page: printing only leaves a mark, so no print window opens. */
 export const watchPrinting = (page: Page) =>
-  page.addInitScript(() => {
+  page.context().addInitScript(() => {
     window.print = () => window.top!.postMessage("printed");
     window.addEventListener(
       "message",
@@ -144,7 +144,8 @@ export const picture = (page: Page, width: number, height: number) =>
     [width, height],
   );
 
-export const guestPicture = (page: Page) => page.locator('canvas:not([aria-label="Live picture"])');
+export const guestPicture = (page: Page) =>
+  page.locator('canvas:not([aria-label="Live picture"], [aria-hidden])');
 
 export const livePicture = (page: Page) => page.getByRole("img", { name: "Live picture" });
 
