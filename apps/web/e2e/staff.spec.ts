@@ -317,8 +317,8 @@ for (const [width, height] of [
     await expectFits(page);
     await page.screenshot({ path: `test-results/screens/camera-${width}.png` });
     await tab(page, "Filters").click();
-    for (let i = 0; i < 8; i++) await button(page, "Add filter").click();
-    await page.getByLabel("Name", { exact: true }).fill("Warm Portra 400X"); // the longest name allowed
+    for (let i = 0; i < 20; i++) await button(page, "Add filter").click();
+    await page.getByLabel("Name", { exact: true }).fill("Vintage Kodachrome"); // the longest name allowed
     await slide(page, "Warmth", 10);
     await page.waitForTimeout(1_000);
     await expectFits(page);
@@ -332,8 +332,15 @@ for (const [width, height] of [
     await reviewing(page);
     await page.waitForTimeout(800);
     await expectFits(page);
-    const longest = button(page, "Warm Portra 400X");
-    expect(await longest.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await expect(button(page, "Original")).toBeInViewport({ ratio: 1 });
+    const photo = (await page.locator("canvas").boundingBox())!;
+    expect(photo.height).toBeGreaterThan(height / 2); // the filters leave room for the photo
     await page.screenshot({ path: `test-results/screens/review-custom-${width}.png` });
+    const longest = button(page, "Vintage Kodachrome");
+    await longest.click(); // the last one, a swipe away
+    await expect(longest).toHaveAttribute("aria-pressed", "true");
+    await expect(longest).toBeInViewport({ ratio: 1 });
+    expect(await longest.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await page.screenshot({ path: `test-results/screens/review-last-${width}.png` });
   });
 }

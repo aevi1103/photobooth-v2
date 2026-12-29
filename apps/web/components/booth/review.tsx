@@ -112,40 +112,46 @@ export function Review({ id, filter, look, saving, canRetake, onPick, onRetake, 
           </div>
         )}
       </div>
-      <div className="flex items-end justify-between gap-6">
-        <div className="grid min-w-0 gap-3">
+      <div className="grid min-w-0 gap-3">
+        <div className="flex items-end justify-between gap-6">
           <h1 id="filters" className="font-heading text-3xl font-bold">
             Pick a filter
           </h1>
+          <div className="flex shrink-0 gap-4">
+            {canRetake && (
+              <Button variant="secondary" size="touch" disabled={saving} onClick={onRetake}>
+                <RotateCcw aria-hidden />
+                Retake
+              </Button>
+            )}
+            <Button size="touch" disabled={saving} onClick={onDone}>
+              Done
+            </Button>
+          </div>
+        </div>
+        {/* Swiped sideways. The faded edge shows that there is more, and the padding keeps the last filter clear of it. */}
+        <div
+          data-scrolls
+          className="-mr-6 -ml-1 overflow-x-auto p-1 [mask-image:linear-gradient(to_left,transparent,black_6rem)] [scrollbar-width:none]"
+        >
           <ToggleGroup
             aria-labelledby="filters"
             value={[filter]}
             onValueChange={([picked]) => picked && onPick(picked)}
             disabled={saving || photo === "failed"}
-            className="grid grid-cols-4 2xl:grid-cols-8"
+            className="grid w-max auto-cols-[minmax(9rem,max-content)] grid-flow-col grid-rows-2 pr-24"
           >
             {[...FILTERS, ...look.filters].map(({ id: value, name }) => (
               <ToggleGroupItem
                 key={value}
                 value={value}
                 variant="outline"
-                className="h-16 min-w-0 px-3 text-xl whitespace-nowrap aria-pressed:bg-foreground aria-pressed:text-background"
+                className="h-16 px-4 text-xl whitespace-nowrap aria-pressed:bg-foreground aria-pressed:text-background"
               >
                 {name}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-        </div>
-        <div className="flex shrink-0 gap-4">
-          {canRetake && (
-            <Button variant="secondary" size="touch" disabled={saving} onClick={onRetake}>
-              <RotateCcw aria-hidden />
-              Retake
-            </Button>
-          )}
-          <Button size="touch" disabled={saving} onClick={onDone}>
-            Done
-          </Button>
         </div>
       </div>
     </div>

@@ -50,7 +50,8 @@ export async function expectFits(page: Page, minimum = 64) {
     if (root.scrollHeight > innerHeight || root.scrollWidth > innerWidth) found.push("page scrolls");
     for (const element of document.querySelectorAll("button")) {
       const box = element.getBoundingClientRect();
-      const outside = box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight;
+      const { left, top, right, bottom } = (element.closest("[data-scrolls]") ?? element).getBoundingClientRect();
+      const outside = left < 0 || top < 0 || right > innerWidth || bottom > innerHeight;
       if (box.height < minimum || box.width < minimum || outside) {
         found.push(`${element.textContent} ${JSON.stringify(box)}`);
       }

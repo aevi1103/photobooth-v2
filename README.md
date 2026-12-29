@@ -44,7 +44,7 @@ docker compose -f compose.yaml -f compose.mac-usb.yaml up --build
 Hold the top right corner of the start screen for 3 seconds, then enter `STAFF_PIN`. It shows the camera, battery, storage and newest photos, and has **Test shot** and **Reconnect camera**.
 
 - **Camera** tab: aperture, ISO, shutter (up to 1/250, the fastest that works with flash) and brightness. Brightness is added by the app to what guests see and save, never to the original
-- **Filters** tab: up to 8 custom filters with Fujifilm recipe settings (Film Simulation, Dynamic Range, Grain Effect, Color Chrome Effect, WB, Highlight, Shadow, Color, Sharpness, Noise Reduction, Exposure Compensation), previewed on the newest photo. Guests see them after the built-in ones
+- **Filters** tab: up to 20 custom filters with Fujifilm recipe settings (Film Simulation, Dynamic Range, Grain Effect, Color Chrome Effect, WB, Highlight, Shadow, Color, Sharpness, Noise Reduction, Exposure Compensation), previewed on the newest photo. Guests see them after the built-in ones and swipe sideways for more
   - Double-tap a slider to set it to 0, or type a value in its box. **Reset all** clears every setting of the selected filter
   - The looks are the app's own estimates, applied to the finished JPEG. They are not Fujifilm's processing. Keep the camera itself on Provia/Standard and Auto WB, or its look is added twice
 

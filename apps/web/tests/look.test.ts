@@ -82,3 +82,15 @@ test("a filter deleted while a guest chooses falls back to Original", () => {
   expect(findFilter("mono", [mine]).name).toBe("Mono");
   expect(findFilter(mine.id, []).name).toBe("Original");
 });
+
+test("a color filter on black and white film changes how bright each color is", () => {
+  for (const film of ["acros", "monochrome"] as const) {
+    const [plain, yellow, red, green] = ["", "-ye", "-r", "-g"].map((filter) =>
+      mean(custom({ film: `${film}${filter}` as CustomFilter["film"] })),
+    );
+    expect(red).toBeGreaterThan(yellow); // skin is mostly red
+    expect(yellow).toBeGreaterThan(plain);
+    expect(green).toBeLessThan(plain);
+    expect(spread(custom({ film: `${film}-r` }))).toBeCloseTo(0);
+  }
+});

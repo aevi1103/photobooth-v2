@@ -97,7 +97,7 @@ def test_exposure_cannot_change_during_a_photo(client, booth):
         {"brightness": 101},
         {"filters": [{**SOFT, "id": "mono"}]},
         {"filters": [{**SOFT, "name": "  "}]},
-        {"filters": [{**SOFT, "name": "x" * 17}]},
+        {"filters": [{**SOFT, "name": "x" * 19}]},
         {"filters": [{**SOFT, "contrast": 1000}]},
         {"filters": [{**SOFT, "red": 10}]},
         {"filters": [{**SOFT, "film": "kodachrome"}]},
@@ -109,13 +109,20 @@ def test_exposure_cannot_change_during_a_photo(client, booth):
         {"filters": [{**SOFT, "sharpness": 5}]},
         {"filters": [{**SOFT, "noise": -5}]},
         {"filters": [SOFT, SOFT]},
-        {"filters": [{**SOFT, "id": f"custom-0000000{i}"} for i in range(9)]},
+        {"filters": [{**SOFT, "id": f"custom-{i:08}"} for i in range(21)]},
     ],
 )
 def test_refuses_bad_settings(client, change):
     before = current(client)
     assert client.put("/settings", json={**before, **change}).status_code == 422
     assert current(client) == before
+
+
+def test_takes_20_filters_with_long_names_and_black_and_white_film(client):
+    films = ["acros-ye", "acros-r", "acros-g", "monochrome-ye", "monochrome-r", "monochrome-g"]
+    filters = [{**SOFT, "id": f"custom-{i:08}", "name": "Vintage Kodachrome", "film": films[i % 6]} for i in range(20)]
+    assert client.put("/settings", json={**current(client), "filters": filters}).status_code == 200
+    assert current(client)["filters"] == filters
 
 
 def test_filters_saved_before_the_recipe_settings_still_load(store):

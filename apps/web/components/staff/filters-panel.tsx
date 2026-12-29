@@ -12,8 +12,8 @@ import { FILTERS } from "@/lib/filters";
 import { CHROME, type CustomFilter, FILMS, NEUTRAL, newFilter, toLook, WHITE_BALANCES, withBrightness } from "@/lib/look";
 import type { BoothSettings } from "@/lib/booth-settings";
 
-const MAX_FILTERS = 8;
-const NAME_LENGTH = 16;
+const MAX_FILTERS = 20;
+const NAME_LENGTH = 18;
 
 type SliderKey = { [K in keyof CustomFilter]: CustomFilter[K] extends number ? (number extends CustomFilter[K] ? K : never) : never }[keyof CustomFilter];
 /** `scale` turns the number on the screen into the stored one. */
@@ -119,8 +119,15 @@ export function FiltersPanel({ settings, photoId, onChange }: Props) {
           aria-label="Custom filters"
           value={selected ? [selected.id] : []}
           onValueChange={([id]) => id && setSelectedId(id)}
-          className="grid w-full grid-cols-2"
+          data-scrolls
+          className="-m-1 grid max-h-74 w-[calc(100%+0.5rem)] grid-cols-2 overflow-y-auto p-1 2xl:max-h-110"
         >
+          {filters.length < MAX_FILTERS && (
+            <Button variant="secondary" className="h-16 px-2 text-lg" onClick={add}>
+              <Plus aria-hidden />
+              Add filter
+            </Button>
+          )}
           {filters.map((filter) => (
             <ToggleGroupItem
               key={filter.id}
@@ -131,12 +138,6 @@ export function FiltersPanel({ settings, photoId, onChange }: Props) {
               <span className="truncate">{filter.name || "No name"}</span>
             </ToggleGroupItem>
           ))}
-          {filters.length < MAX_FILTERS && (
-            <Button variant="secondary" className="h-16 px-2 text-lg" onClick={add}>
-              <Plus aria-hidden />
-              Add filter
-            </Button>
-          )}
         </ToggleGroup>
       </div>
       {selected ? (

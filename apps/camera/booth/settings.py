@@ -50,7 +50,7 @@ class CustomFilter(BaseModel):
     """Names and ranges follow Fujifilm recipes. Everything with a default was added later, so older filters still load."""
 
     id: Annotated[str, StringConstraints(pattern="^custom-[0-9a-f]{8}$")]
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=16)]
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=18)]
     brightness: Signed
     contrast: Signed
     saturation: Signed
@@ -59,7 +59,8 @@ class CustomFilter(BaseModel):
     green: Shift = 0
     blue: Shift = 0
     film: Literal[
-        "as-shot", "velvia", "astia", "classic-chrome", "pro-neg-hi", "pro-neg-std", "eterna", "acros", "monochrome", "sepia"
+        "as-shot", "velvia", "astia", "classic-chrome", "pro-neg-hi", "pro-neg-std", "eterna", "acros", "acros-ye",
+        "acros-r", "acros-g", "monochrome", "monochrome-ye", "monochrome-r", "monochrome-g", "sepia",
     ] = "as-shot"
     dynamic_range: Literal[100, 200, 400] = 100
     chrome: Literal["off", "weak", "strong"] = "off"
@@ -76,7 +77,7 @@ class CustomFilter(BaseModel):
 class Settings(BaseModel):
     exposure: Exposure = Field(default_factory=Exposure)
     brightness: Signed = 0
-    filters: Annotated[list[CustomFilter], Field(max_length=8)] = []
+    filters: Annotated[list[CustomFilter], Field(max_length=20)] = []
 
     @field_validator("filters")
     @classmethod
