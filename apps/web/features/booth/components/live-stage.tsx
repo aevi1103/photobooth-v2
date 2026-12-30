@@ -1,20 +1,12 @@
 import { cn } from "cn";
 import { Preview } from "@/components/preview";
-import { PatternWaves } from "@/components/ui/pattern-waves";
+import { Waves } from "@/components/waves";
 
 export function LiveStage({ posing, covered }: { posing: boolean; covered: boolean }) {
   return (
     <div className="absolute inset-0 isolate grid place-items-center">
       <div className="absolute inset-0 bg-neutral-950">
-        <PatternWaves
-          color="#a3a3a3"
-          backgroundColor="transparent"
-          opacity={0.35}
-          shine={0.3}
-          fade="none"
-          interactive={false}
-          paused={covered}
-        />
+        <Waves paused={covered} />
       </div>
       <div
         className={cn(

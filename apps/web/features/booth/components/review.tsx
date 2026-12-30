@@ -3,6 +3,7 @@
 import { cn } from "cn";
 import { useId } from "react";
 import { Spinner } from "@/components/ui/spinner";
+import { Waves } from "@/components/waves";
 import { isCollage } from "@/features/collage/lib/collage";
 import { LookCanvas } from "@/features/filters/components/look-canvas";
 import { defaultFilter, findFilter, withBrightness } from "@/features/filters/lib/look";
@@ -35,12 +36,15 @@ export function Review({ state, settings, dispatch }: Props) {
   return (
     <div
       className={cn(
-        "absolute inset-0 grid gap-6 bg-background p-6",
+        "absolute inset-0 grid grid-rows-[minmax(0,1fr)] gap-6 bg-background p-6",
         onPrint
-          ? "grid-cols-[auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]"
-          : "grid-rows-[minmax(0,1fr)_auto]",
+          ? "grid-cols-[auto_minmax(0,1fr)]"
+          : "grid-cols-[minmax(0,1fr)_24rem] 2xl:grid-cols-[minmax(0,1fr)_34rem]",
       )}
     >
+      <div className="absolute inset-0">
+        <Waves />
+      </div>
       <div className={cn("relative min-h-0", onPrint && "aspect-2/3 h-full")}>
         {picture && <LookCanvas picture={picture} look={look} label="Your photo" />}
         {status === "failed" && (
@@ -65,24 +69,23 @@ export function Review({ state, settings, dispatch }: Props) {
           onSaved={(id) => dispatch({ type: "SAVED", id })}
         />
       )}
-      <div className={cn("grid min-w-0 gap-3", onPrint && "self-end")}>
-        <div className="flex items-end justify-between gap-6">
-          <h1 id={titleId} className="font-heading text-3xl font-bold">
-            Pick a filter
-          </h1>
-          <ReviewActions
-            canRetake={state.name === "review" && !state.retakeUsed}
-            saving={saving}
-            onRetake={() => dispatch({ type: "RETAKE", id: crypto.randomUUID() })}
-            onDone={() => dispatch({ type: "DONE" })}
-          />
-        </div>
+      <div className="relative grid min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-4">
+        <h1 id={titleId} className="font-heading text-3xl font-bold">
+          Pick a filter
+        </h1>
         <FilterPicker
           labelledBy={titleId}
+          photoId={ids[0]}
           settings={settings}
           filter={filter}
           disabled={saving || status === "failed"}
           onPick={(picked) => dispatch({ type: "PICK", filter: picked })}
+        />
+        <ReviewActions
+          canRetake={state.name === "review" && !state.retakeUsed}
+          saving={saving}
+          onRetake={() => dispatch({ type: "RETAKE", id: crypto.randomUUID() })}
+          onDone={() => dispatch({ type: "DONE" })}
         />
       </div>
     </div>

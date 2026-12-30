@@ -78,6 +78,28 @@ for (const [width, height] of [
   });
 }
 
+test("every filter shows a preview of the photo, on the right of it", async ({ page }) => {
+  await openBooth(page);
+  await button(page, "Touch to start").click();
+  await reviewing(page);
+  const colors = (name: string) =>
+    button(page, name)
+      .locator("canvas")
+      .evaluate((canvas: HTMLCanvasElement) => {
+        const { data } = canvas
+          .getContext("2d")!
+          .getImageData(canvas.width / 2, canvas.height / 4, 1, 1);
+        return [...data];
+      });
+  await expect.poll(async () => (await colors("Original"))[3]).toBe(255);
+  const [red, green, blue] = await colors("Mono");
+  expect(Math.max(red, green, blue) - Math.min(red, green, blue)).toBeLessThanOrEqual(4);
+  expect(await colors("Warm")).not.toEqual(await colors("Original"));
+  const photo = (await guestPicture(page).boundingBox())!;
+  const filter = (await button(page, "Original").boundingBox())!;
+  expect(filter.x).toBeGreaterThanOrEqual(photo.x + photo.width);
+});
+
 test("one retake", async ({ page, request }) => {
   const before = (await status(request)).photo_count;
   await page.goto("/");
@@ -171,6 +193,29 @@ test("the live picture is framed in the middle, over moving waves", async ({ pag
   }
 });
 
+test("an event's image floats over moving waves", async ({ page, request }) => {
+  await page.goto("/");
+  const data = Buffer.from(await picture(page, 900, 600));
+  const { id } = await (await request.post(`${mine().camera}/event-images`, { data })).json();
+  await showEvent(request, { title: "Ana and Ben", image: id });
+  await openBooth(page);
+  const start = button(page, "Touch to start");
+  await expect(start.locator("img")).toBeVisible();
+  await expect
+    .poll(() => start.locator("canvas[aria-hidden]").boundingBox())
+    .toEqual({ x: 0, y: 0, ...page.viewportSize()! });
+  const corner = () => page.screenshot({ clip: { x: 700, y: 980, width: 400, height: 90 } });
+  const first = await corner();
+  await expect.poll(async () => (await corner()).equals(first)).toBe(false);
+  const top = async () => (await start.locator("img").boundingBox())!.y;
+  const firstTop = await top();
+  await expect.poll(async () => Math.abs((await top()) - firstTop)).toBeGreaterThan(3);
+  await expect(start.locator("img")).toHaveCSS("border-top-width", "0px");
+  await page.screenshot({ path: "test-results/screens/event-waves.png" });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(start.locator("img")).toHaveCSS("animation-name", "none");
+});
+
 test("the booth works on a screen that cannot draw the waves", async ({ page }) => {
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext;
@@ -246,6 +291,8 @@ for (const [width, height] of [
     await page.waitForTimeout(500);
     await shot("countdown");
     await expect(guestPicture(page)).toBeVisible({ timeout: 15_000 });
+    const waves = page.locator("canvas[aria-hidden]").nth(1); // the first is on the live screen behind
+    expect(await waves.boundingBox()).toEqual({ x: 0, y: 0, width, height });
     await expectFits(page);
     await shot("review");
     await button(page, "Done").click();

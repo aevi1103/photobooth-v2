@@ -49,7 +49,7 @@ Hold the top right corner of the start screen for 3 seconds, or press Ctrl/Cmd +
 
 - **Camera** tab: aperture, ISO, shutter (up to 1/250, the fastest that works with flash) and brightness. Brightness is added by the app to what guests see and save, never to the original. The countdown before each photo (3 to 10 seconds) is here too; it beeps once a second through the computer's speakers
 - **Filters** tab: every filter with a preview on the newest photo. The checkbox decides whether guests can pick it at this event; Original is always on. **Default filter** is the one guests start with, and the one saved if they pick nothing; if it is turned off or deleted, they start with Original. Touch a row to open its preview and settings
-  - Up to 20 custom filters with Fujifilm recipe settings (Film Simulation, Dynamic Range, Grain Effect, Color Chrome Effect, WB, Highlight, Shadow, Color, Sharpness, Noise Reduction, Exposure Compensation). Guests see them after the built-in ones and swipe sideways for more
+  - Up to 20 custom filters with Fujifilm recipe settings (Film Simulation, Dynamic Range, Grain Effect, Color Chrome Effect, WB, Highlight, Shadow, Color, Sharpness, Noise Reduction, Exposure Compensation). Guests see them after the built-in ones and swipe up for more, and each filter shows a preview of their photo
   - Double-tap a slider to set it to 0, or type a value in its box. **Reset all** clears every setting of that filter
   - The looks are the app's own estimates, applied to the finished JPEG. They are not Fujifilm's processing. Keep the camera itself on Provia/Standard and Auto WB, or its look is added twice
 

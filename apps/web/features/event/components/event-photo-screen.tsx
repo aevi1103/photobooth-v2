@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
+import { Waves } from "@/components/waves";
 
 type Props = { image: string | null; fallback: ReactNode; children: ReactNode };
 
@@ -19,7 +20,10 @@ export function EventPhotoScreen({ image, fallback, children }: Props) {
         className="absolute inset-0 scale-110 bg-cover bg-center blur-2xl"
         style={{ backgroundImage: `url(${src})` }}
       />
-      <span className="absolute inset-0 grid grid-cols-[1.4fr_1fr] grid-rows-[minmax(0,1fr)] gap-10 bg-background/75 p-10">
+      <span className="absolute inset-0 bg-background/75">
+        <Waves />
+      </span>
+      <span className="absolute inset-0 grid grid-cols-[1.4fr_1fr] grid-rows-[minmax(0,1fr)] gap-10 p-10">
         <span className="relative">
           <img
             ref={(element) => {
@@ -28,7 +32,7 @@ export function EventPhotoScreen({ image, fallback, children }: Props) {
             src={src}
             alt=""
             onError={() => setBrokenImage(image)}
-            className="absolute inset-0 m-auto max-h-full max-w-full rounded-[calc(var(--radius)*2)] border-8 border-white shadow-2xl 2xl:border-12"
+            className="absolute inset-0 m-auto max-h-full max-w-full rounded-[calc(var(--radius)*2)] shadow-[0_2rem_4rem_rgb(0_0_0/60%),0_0_5rem_rgb(255_255_255/25%)] motion-safe:animate-float"
           />
         </span>
         <span className="flex min-w-0 flex-col items-center justify-center gap-8 text-center">

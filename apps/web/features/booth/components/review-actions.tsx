@@ -5,7 +5,7 @@ type Props = { canRetake: boolean; saving: boolean; onRetake: () => void; onDone
 
 export function ReviewActions({ canRetake, saving, onRetake, onDone }: Props) {
   return (
-    <div className="flex shrink-0 gap-4">
+    <div className="flex gap-4 *:flex-1 *:px-4">
       {canRetake && (
         <Button variant="secondary" size="touch" disabled={saving} onClick={onRetake}>
           <RotateCcw aria-hidden />

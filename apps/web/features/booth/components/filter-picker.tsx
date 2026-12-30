@@ -1,42 +1,58 @@
+"use client";
+
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { guestFilters } from "@/features/filters/lib/look";
+import { LookThumbnail } from "@/features/filters/components/look-thumbnail";
+import { findFilter, guestFilters, withBrightness } from "@/features/filters/lib/look";
+import { loadPhotoPicture } from "@/features/filters/lib/photo-picture";
 import type { BoothLook } from "@/features/filters/types/look";
+import { useResource } from "@/hooks/use-resource";
 
 type Props = {
   labelledBy: string;
+  photoId: string;
   settings: BoothLook;
   filter: string;
   disabled: boolean;
   onPick: (filter: string) => void;
 };
 
-const showPicked = (strip: HTMLDivElement | null) =>
-  strip
-    ?.querySelector('[aria-pressed="true"]')
-    ?.scrollIntoView({ inline: "center", block: "nearest" });
+const showPicked = (list: HTMLDivElement | null) =>
+  list?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "center" });
 
-export function FilterPicker({ labelledBy, settings, filter, disabled, onPick }: Props) {
+export function FilterPicker(props: Props) {
+  const { labelledBy, photoId, settings, filter, disabled, onPick } = props;
+  const { value: sample } = useResource(
+    () => loadPhotoPicture(`/api/photos/${photoId}/thumbnail`),
+    (loaded) => loaded.destroy(),
+  );
   return (
     <div
       ref={showPicked}
       data-scrolls
-      className="-mr-6 -ml-1 overflow-x-auto p-1 [mask-image:linear-gradient(to_left,transparent,black_6rem)] [scrollbar-width:none]"
+      className="-m-1 overflow-y-auto p-1 [mask-image:linear-gradient(to_top,transparent,black_4rem)] [scrollbar-width:none]"
     >
       <ToggleGroup
         aria-labelledby={labelledBy}
         value={[filter]}
         onValueChange={([picked]) => picked && onPick(picked)}
         disabled={disabled}
-        className="grid w-max auto-cols-[minmax(9rem,max-content)] grid-flow-col grid-rows-2 pr-24"
+        className="grid w-full grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] items-stretch gap-3 pb-16"
       >
         {guestFilters(settings).map(({ id, name }) => (
           <ToggleGroupItem
             key={id}
             value={id}
             variant="outline"
-            className="h-16 px-4 text-xl whitespace-nowrap aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+            className="h-auto min-w-0 flex-col justify-start gap-2 rounded-lg bg-background/70 p-2 text-xl leading-tight whitespace-normal aria-pressed:bg-primary aria-pressed:text-primary-foreground"
           >
-            {name}
+            <LookThumbnail
+              picture={sample}
+              look={withBrightness(findFilter(id, settings.filters), settings.brightness)}
+              className="aspect-3/2 h-auto w-full"
+            />
+            <span className="grid min-h-12 max-w-full grow place-items-center text-balance break-words">
+              {name}
+            </span>
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
