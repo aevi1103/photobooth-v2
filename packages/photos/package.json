@@ -1,0 +1,27 @@
+{
+  "name": "@photobooth/photos",
+  "version": "0.1.0",
+  "private": true,
+  "exports": {
+    "./*": "./src/*.tsx",
+    "./types": "./src/types.ts"
+  },
+  "scripts": {
+    "lint": "biome check && tsc --noEmit"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.10.0",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
+    "lucide-react": "^1.96.0"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@biomejs/runtime": "2.6.12",
+    "@types/react": "^19",
+    "typescript": "^5"
+  }
+}

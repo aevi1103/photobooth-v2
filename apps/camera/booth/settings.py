@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 import psycopg
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from .db import Database
 
@@ -78,6 +78,20 @@ class CustomFilter(BaseModel):
 ImageId = Annotated[str, StringConstraints(pattern="^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")]
 
 
+class Frame(BaseModel):
+    """A finished 4x6 inch design with transparent boxes for the photos. With fewer photos than boxes, they repeat."""
+
+    image: ImageId
+    boxes: Annotated[int, Field(ge=1, le=12)]
+    photos: Annotated[int, Field(ge=1, le=12)]
+
+    @model_validator(mode="after")
+    def every_photo_has_a_box(self):
+        if self.photos > self.boxes:
+            raise ValueError("there are more photos than boxes")
+        return self
+
+
 class Collage(BaseModel):
     """Several photos on one print. What each design looks like is in apps/web/features/collage/lib/collage.ts."""
 
@@ -87,11 +101,14 @@ class Collage(BaseModel):
     border: Annotated[int, Field(ge=0, le=8)] = 3  # millimeters
     color: Annotated[str, StringConstraints(pattern="^#[0-9a-f]{6}$")] = "#ffffff"
     background: ImageId | None = None  # a picture in place of the color
+    framed: bool = False  # the photos go into `frame`, and the strip settings above are not used
+    frame: Frame | None = None
 
 
 class Event(BaseModel):
-    """Shown on the start screen."""
+    """The current one, shown on the start screen. All events are in events.py."""
 
+    id: ImageId | None = None
     title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] = ""
     details: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
     image: ImageId | None = None
@@ -162,9 +179,11 @@ class SettingsStore:
 
     def save(self, settings: Settings) -> None:
         """Also removes pictures that are no longer used, in the same statement."""
-        used = [id for id in (settings.event.image, settings.collage.background) if id]
+        frame = settings.collage.frame
+        used = [id for id in (settings.event.image, settings.collage.background, frame and frame.image) if id]
         self._db.run(
-            "WITH unused AS (DELETE FROM event_images WHERE id <> ALL(%s::uuid[]))"
+            "WITH unused AS (DELETE FROM event_images WHERE id <> ALL(%s::uuid[])"
+            " AND NOT EXISTS (SELECT FROM events WHERE events.image = event_images.id))"
             " INSERT INTO settings (value) VALUES (%s)"
             " ON CONFLICT (id) DO UPDATE SET value = excluded.value, updated_at = now()",
             (used, Jsonb(settings.model_dump())),

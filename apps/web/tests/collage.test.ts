@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { DEFAULT_COLLAGE, DESIGNS, PAPER, STRIP } from "@/features/collage/constants/collage";
-import { stripLayout, titleLines } from "@/features/collage/lib/collage";
+import { isCollage, shotCount, stripLayout, titleLines } from "@/features/collage/lib/collage";
 
 test("the app and the camera service know the same designs", () => {
   const python = readFileSync("../camera/booth/settings.py", "utf8").match(
@@ -50,4 +50,19 @@ test("a long title goes over several lines of similar length", () => {
   expect(titleLines("Ana & Ben", 1)).toEqual(["Ana & Ben"]);
   expect(titleLines("The wedding of Ana and Ben", 2)).toEqual(["The wedding", "of Ana and Ben"]);
   expect(titleLines("Party", 3)).toEqual(["Party"]);
+});
+
+test("a frame decides how many photos a guest takes, and one photo in it is still a collage", () => {
+  const frame = { image: "", boxes: 6, photos: 6 };
+  const collage = { ...DEFAULT_COLLAGE, enabled: true };
+  const framed = { ...collage, framed: true, frame };
+  expect(shotCount(DEFAULT_COLLAGE)).toBe(1);
+  expect(shotCount({ ...framed, enabled: false })).toBe(1);
+  expect(shotCount({ ...framed, framed: false })).toBe(3);
+  expect(shotCount(framed)).toBe(6);
+  expect(shotCount({ ...framed, frame: null })).toBe(1);
+  expect(isCollage(["a"], DEFAULT_COLLAGE)).toBe(false);
+  expect(isCollage(["a"], { ...framed, frame: null })).toBe(false);
+  expect(isCollage(["a"], { ...framed, frame: { ...frame, photos: 1 } })).toBe(true);
+  expect(isCollage(["a", "b"], collage)).toBe(true);
 });

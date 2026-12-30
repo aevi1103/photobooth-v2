@@ -3,14 +3,16 @@
 import logging
 import threading
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import NoReturn
 
 import psycopg
 
+from . import events
 from .camera import Camera, CameraError, CameraInfo
 from .live import LivePicture
-from .settings import Settings, SettingsStore
+from .settings import Event, Settings, SettingsStore
+from .sharing import Sharing
 from .store import Photo, PhotoStore, jpeg_size
 
 log = logging.getLogger(__name__)
@@ -26,12 +28,15 @@ class BoothError(Exception):
 
 
 class Booth:
-    def __init__(self, camera: Camera, store: PhotoStore):
+    def __init__(self, camera: Camera, store: PhotoStore, sharing: Sharing | None = None):
         self.camera = camera
         self.store = store
+        self.sharing = sharing or Sharing(store)
         self._settings_store = SettingsStore(store.root, store.db)
         self.settings = self._settings_store.load()
         self.camera.exposure = self.settings.exposure
+        self._keep_old_event()
+        self.store.event_id = self.settings.event.id
         self._capturing = threading.Lock()  # one photo at a time; a second press is refused
         self._usb = threading.Lock()  # held for every camera call; a press waits for it
         self._stopping = threading.Event()
@@ -48,11 +53,13 @@ class Booth:
     def start(self) -> None:
         threading.Thread(target=self._run, daemon=True, name="camera-check").start()
         threading.Thread(target=self.live.run, args=(self._stopping,), daemon=True, name="live-picture").start()
+        threading.Thread(target=self.sharing.run, args=(self._stopping,), daemon=True, name="sharing").start()
         self._compressing = threading.Thread(target=self._compress, daemon=True, name="compress")
         self._compressing.start()
 
     def stop(self) -> None:
         self._stopping.set()
+        self.sharing.wake()
         if self._compressing:
             self._compressing.join()
         with self._usb:
@@ -137,10 +144,14 @@ class Booth:
             self._capturing.release()
 
     def update_settings(self, new: Settings) -> Settings:
-        """Saved even while the camera is disconnected; it gets the exposure when it connects."""
+        """Saved even while the camera is disconnected; it gets the exposure when it connects.
+
+        The event stays: it is changed with use_event, and staff may send settings from before that.
+        """
         if not self._capturing.acquire(blocking=False):
             raise BoothError("busy", "A photo is being taken. Try again.")
         try:
+            new = new.model_copy(update={"event": self.settings.event})
             changed = new.exposure != self.settings.exposure
             self._settings_store.save(new)
             self.settings = new
@@ -158,6 +169,75 @@ class Booth:
         finally:
             self._capturing.release()
         return self.settings
+
+    def list_events(self) -> list[dict]:
+        photos = self.store.photos_per_event()
+        return [
+            {**event, "photos": photos[event["id"]], "current": event["id"] == self.settings.event.id}
+            for event in events.load(self.store.db)
+        ]
+
+    def change_event(self, id: str, details: events.EventDetails) -> None:
+        events.change(self.store.db, id, details)
+        if id == self.settings.event.id:
+            self.use_event(id)
+
+    def use_event(self, id: str) -> None:
+        """Guests see this event from now on, and new photos belong to it."""
+        found = events.get(self.store.db, id)
+        self._switch_event(Event(id=id, title=found["title"], details=found["details"], image=found["image"]))
+
+    def stop_event(self, id: str) -> None:
+        """Until another event is used, new photos belong to none."""
+        if id == self.settings.event.id:
+            self._switch_event(Event())
+
+    def _switch_event(self, event: Event) -> None:
+        if not self._capturing.acquire(blocking=False):
+            raise BoothError("busy", "A photo is being taken. Try again.")
+        try:
+            self._save_event(event)
+            self.store.event_id = event.id
+        finally:
+            self._capturing.release()
+
+    def delete_event(self, id: str) -> None:
+        if id == self.settings.event.id:
+            raise BoothError("event_in_use", "This is the current event. Use another one first.")
+        if self.store.photos_per_event()[id]:
+            raise BoothError("event_in_use", "This event has photos. Move them to another event first.")
+        if self.sharing.is_shared(id):
+            raise BoothError("event_in_use", "This event is shared. Turn off sharing in the gallery first.")
+        events.delete(self.store.db, id)
+
+    def move_photos(self, ids: list[str], event_id: str | None) -> None:
+        if event_id:
+            events.get(self.store.db, event_id)
+        self.store.change(ids, event_id=event_id)
+        self.sharing.wake()
+
+    def choose_for_cloud(self, ids: list[str], cloud: str) -> None:
+        """Photos to upload by hand, or to take out and keep out."""
+        self.store.change(ids, cloud=cloud)
+        self.sharing.wake()
+
+    def _keep_old_event(self) -> None:
+        """Before there was a list, the event was only in the settings."""
+        event = self.settings.event
+        if event.id or event == Event():
+            return
+        try:
+            details = events.EventDetails(
+                title=event.title or "Event", date=date.today(), details=event.details, image=event.image
+            )
+            self._save_event(event.model_copy(update={"id": events.add(self.store.db, details)}))
+        except psycopg.Error as error:
+            log.error("the event could not be added to the list: %s", error)
+
+    def _save_event(self, event: Event) -> None:
+        settings = self.settings.model_copy(update={"event": event})
+        self._settings_store.save(settings)
+        self.settings = settings
 
     def status(self) -> dict:
         """Uses only remembered values, so it answers at once during a capture."""

@@ -3,7 +3,11 @@
   "private": true,
   "packageManager": "pnpm@11.3.0",
   "scripts": {
-    "dev": "docker compose -f compose.yaml -f compose.mac-usb.yaml up --detach --wait db && turbo run dev",
+    "db": "docker compose -f compose.yaml -f compose.mac-usb.yaml up --detach --wait db",
+    "dev": "pnpm db && turbo run dev",
+    "dev:mac": "BOOTH_CAMERA=gphoto scripts/mac-camera.sh pnpm dev",
+    "dev:web": "turbo run dev --filter=web",
+    "dev:camera": "pnpm db && turbo run dev --filter=camera",
     "build": "turbo run build",
     "test": "scripts/with-test-db.sh turbo run test",
     "coverage": "scripts/with-test-db.sh turbo run coverage",

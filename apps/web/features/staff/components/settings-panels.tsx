@@ -26,7 +26,7 @@ type Props = {
 
 export function SettingsPanels({ draft, choices, settings, photoId, onSignedOut }: Props) {
   const { event, theme, collage } = draft;
-  const { edit, editEvent, save, saving, error } = settings;
+  const { edit, showEvent, save, saving, error } = settings;
   return (
     <>
       <Panel tab="camera">
@@ -43,7 +43,7 @@ export function SettingsPanels({ draft, choices, settings, photoId, onSignedOut 
         />
       </Panel>
       <Panel tab="event">
-        <EventPanel event={event} onChange={editEvent} onSignedOut={onSignedOut} />
+        <EventPanel onCurrent={showEvent} onSignedOut={onSignedOut} />
       </Panel>
       <Panel tab="theme">
         <ThemePanel
@@ -53,7 +53,7 @@ export function SettingsPanels({ draft, choices, settings, photoId, onSignedOut 
           onChange={(next) => edit({ theme: next })}
         />
       </Panel>
-      <Panel tab="collage">
+      <Panel tab="capture mode">
         <CollagePanel
           collage={collage}
           title={event.title.trim()}

@@ -32,9 +32,11 @@ function StatusFacts({ status, connected }: { status: Status; connected: boolean
 
 export function StatusPanel({
   status,
+  eventTitle,
   unreachable,
 }: {
   status: Status | null;
+  eventTitle: string | undefined;
   unreachable: boolean;
 }) {
   return (
@@ -44,6 +46,7 @@ export function StatusPanel({
       </div>
       <dl>
         {(status || unreachable) && <ServiceFact running={!unreachable} />}
+        {eventTitle !== undefined && <Fact name="Event">{eventTitle || "No event"}</Fact>}
         {status && <StatusFacts status={status} connected={status.connected && !unreachable} />}
       </dl>
       {unreachable && <ErrorAlert>The camera service is not answering.</ErrorAlert>}

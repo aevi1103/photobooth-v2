@@ -7,13 +7,22 @@ import * as look from "@/app/api/look/route";
 import * as filtered from "@/app/api/photos/[id]/filtered/route";
 import * as original from "@/app/api/photos/[id]/original/route";
 import * as addEventImage from "@/app/api/staff/event-image/route";
+import * as currentEvent from "@/app/api/staff/events/[id]/current/route";
+import * as event from "@/app/api/staff/events/[id]/route";
+import * as eventShare from "@/app/api/staff/events/[id]/share/route";
+import * as events from "@/app/api/staff/events/route";
+import * as gallery from "@/app/api/staff/gallery/route";
 import * as login from "@/app/api/staff/login/route";
 import * as logs from "@/app/api/staff/logs/route";
 import * as staffFiltered from "@/app/api/staff/photos/[id]/filtered/route";
+import * as photoShare from "@/app/api/staff/photos/[id]/share/route";
 import * as thumbnail from "@/app/api/staff/photos/[id]/thumbnail/route";
+import * as photosCloud from "@/app/api/staff/photos/cloud/route";
+import * as photosEvent from "@/app/api/staff/photos/event/route";
 import * as photos from "@/app/api/staff/photos/route";
 import * as reconnect from "@/app/api/staff/reconnect/route";
 import * as settings from "@/app/api/staff/settings/route";
+import * as sharing from "@/app/api/staff/sharing/route";
 import * as status from "@/app/api/staff/status/route";
 import * as testShot from "@/app/api/staff/test-shot/route";
 import { resetAttempts } from "@/features/staff/lib/staff-auth";
@@ -173,8 +182,20 @@ test("staff routes need a sign-in", async () => {
     settings.GET(send("GET")),
     settings.PUT(send("PUT", "{}")),
     addEventImage.POST(send("POST", "x")),
+    events.GET(send("GET")),
+    events.POST(send("POST", "{}")),
+    event.PUT(send("PUT", "{}"), params(ID)),
+    event.DELETE(send("DELETE"), params(ID)),
+    currentEvent.PUT(send("PUT"), params(ID)),
+    photosEvent.PUT(send("PUT", "{}")),
+    gallery.GET(send("GET")),
+    sharing.GET(send("GET")),
+    photosCloud.PUT(send("PUT", "{}")),
+    eventShare.POST(send("POST", "{}"), params(ID)),
+    eventShare.DELETE(send("DELETE"), params(ID)),
+    photoShare.POST(send("POST"), params(ID)),
   ]);
-  expect(responses.map((response) => response.status)).toEqual(Array(10).fill(401));
+  expect(responses.map((response) => response.status)).toEqual(Array(22).fill(401));
   expect(camera).not.toHaveBeenCalled();
 });
 

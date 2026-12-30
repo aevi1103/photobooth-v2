@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
+import type { Photo } from "@/features/gallery/types/photo";
 import { PhotoGrid } from "@/features/staff/components/photo-grid";
-import type { Photo } from "@/features/staff/types/staff";
 
 const guestPhoto: Photo = {
   id: "photo-1",
@@ -10,6 +10,7 @@ const guestPhoto: Photo = {
   filter: "mono",
   width: 6240,
   height: 4160,
+  event_id: null,
 };
 const collage: Photo = { ...guestPhoto, kind: "collage", width: 2400, height: 3600 };
 

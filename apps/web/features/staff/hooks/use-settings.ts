@@ -53,8 +53,12 @@ export function useSettings(onSignedOut: () => void) {
   const edit = (part: Partial<BoothSettings>) =>
     setDraft((current) => current && { ...current, ...part });
 
-  const editEvent = (part: Partial<BoothEvent>) =>
-    setDraft((current) => current && { ...current, event: { ...current.event, ...part } });
+  function showEvent({ id, title, details, image }: BoothEvent) {
+    const withEvent = (current: BoothSettings | null) =>
+      current && { ...current, event: { id, title, details, image } };
+    setSaved(withEvent);
+    setDraft(withEvent);
+  }
 
   return {
     draft,
@@ -66,7 +70,7 @@ export function useSettings(onSignedOut: () => void) {
     save,
     undo,
     edit,
-    editEvent,
+    showEvent,
   };
 }
 

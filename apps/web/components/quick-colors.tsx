@@ -15,10 +15,10 @@ export function QuickColors({ value, colors, hasDefault, onChange }: Props) {
       size="touch"
       value={[value]}
       onValueChange={([next]) => next && onChange(next)}
-      className="grid w-full grid-cols-4"
+      className="grid w-full grid-cols-5"
     >
       {hasDefault && (
-        <ToggleGroupItem value="default" className="col-span-4">
+        <ToggleGroupItem value="default" className="col-span-2">
           Default
         </ToggleGroupItem>
       )}

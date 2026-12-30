@@ -12,6 +12,14 @@ log = logging.getLogger(__name__)
 
 # shortcut: created if missing, and every change must be safe to repeat. Add a migration tool once one is not.
 TABLES = """
+CREATE TABLE IF NOT EXISTS events (
+    id uuid PRIMARY KEY,
+    title text NOT NULL,
+    date date NOT NULL,
+    details text NOT NULL,
+    image uuid, -- in event_images
+    created_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS photos (
     id uuid PRIMARY KEY,
     created_at timestamptz NOT NULL,
@@ -34,6 +42,8 @@ CREATE TABLE IF NOT EXISTS event_images (
     id uuid PRIMARY KEY,
     webp bytea NOT NULL
 );
+ALTER TABLE photos ADD COLUMN IF NOT EXISTS event_id uuid REFERENCES events (id);
+ALTER TABLE photos ADD COLUMN IF NOT EXISTS cloud text CHECK (cloud IN ('upload', 'leave-out'));
 -- Set again at every start, because older databases have it without 'collage'.
 ALTER TABLE photos DROP CONSTRAINT IF EXISTS photos_kind_check;
 ALTER TABLE photos ADD CONSTRAINT photos_kind_check CHECK (kind IN ('guest', 'staff', 'recovered', 'collage'));

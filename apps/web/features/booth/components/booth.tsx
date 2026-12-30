@@ -11,6 +11,7 @@ import { BoothScreen } from "./booth-screen";
 import { CornerHold } from "./corner-hold";
 import { HealthWatch } from "./health-watch";
 import { LiveStage } from "./live-stage";
+import { StaffShortcut } from "./staff-shortcut";
 
 const IDLE_MS = 45_000;
 
@@ -35,6 +36,7 @@ export function Booth({ initialSettings }: { initialSettings: GuestSettings }) {
       {waitsForGuest && <IdleTimer ms={IDLE_MS} onIdle={() => dispatch({ type: "IDLE" })} />}
       <BoothScreen state={state} settings={settings} onStartShown={refresh} dispatch={dispatch} />
       {(atStart || atHost) && <CornerHold />}
+      <StaffShortcut />
       {simulated && (
         <Badge
           variant="destructive"

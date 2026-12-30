@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge";
+import { thumbnailPath } from "@/features/gallery/lib/gallery-photo";
+import type { Photo } from "@/features/gallery/types/photo";
 import { formatTime } from "../lib/format-time";
-import type { Photo } from "../types/staff";
 
 const KIND_NAMES = { guest: "", staff: "Staff", recovered: "Recovered", collage: "Collage" };
 
@@ -13,7 +14,7 @@ export function PhotoTile({ photo, expectsFilteredCopy, onOpen }: Props) {
   return (
     <li className="group relative min-h-0 overflow-hidden rounded-md bg-card">
       <img
-        src={`/api/staff/photos/${photo.id}/thumbnail?${photo.filter ?? ""}`}
+        src={thumbnailPath(photo)}
         alt={`Photo taken at ${takenAt}`}
         className="size-full object-cover group-hover:scale-110 motion-safe:transition-transform motion-safe:duration-300"
       />

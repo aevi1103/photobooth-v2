@@ -1,8 +1,9 @@
 import { useState } from "react";
+import type { Photo } from "@/features/gallery/types/photo";
 import { useMountEffect } from "@/hooks/use-mount-effect";
 import { repeat } from "@/lib/repeat";
 import { type Command, loadBooth, SIGNED_OUT, sendCommand } from "../services/staff-api";
-import type { Photo, Status } from "../types/staff";
+import type { Status } from "../types/staff";
 
 const POLL_MS = 3_000;
 

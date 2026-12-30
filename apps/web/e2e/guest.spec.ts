@@ -13,6 +13,7 @@ import {
   ready,
   reviewing,
   settings,
+  showEvent,
   simulate,
   status,
   test,
@@ -219,9 +220,9 @@ for (const [width, height] of [
 
 test("the page arrives with the event and its theme", async ({ request }) => {
   const saved = await settings(request);
-  const event = { title: "Ana and Ben", details: "", image: null };
+  await showEvent(request, { title: "Ana and Ben" });
   const theme = { ...saved.theme, color: "#c70036", heading_font: "lora" };
-  const data = { ...saved, event, theme };
+  const data = { ...saved, theme };
   expect((await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
   const html = await (await request.get("/")).text();
   expect(html).toContain("Ana and Ben");

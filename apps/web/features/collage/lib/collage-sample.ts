@@ -1,14 +1,21 @@
 import { loadPhoto } from "@/lib/load-photo";
 import type { Collage } from "../types/collage";
 import {
+  activeFrame,
   drawCollage,
   loadBackground,
   loadTitleFont,
   type Picture,
   type TitleFont,
 } from "./collage";
+import { drawFramed, type LoadedFrame, loadFrame } from "./frame";
 
-export type SampleParts = { photo: Picture; font: TitleFont; background: ImageBitmap | null };
+export type SampleParts = {
+  photo: Picture;
+  font: TitleFont;
+  background: ImageBitmap | null;
+  frame: LoadedFrame | null;
+};
 
 function grayPhoto() {
   const canvas = Object.assign(document.createElement("canvas"), { width: 3, height: 2 });
@@ -30,22 +37,31 @@ export async function loadSampleParts(
   photoId: string | undefined,
   title: string,
   font: string,
-  backgroundId: string | null,
+  collage: Collage,
 ): Promise<SampleParts> {
-  const [photo, titleFont, background] = await Promise.all([
+  const chosen = activeFrame(collage);
+  const [photo, titleFont, background, frame] = await Promise.all([
     loadThumbnail(photoId),
     loadTitleFont(title, font),
-    loadBackground(backgroundId),
+    loadBackground(collage.background),
+    chosen && loadFrame(chosen.image),
   ]);
-  return { photo, font: titleFont, background };
+  return { photo, font: titleFont, background, frame };
+}
+
+export function closeSampleParts({ background, frame }: SampleParts) {
+  background?.close();
+  frame?.image.close();
 }
 
 /** The whole print, with the same photo in every place. */
 export function drawSample(
   canvas: HTMLCanvasElement,
-  { photo, font, background }: SampleParts,
+  { photo, font, background, frame }: SampleParts,
   collage: Collage,
   title: string,
 ) {
-  drawCollage(canvas.getContext("2d")!, () => photo, collage, title, font, background);
+  const context = canvas.getContext("2d")!;
+  if (frame) drawFramed(context, () => photo, frame, 1);
+  else drawCollage(context, () => photo, collage, title, font, background);
 }

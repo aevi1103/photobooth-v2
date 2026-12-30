@@ -10,6 +10,7 @@ from booth.camera import SimulatedCamera
 from booth.service import Booth
 from booth.settings import Exposure, Settings, SettingsStore
 
+ID = "0b0e8c5a-6a39-4a52-9d9d-0a7c2f6f1a11"
 SOFT = {
     "id": "custom-0a1b2c3d", "name": "Soft", "brightness": 10, "contrast": -20, "saturation": 5,
     "warmth": 30, "red": 2, "green": 0, "blue": -4, "fade": 15, "vignette": 20, "grain": 0,
@@ -44,9 +45,10 @@ def test_defaults_and_choices(client):
     body = client.get("/settings").json()
     assert body["settings"] == {
         "exposure": {"shutter": "1/125", "aperture": "f/5.6", "iso": "200"}, "brightness": 0, "countdown": 3,
-        "collage": {"enabled": False, "photos": 3, "design": "plain", "border": 3, "color": "#ffffff", "background": None},
+        "collage": {"enabled": False, "photos": 3, "design": "plain", "border": 3, "color": "#ffffff", "background": None, "framed": False,
+                    "frame": None},
         "filters": [], "hidden": [], "default_filter": "none",
-        "event": {"title": "", "details": "", "image": None}, "theme": {
+        "event": {"id": None, "title": "", "details": "", "image": None}, "theme": {
             "color": "default", "mode": "dark", "heading_font": "figtree", "body_font": "inter", "radius": "medium",
             "text_size": "medium",
         },
@@ -60,9 +62,9 @@ def test_defaults_and_choices(client):
 def test_settings_reach_the_camera_and_survive_a_restart(client, cam, store):
     new = {
         "exposure": {"shutter": "1/60", "aperture": "f/8", "iso": "800"}, "brightness": 25, "countdown": 10,
-        "collage": {"enabled": True, "photos": 4, "design": "film", "border": 8, "color": "#000000", "background": None},
+        "collage": {"enabled": True, "photos": 4, "design": "film", "border": 8, "color": "#000000", "background": None, "framed": False,
+                    "frame": None},
         "filters": [SOFT], "hidden": ["mono"], "default_filter": SOFT["id"],
-        "event": {"title": "Ana & Ben", "details": "June 5\nGarden", "image": None},
         "theme": {
             "color": "#c70036", "mode": "light", "heading_font": "great-vibes", "body_font": "lora", "radius": "none",
             "text_size": "extra-large",
@@ -73,7 +75,7 @@ def test_settings_reach_the_camera_and_survive_a_restart(client, cam, store):
     assert cam.exposures_applied == 1
     restarted = SimulatedCamera((600, 400))
     booth = Booth(restarted, store)
-    assert booth.settings.model_dump() == new
+    assert booth.settings.model_dump(exclude={"event"}) == new
     assert restarted.exposure.iso == "800"
 
 
@@ -140,6 +142,10 @@ def test_exposure_cannot_change_during_a_photo(client, booth):
         {"collage": {"border": 9}},
         {"collage": {"color": "white"}},
         {"collage": {"background": "../status"}},
+        {"collage": {"frame": {"image": "../status", "boxes": 6, "photos": 6}}},
+        {"collage": {"frame": {"image": ID, "boxes": 6, "photos": 7}}},
+        {"collage": {"frame": {"image": ID, "boxes": 6, "photos": 0}}},
+        {"collage": {"frame": {"image": ID, "boxes": 13, "photos": 6}}},
         {"countdown": 11},
         {"countdown": 3.5},
         {"theme": {"color": "beige"}},
@@ -233,8 +239,11 @@ def upload(client, data) -> str:
     return response.json()["id"]
 
 
-def with_image(client, id) -> dict:
-    return {**current(client), "event": {"title": "", "details": "", "image": id}}
+def event_with(client, image) -> str:
+    event = {"title": "Ana & Ben", "date": "2027-01-10", "image": image}
+    id = client.post("/events", json=event).json()["id"]
+    assert client.put(f"/events/{id}/current").status_code == 200
+    return id
 
 
 def test_an_event_image_is_made_smaller_and_keeps_its_transparency(client):
@@ -249,23 +258,35 @@ def test_an_event_image_is_made_smaller_and_keeps_its_transparency(client):
 
 def test_saving_removes_event_images_that_are_no_longer_used(client):
     first, second = upload(client, picture()), upload(client, picture())
-    assert client.put("/settings", json=with_image(client, first)).status_code == 200
+    id = event_with(client, first)
     assert client.get(f"/event-images/{first}").status_code == 200
     assert client.get(f"/event-images/{second}").status_code == 404
-    assert client.put("/settings", json=with_image(client, None)).status_code == 200
+    assert client.put(f"/events/{id}", json={"title": "Ana & Ben", "date": "2027-01-10"}).status_code == 200
     assert client.get(f"/event-images/{first}").status_code == 404
 
 
 def test_the_event_image_and_the_collage_background_are_both_kept(client):
-    image, background, unused = (upload(client, picture()) for _ in range(3))
-    new = {**with_image(client, image), "collage": {"background": background}}
+    background = upload(client, picture())
+    new = {**current(client), "collage": {"background": background}}
+    client.put("/settings", json=new)
+    image = upload(client, picture())
+    event_with(client, image)
+    unused = upload(client, picture())
     assert client.put("/settings", json=new).json()["collage"]["background"] == background
     assert [client.get(f"/event-images/{id}").status_code for id in (image, background, unused)] == [200, 200, 404]
-    assert client.put("/settings", json=with_image(client, image)).status_code == 200
     assert client.get(f"/event-images/{background}").status_code == 200
     without = {**current(client), "collage": {"background": None}}
     assert client.put("/settings", json=without).status_code == 200
     assert [client.get(f"/event-images/{id}").status_code for id in (image, background)] == [200, 404]
+
+
+def test_a_collage_frame_is_kept_until_it_is_no_longer_used(client):
+    frame = {"image": upload(client, picture((400, 600), "RGBA", "PNG")), "boxes": 6, "photos": 3}
+    saved = client.put("/settings", json={**current(client), "collage": {"framed": True, "frame": frame}})
+    assert saved.json()["collage"]["frame"] == frame
+    assert client.get(f"/event-images/{frame['image']}").status_code == 200
+    assert client.put("/settings", json={**current(client), "collage": {"frame": None}}).status_code == 200
+    assert client.get(f"/event-images/{frame['image']}").status_code == 404
 
 
 def test_a_picture_for_prints_stays_larger(client):

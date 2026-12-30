@@ -1,4 +1,5 @@
-import type { BoothSettings, Choices, Photo, ServiceLog, Status } from "../types/staff";
+import type { Photo } from "@/features/gallery/types/photo";
+import type { BoothSettings, Choices, ServiceLog, Status } from "../types/staff";
 
 export const SIGNED_OUT = "signed-out";
 

@@ -74,7 +74,7 @@ def test_imports_photos_from_before_the_database(db, tmp_path):
     }  # fmt: skip
     (folder / "photo.json").write_text(json.dumps(old))
     for _ in range(2):  # the second start must not import again
-        assert vars(PhotoStore(tmp_path, db).get(ID)) == old
+        assert vars(PhotoStore(tmp_path, db).get(ID)) == {**old, "event_id": None, "cloud": None}
     assert len(rows(db)) == 1
     assert (folder / "photo.json").exists()
 

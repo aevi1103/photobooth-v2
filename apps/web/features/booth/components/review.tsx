@@ -3,6 +3,7 @@
 import { cn } from "cn";
 import { useId } from "react";
 import { Spinner } from "@/components/ui/spinner";
+import { isCollage } from "@/features/collage/lib/collage";
 import { LookCanvas } from "@/features/filters/components/look-canvas";
 import { defaultFilter, findFilter, withBrightness } from "@/features/filters/lib/look";
 import { useResource } from "@/hooks/use-resource";
@@ -28,19 +29,19 @@ export function Review({ state, settings, dispatch }: Props) {
     (loaded) => loaded.destroy(),
   );
   const look = withBrightness(findFilter(filter, settings.filters), settings.brightness);
-  const isCollage = ids.length > 1;
+  const onPrint = isCollage(ids, settings.collage);
   const saving = state.name === "saving";
 
   return (
     <div
       className={cn(
         "absolute inset-0 grid gap-6 bg-background p-6",
-        isCollage
+        onPrint
           ? "grid-cols-[auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]"
           : "grid-rows-[minmax(0,1fr)_auto]",
       )}
     >
-      <div className={cn("relative min-h-0", isCollage && "aspect-2/3 h-full")}>
+      <div className={cn("relative min-h-0", onPrint && "aspect-2/3 h-full")}>
         {picture && <LookCanvas picture={picture} look={look} label="Your photo" />}
         {status === "failed" && (
           <img
@@ -63,7 +64,7 @@ export function Review({ state, settings, dispatch }: Props) {
           onSaved={() => dispatch({ type: "SAVED" })}
         />
       )}
-      <div className={cn("grid min-w-0 gap-3", isCollage && "self-end")}>
+      <div className={cn("grid min-w-0 gap-3", onPrint && "self-end")}>
         <div className="flex items-end justify-between gap-6">
           <h1 id={titleId} className="font-heading text-3xl font-bold">
             Pick a filter

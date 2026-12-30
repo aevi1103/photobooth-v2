@@ -1,0 +1,37 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true, "root": "../.." },
+  "files": { "includes": ["**", "!next-env.d.ts"] },
+  "formatter": { "indentStyle": "space", "lineWidth": 100 },
+  "css": { "parser": { "tailwindDirectives": true } },
+  "linter": {
+    "domains": { "next": "recommended", "react": "recommended" },
+    "rules": {
+      "complexity": { "noForEach": "error" },
+      "style": { "noNonNullAssertion": "off" }
+    }
+  },
+  "plugins": [
+    "../web/lint/app-structure.js",
+    {
+      "path": "../web/lint/component-style.js",
+      "includes": ["app/**", "features/**", "lib/**"]
+    }
+  ],
+  "overrides": [
+    {
+      "includes": ["features/**/components/**"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveLinesPerFunction": {
+              "level": "error",
+              "options": { "maxLines": 80, "skipBlankLines": true }
+            }
+          },
+          "nursery": { "useReactCompiler": "error" }
+        }
+      }
+    }
+  ]
+}

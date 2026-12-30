@@ -1,7 +1,7 @@
 import { textOn } from "@/lib/color";
 import { loadPhoto } from "@/lib/load-photo";
 import { PAPER, STRIP } from "../constants/collage";
-import type { Collage } from "../types/collage";
+import type { Collage, Mode } from "../types/collage";
 
 const MM = 600 / 25.4;
 const FILM_EDGE = 110; // room for the holes
@@ -9,7 +9,24 @@ const FILM_EDGE = 110; // room for the holes
 const SHAPE: Record<number, number> = { 2: 1, 3: 5 / 4, 4: 3 / 2 };
 
 export type Picture = HTMLCanvasElement | ImageBitmap;
-type Box = { x: number; y: number; width: number; height: number };
+export type Box = { x: number; y: number; width: number; height: number };
+
+export const modeOf = ({ enabled, framed }: Collage): Mode => {
+  if (!enabled) return "photo";
+  return framed ? "frame" : "collage";
+};
+
+export const activeFrame = (collage: Collage) =>
+  modeOf(collage) === "frame" ? collage.frame : null;
+
+export const makesPrint = (collage: Collage) =>
+  modeOf(collage) === "collage" || activeFrame(collage) !== null;
+
+export const shotCount = (collage: Collage) =>
+  makesPrint(collage) ? (activeFrame(collage)?.photos ?? collage.photos) : 1;
+
+export const isCollage = (ids: string[], collage: Collage) =>
+  ids.length > 1 || activeFrame(collage)?.photos === 1;
 
 /** Where everything goes on one strip. The title gets what the photos leave free; without one, they sit in the middle. */
 export function stripLayout(
@@ -68,7 +85,7 @@ export async function loadBackground(id: string | null): Promise<ImageBitmap | n
 }
 
 /** Fills the box with the middle of the picture. */
-function drawCover(context: CanvasRenderingContext2D, source: Picture, box: Box) {
+export function drawCover(context: CanvasRenderingContext2D, source: Picture, box: Box) {
   const scale = Math.max(box.width / source.width, box.height / source.height);
   const [w, h] = [box.width / scale, box.height / scale];
   context.drawImage(

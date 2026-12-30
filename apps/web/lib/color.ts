@@ -1,4 +1,4 @@
-/** Quick choices next to the color picker, from the official shadcn/ui themes. */
+/** Quick choices next to the color picker, from the official shadcn/ui themes and a palette that staff chose. */
 export const QUICK_COLORS = {
   Red: "#c10007",
   Rose: "#c70036",
@@ -8,6 +8,11 @@ export const QUICK_COLORS = {
   Teal: "#00786f",
   Emerald: "#007a55",
   Amber: "#bb4d00",
+  Midnight: "#100007",
+  Plum: "#200116",
+  Oxblood: "#2d0605",
+  Burgundy: "#4c0827",
+  Mint: "#80d39b",
 };
 
 /** A typed color as #rrggbb, or null. */

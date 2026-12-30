@@ -14,7 +14,10 @@ export function ColorField({ value, defaultColor, quickColors, onChange }: Props
   const id = useId();
   const color = value === "default" && defaultColor ? defaultColor : value;
   return (
-    <fieldset aria-label="Color" className="grid min-w-0 grid-cols-2 gap-3">
+    <fieldset
+      aria-label="Color"
+      className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(22rem,1.5fr)] gap-3"
+    >
       <div className="row-span-2 px-3">
         <HexColorPicker
           color={color}

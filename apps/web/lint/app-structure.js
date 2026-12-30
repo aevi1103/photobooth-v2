@@ -4,13 +4,18 @@ const TOP_FOLDERS = ["app", "components", "hooks", "lib", "features", "tests", "
 const FEATURE_FOLDERS = ["components", "services", "types", "constants", "lib", "hooks"];
 const FEATURE_IMPORTS = {
   booth: ["collage", "event", "filters", "theme"],
-  staff: ["booth", "collage", "event", "filters", "theme"],
+  gallery: ["event"],
+  staff: ["booth", "collage", "event", "filters", "gallery", "theme"],
 };
 const SHARED_FOLDERS = ["components", "hooks", "lib"];
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 const placeInApp = (filePath) =>
-  filePath.replaceAll("\\", "/").split("/apps/web/").pop().split("/");
+  filePath
+    .replaceAll("\\", "/")
+    .split(/\/apps\/[^/]+\//)
+    .pop()
+    .split("/");
 
 function wrongName(kind, file) {
   const [name] = file.split(".");

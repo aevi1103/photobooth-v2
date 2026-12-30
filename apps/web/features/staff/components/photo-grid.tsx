@@ -1,8 +1,9 @@
 "use client";
 
+import { PhotoDialog } from "@photobooth/photos/photo-dialog";
 import { useState } from "react";
-import type { Photo } from "../types/staff";
-import { PhotoDialog } from "./photo-dialog";
+import { galleryPhoto } from "@/features/gallery/lib/gallery-photo";
+import type { Photo } from "@/features/gallery/types/photo";
 import { PhotoTile } from "./photo-tile";
 
 export function PhotoGrid({ photos, takesCollages }: { photos: Photo[]; takesCollages: boolean }) {
@@ -19,7 +20,7 @@ export function PhotoGrid({ photos, takesCollages }: { photos: Photo[]; takesCol
           />
         ))}
       </ul>
-      {opened && <PhotoDialog photo={opened} onClose={() => setOpened(null)} />}
+      {opened && <PhotoDialog photo={galleryPhoto(opened)} onClose={() => setOpened(null)} />}
     </>
   );
 }

@@ -1,15 +1,15 @@
-import { useState } from "react";
-import { Choice } from "@/components/choice";
-import { SliderRow } from "@/components/slider-row";
 import { ToggleChoice } from "@/components/toggle-choice";
-import { DESIGNS } from "../constants/collage";
-import type { Collage } from "../types/collage";
-import { CollageBackground } from "./collage-background";
+import { makesPrint, modeOf } from "../lib/collage";
+import type { Collage, Mode } from "../types/collage";
+import { CollageFrame } from "./collage-frame";
 import { CollageSample } from "./collage-sample";
+import { CollageStrip } from "./collage-strip";
 
-const BACKGROUNDS = { color: "Color", photo: "Photo" };
-const GUESTS_GET = { photo: "One photo", collage: "Collage" };
-const PHOTO_COUNTS = { 2: "2", 3: "3", 4: "4" } as Record<string, string>;
+const GUESTS_GET: Record<Mode, string> = { photo: "One photo", collage: "Collage", frame: "Frame" };
+const NO_PRINT = {
+  photo: "Guests get one photo. The other settings are only for a collage.",
+  frame: "Choose a frame image. Until then, guests get one photo.",
+};
 
 type Props = {
   collage: Collage;
@@ -21,69 +21,42 @@ type Props = {
 };
 
 export function CollagePanel({ collage, title, font, photoId, onChange, onSignedOut }: Props) {
-  const [choosingPhoto, setChoosingPhoto] = useState(false);
-  const onPhoto = choosingPhoto || collage.background !== null;
+  const mode = modeOf(collage);
   const change = (part: Partial<Collage>) => onChange({ ...collage, ...part });
   return (
     <div className="grid grid-cols-2 items-start gap-6 p-1">
       <div className="grid gap-4">
         <ToggleChoice
           name="Guests get"
-          value={collage.enabled ? "collage" : "photo"}
+          value={mode}
           options={GUESTS_GET}
-          className="grid-cols-2"
-          onChange={(choice) => change({ enabled: choice === "collage" })}
+          className="grid-cols-3"
+          onChange={(next) => change({ enabled: next !== "photo", framed: next === "frame" })}
         />
-        <div className="grid grid-cols-[4fr_4fr_3fr] gap-3">
-          <div className="grid gap-0.5">
-            <span className="text-base text-muted-foreground">Photos</span>
-            <ToggleChoice
-              name="Photos"
-              value={String(collage.photos)}
-              options={PHOTO_COUNTS}
-              className="grid-cols-3"
-              onChange={(count) => change({ photos: Number(count) })}
-            />
+        {mode === "frame" ? (
+          <CollageFrame
+            frame={collage.frame}
+            onChange={(frame) => change({ frame })}
+            onSignedOut={onSignedOut}
+          />
+        ) : (
+          <div inert={mode === "photo"} className="grid gap-4 inert:opacity-50">
+            <CollageStrip collage={collage} onChange={change} onSignedOut={onSignedOut} />
           </div>
-          <Choice
-            name="Frame design"
-            value={collage.design}
-            options={DESIGNS}
-            onChange={(design) => change({ design })}
-          />
-          <Choice
-            name="Background"
-            value={onPhoto ? "photo" : "color"}
-            options={BACKGROUNDS}
-            onChange={(choice) => {
-              setChoosingPhoto(choice === "photo");
-              if (choice === "color") change({ background: null });
-            }}
-          />
+        )}
+      </div>
+      {mode !== "collage" && !makesPrint(collage) ? (
+        <p className="self-center text-center text-lg text-muted-foreground">{NO_PRINT[mode]}</p>
+      ) : (
+        <div className="grid justify-items-center gap-3">
+          <CollageSample collage={collage} title={title} font={font} photoId={photoId} />
+          <p className="text-center text-base text-muted-foreground">
+            {mode === "frame"
+              ? "One 4x6 inch print, with the newest photo in every box."
+              : "One 4x6 inch print, cut down the middle into two strips. The title comes from the Event tab."}
+          </p>
         </div>
-        <SliderRow
-          name="Border (mm)"
-          value={collage.border}
-          min={0}
-          max={8}
-          step={1}
-          whole
-          onChange={(border) => change({ border })}
-        />
-        <CollageBackground
-          collage={collage}
-          onPhoto={onPhoto}
-          onChange={change}
-          onSignedOut={onSignedOut}
-        />
-      </div>
-      <div className="grid justify-items-center gap-3">
-        <CollageSample collage={collage} title={title} font={font} photoId={photoId} />
-        <p className="text-center text-base text-muted-foreground">
-          One 4x6 inch print, cut down the middle into two strips. The title comes from the Event
-          tab.
-        </p>
-      </div>
+      )}
     </div>
   );
 }

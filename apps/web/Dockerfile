@@ -4,7 +4,9 @@ WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/
 COPY apps/camera/package.json apps/camera/
-RUN pnpm install --frozen-lockfile --filter web
+COPY packages/photos/package.json packages/photos/
+RUN pnpm install --frozen-lockfile --filter web...
+COPY packages/photos packages/photos
 COPY apps/web apps/web
 # Git does not keep an empty public folder, and the copy below needs one.
 RUN mkdir -p apps/web/public && cd apps/web && NEXT_TELEMETRY_DISABLED=1 pnpm exec next build

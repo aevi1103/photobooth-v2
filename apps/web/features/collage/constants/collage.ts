@@ -14,8 +14,12 @@ export const DEFAULT_COLLAGE: Collage = {
   border: 3,
   color: "#ffffff",
   background: null,
+  framed: false,
+  frame: null,
 };
 
 /** A 4x6 inch print at 600 dots per inch, with the same 2x6 inch strip twice. It is cut down the middle. */
 export const PAPER = { width: 2400, height: 3600 };
 export const STRIP = PAPER.width / 2;
+
+export const MAX_BOXES = 12;

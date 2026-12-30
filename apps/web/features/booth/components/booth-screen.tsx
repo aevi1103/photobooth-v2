@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { shotCount } from "@/features/collage/lib/collage";
 import type { Event, State } from "../lib/booth-machine";
 import type { GuestSettings } from "../types/guest-settings";
 import { Capturing } from "./capturing";
@@ -27,9 +28,7 @@ export function BoothScreen({ state, settings, onStartShown, dispatch }: Props) 
         <StartScreen
           event={event}
           onShown={onStartShown}
-          onStart={() =>
-            dispatch({ type: "START", id: newId(), shots: collage.enabled ? collage.photos : 1 })
-          }
+          onStart={() => dispatch({ type: "START", id: newId(), shots: shotCount(collage) })}
         />
       );
     case "countdown":

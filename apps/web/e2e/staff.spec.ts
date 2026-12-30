@@ -15,6 +15,7 @@ import {
   ready,
   reviewing,
   settings,
+  showEvent,
   signIn,
   simulate,
   status,
@@ -65,12 +66,26 @@ test("only a long hold in the corner opens the PIN pad", async ({ page }) => {
   await expect(button(page, "Touch to start")).toBeVisible();
 });
 
-test("the corner does nothing while a guest is choosing a filter", async ({ page }) => {
+test("Ctrl or Cmd + Shift + L opens the PIN pad", async ({ page }) => {
+  for (const keys of ["Control+Shift+L", "Meta+Shift+L"]) {
+    await page.goto("/");
+    await expect(button(page, "Touch to start")).toBeVisible();
+    await page.keyboard.press("Control+L");
+    await page.keyboard.press("Shift+L");
+    await expect(button(page, "Touch to start")).toBeVisible();
+    await page.keyboard.press(keys);
+    await expect(pinPad(page)).toBeVisible();
+  }
+});
+
+test("while a guest picks a filter, only the shortcut opens the PIN pad", async ({ page }) => {
   await page.goto("/");
   await button(page, "Touch to start").click();
   await expect(button(page, "Done")).toBeVisible({ timeout: 15_000 });
   await holdCorner(page, 3_300);
   await expect(button(page, "Done")).toBeVisible();
+  await page.keyboard.press("Control+Shift+L");
+  await expect(pinPad(page)).toBeVisible();
 });
 
 test("the corner works on the host screen", async ({ page, request }) => {
@@ -81,6 +96,16 @@ test("the corner works on the host screen", async ({ page, request }) => {
   });
   await holdCorner(page, 3_300);
   await expect(pinPad(page)).toBeVisible();
+});
+
+test("the number pad types the PIN, even with Num Lock off", async ({ page }) => {
+  await page.goto("/staff");
+  await expect(pinPad(page)).toBeVisible();
+  await button(page, "2").click();
+  for (const key of ["Numpad4", "Numpad6", "Numpad9", "Backspace", "Numpad8", "NumpadEnter"]) {
+    await page.keyboard.press(key);
+  }
+  await expect(button(page, "Test shot")).toBeVisible();
 });
 
 // Runs its steps in one test because five wrong tries lock the pad for a minute.
@@ -255,11 +280,13 @@ test("changes the camera settings, and Undo drops unsaved ones", async ({ page, 
       border: 3,
       color: "#ffffff",
       background: null,
+      framed: false,
+      frame: null,
     },
     filters: [],
     hidden: [],
     default_filter: "none",
-    event: { title: "", details: "", image: null },
+    event: { id: null, title: "", details: "", image: null },
     theme: PLAIN,
   });
 });
@@ -575,7 +602,9 @@ test("Cancel in the dialog drops what was changed there", async ({ page }) => {
 test("the start screen shows the event in its theme", async ({ page, request }) => {
   await signIn(page);
   await tab(page, "Event").click();
-  await page.getByLabel("Title", { exact: true }).fill("Ana & Ben");
+  await button(page, "Add event").click();
+  await page.getByLabel("Name", { exact: true }).fill("Ana & Ben");
+  await page.getByLabel("Date", { exact: true }).fill("2027-06-05");
   await page.getByLabel("Details", { exact: true }).fill("June 5, 2027\nThe Garden House");
   const upload = page.getByLabel("Choose image", { exact: true });
   await upload.setInputFiles({
@@ -588,6 +617,10 @@ test("the start screen shows the event in its theme", async ({ page, request }) 
   await upload.setInputFiles({ name: "couple.png", mimeType: "image/png", buffer });
   await expect(page.getByRole("img", { name: "Event image" })).toBeVisible();
   await expect(page.getByText("Use a JPEG, PNG or WebP image.")).toHaveCount(0);
+  await button(page, "Remove image").click();
+  await button(page, "Save").click();
+  await button(page, "Use this event").first().click();
+  await expect(page.getByText("Current", { exact: true })).toBeVisible();
 
   await tab(page, "Theme").click();
   await button(page, "Rose").click();
@@ -601,14 +634,6 @@ test("the start screen shows the event in its theme", async ({ page, request }) 
   await expect(html).toHaveClass(/dark/);
   await expect(html).not.toHaveClass(/theme-color/);
 
-  // Undo dropped the event too, so enter it again.
-  await tab(page, "Event").click();
-  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("");
-  await page.getByLabel("Title", { exact: true }).fill("Ana & Ben");
-  await page.getByLabel("Details", { exact: true }).fill("June 5, 2027\nThe Garden House");
-  await button(page, "Save").click();
-  await expect(button(page, "Undo")).toHaveCount(0);
-
   // Without an image, the live picture stays.
   await page.goto("/");
   await expect(page.getByText("Ana & Ben")).toBeVisible();
@@ -619,8 +644,11 @@ test("the start screen shows the event in its theme", async ({ page, request }) 
 
   await signIn(page);
   await tab(page, "Event").click();
+  await button(page, "Edit Ana & Ben").first().click();
   await upload.setInputFiles({ name: "couple.png", mimeType: "image/png", buffer });
   await expect(page.getByRole("img", { name: "Event image" })).toBeVisible();
+  await button(page, "Save").click();
+  await expect(dialog(page)).toHaveCount(0);
   await tab(page, "Theme").click();
   await button(page, "Rose").click();
   await button(page, "Save").click();
@@ -730,9 +758,7 @@ test("staff set the countdown, and guests hear it", async ({ page, request }) =>
 });
 
 test("a missing event image never blocks the start screen", async ({ page, request }) => {
-  const event = { title: "Ana & Ben", details: "", image: "0b0e8c5a-6a39-4a52-9d9d-0a7c2f6f1a11" };
-  const data = { ...(await settings(request)), event };
-  expect((await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
+  await showEvent(request, { title: "Ana & Ben", image: "0b0e8c5a-6a39-4a52-9d9d-0a7c2f6f1a11" });
   await page.goto("/");
   await expect(page.getByText("Ana & Ben")).toBeVisible();
   await expect(page.locator("img")).toHaveCount(0);
@@ -807,12 +833,12 @@ for (const [heading_font, body_font] of [
       await request.post(`${mine().camera}/event-images`, { data: png })
     ).json();
     const theme = { ...PLAIN, heading_font, body_font, radius: "large", text_size: "extra-large" };
-    const event = {
+    await showEvent(request, {
       title: "Wonderful ".repeat(6),
       details: "A long line of details ".repeat(8),
       image: id,
-    };
-    const data = { ...(await settings(request)), theme, event };
+    });
+    const data = { ...(await settings(request)), theme };
     expect((await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
     const shot = async (name: string) => {
       await page.waitForTimeout(500);
@@ -834,7 +860,7 @@ for (const [heading_font, body_font] of [
     });
     await shot("done");
     await signIn(page);
-    for (const name of ["Camera", "Filters", "Event", "Theme", "Collage"]) {
+    for (const name of ["Camera", "Filters", "Event", "Theme", "Capture mode"]) {
       await tab(page, name).click();
       if (name === "Camera") await button(page, "Brightness: brighter").click(); // shows Undo and Save
       await shot(name.toLowerCase());
@@ -851,14 +877,12 @@ test("the longest event text still leaves room for the button", async ({ page, r
   const event = {
     title: "Wonderful ".repeat(6),
     details: `${"A long line of details ".repeat(8)}\n\n\n\nend`,
-    image: null,
   };
   const png = Buffer.from(await picture(page, 600, 900));
   for (const withImage of [false, true]) {
     const upload = () => request.post(`${mine().camera}/event-images`, { data: png });
     const image = withImage ? (await (await upload()).json()).id : null;
-    const data = { ...(await settings(request)), event: { ...event, image } };
-    expect((await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
+    await showEvent(request, { ...event, image });
     await page.goto("/");
     if (image)
       await expect
@@ -879,11 +903,12 @@ test("typing keeps the staff screen open", async ({ page }) => {
   await page.clock.install();
   await signIn(page);
   await tab(page, "Event").click();
-  await page.getByLabel("Title", { exact: true }).focus();
+  await button(page, "Add event").click();
+  await page.getByLabel("Name", { exact: true }).focus();
   await page.clock.runFor(50_000);
   await page.keyboard.type("Ana");
   await page.clock.runFor(50_000);
-  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Ana");
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Ana");
 });
 
 for (const [width, height] of [
@@ -932,11 +957,16 @@ for (const [width, height] of [
     await expect(button(page, "Add filter")).toHaveCount(0); // 20 is the limit
     for (const name of ["Event", "Theme"]) {
       await tab(page, name).click();
-      if (name === "Event") await page.getByLabel("Title", { exact: true }).fill("x"); // shows Undo and Save
       await page.waitForTimeout(500);
       await expectFits(page);
       await page.screenshot({ path: `test-results/screens/${name.toLowerCase()}-${width}.png` });
     }
+    await tab(page, "Event").click();
+    await button(page, "Add event").click();
+    await page.waitForTimeout(500);
+    await expectFits(page);
+    await page.screenshot({ path: `test-results/screens/event-dialog-${width}.png` });
+    await button(page, "Cancel").click();
     await button(page, "Back to booth").click();
     await button(page, "Touch to start").click();
     await reviewing(page);

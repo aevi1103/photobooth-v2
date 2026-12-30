@@ -10,6 +10,7 @@ import os
 import shutil
 import threading
 import uuid
+from collections import Counter
 from dataclasses import astuple, dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -25,9 +26,11 @@ log = logging.getLogger(__name__)
 
 # In the order of the Photo fields.
 UPSERT = """
-INSERT INTO photos (id, created_at, state, kind, width, height, filter) VALUES (%s, %s, %s, %s, %s, %s, %s)
+INSERT INTO photos (id, created_at, state, kind, width, height, filter, event_id, cloud)
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
 ON CONFLICT (id) DO UPDATE SET
-    state = excluded.state, width = excluded.width, height = excluded.height, filter = excluded.filter
+    state = excluded.state, width = excluded.width, height = excluded.height, filter = excluded.filter,
+    event_id = excluded.event_id, cloud = excluded.cloud
 """
 
 
@@ -40,6 +43,8 @@ class Photo:
     width: int = 0
     height: int = 0
     filter: str | None = None
+    event_id: str | None = None
+    cloud: Literal["upload", "leave-out"] | None = None  # what staff chose by hand, see sharing.py
 
 
 def write_durably(path: Path, data: bytes) -> None:
@@ -84,6 +89,7 @@ class PhotoStore:
         self.db = db
         self.min_free_bytes = min_free_bytes
         self.database_ok = True
+        self.event_id: str | None = None  # new photos belong to this event
         self._folder = self.root / "photos"
         self._folder.mkdir(parents=True, exist_ok=True)
         self._photos: dict[str, Photo] = {}
@@ -95,8 +101,10 @@ class PhotoStore:
 
     def _load(self) -> None:
         known = [
-            Photo(**{**row, "id": str(row["id"]), "created_at": row["created_at"].isoformat()})
-            for row in self.db.run("SELECT * FROM photos")
+            Photo(**{**row, "created_at": row["created_at"].isoformat()})
+            for row in self.db.run(
+                "SELECT id::text, created_at, state, kind, width, height, filter, event_id::text, cloud FROM photos"
+            )
         ]
         ids = {photo.id for photo in known}
         for photo in known + [found for folder in self._folder.iterdir() if (found := self._from_disk(folder, ids))]:
@@ -172,7 +180,7 @@ class PhotoStore:
     def begin(self, id: str, kind: str) -> Photo:
         self._path(id, "").mkdir(exist_ok=True)
         sync_folder(self._folder)
-        return self._record(Photo(id, datetime.now(UTC).isoformat(), "pending", kind))
+        return self._record(Photo(id, datetime.now(UTC).isoformat(), "pending", kind, event_id=self.event_id))
 
     def save_original(self, id: str, data: bytes) -> Photo:
         width, height = jpeg_size(data)
@@ -201,7 +209,10 @@ class PhotoStore:
         self._path(id, "").mkdir(exist_ok=True)
         sync_folder(self._folder)
         write_durably(self.original_path(id), data)
-        photo = self._record(Photo(id, datetime.now(UTC).isoformat(), "saved", "collage", width, height, filter))
+        event_id = known.event_id if known else self.event_id
+        photo = self._record(
+            Photo(id, datetime.now(UTC).isoformat(), "saved", "collage", width, height, filter, event_id)
+        )
         self._uncompressed.add(id)
         return photo
 
@@ -249,8 +260,17 @@ class PhotoStore:
     def _saved(self) -> list[Photo]:
         return [photo for photo in list(self._photos.values()) if photo.state == "saved"]
 
-    def recent(self, limit: int) -> list[Photo]:
+    def recent(self, limit: int | None = None) -> list[Photo]:
         return sorted(self._saved(), key=lambda photo: photo.created_at, reverse=True)[:limit]
+
+    def change(self, ids: list[str], **changes) -> None:
+        """KeyError if there is no such photo; then none is changed."""
+        for photo in [self._photos[id] for id in ids]:
+            self._record(replace(photo, **changes))
+
+    def photos_per_event(self) -> Counter[str | None]:
+        """Counts every record, also of a photo that was lost: it still needs its event."""
+        return Counter(photo.event_id for photo in list(self._photos.values()))
 
     def original_path(self, id: str) -> Path:
         return self._path(id, "original.jpg")

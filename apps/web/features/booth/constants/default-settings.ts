@@ -9,6 +9,6 @@ export const DEFAULT_SETTINGS: GuestSettings = {
   filters: [],
   hidden: [],
   default_filter: "none",
-  event: { title: "", details: "", image: null },
+  event: { id: null, title: "", details: "", image: null },
   theme: DEFAULT_THEME,
 };

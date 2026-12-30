@@ -1,56 +1,59 @@
-import { useId } from "react";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import type { BoothEvent } from "../types/event";
-import { EventImageField } from "./event-image-field";
+"use client";
 
-type Props = {
-  event: BoothEvent;
-  onChange: (part: Partial<BoothEvent>) => void;
-  onSignedOut: () => void;
-};
+import { Plus } from "lucide-react";
+import { useState } from "react";
+import { ErrorAlert } from "@/components/error-alert";
+import { Button } from "@/components/ui/button";
+import { useEvents } from "../hooks/use-events";
+import type { BoothEvent, ListedEvent } from "../types/event";
+import { EventDialog } from "./event-dialog";
+import { EventTable } from "./event-table";
 
-export function EventPanel({ event, onChange, onSignedOut }: Props) {
-  const id = useId();
+type Props = { onCurrent: (event: BoothEvent) => void; onSignedOut: () => void };
+
+export function EventPanel({ onCurrent, onSignedOut }: Props) {
+  const { events, error, working, clearError, save, use, stop, remove } = useEvents({
+    onCurrent,
+    onSignedOut,
+  });
+  const [editing, setEditing] = useState<ListedEvent | "new" | null>(null);
+  const editedEvent = editing === "new" ? null : editing;
+  const open = (event: ListedEvent | "new") => {
+    clearError();
+    setEditing(event);
+  };
+  const closeWhenDone = async (change: Promise<boolean>) => {
+    if (await change) setEditing(null);
+  };
+
   return (
-    <div className="grid grid-cols-2 items-start gap-6 p-1">
-      <div className="grid gap-5">
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-title`} className="text-xl">
-            Title
-          </Label>
-          <Input
-            id={`${id}-title`}
-            className="h-16 px-5 text-xl md:text-xl"
-            maxLength={60}
-            autoComplete="off"
-            value={event.title}
-            onChange={({ target }) => onChange({ title: target.value })}
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-details`} className="text-xl">
-            Details
-          </Label>
-          <Textarea
-            id={`${id}-details`}
-            className="h-44 px-5 text-xl md:text-xl"
-            maxLength={200}
-            value={event.details}
-            onChange={({ target }) => onChange({ details: target.value })}
-          />
-        </div>
-        <p className="text-base text-muted-foreground">
-          Shown on the start screen while the booth waits for a guest. With an image, the event
-          fills the screen. Without one, the text goes over the live picture.
+    <div className="grid h-full grid-rows-[auto_minmax(0,1fr)] gap-3">
+      <div className="flex items-center justify-between gap-6">
+        <p className="text-lg text-muted-foreground">
+          Guests see the current event on the start screen, and new photos belong to it.
         </p>
+        <Button variant="secondary" className="h-16 px-6 text-xl" onClick={() => open("new")}>
+          <Plus aria-hidden />
+          Add event
+        </Button>
       </div>
-      <EventImageField
-        image={event.image}
-        onChange={(image) => onChange({ image })}
-        onSignedOut={onSignedOut}
-      />
+      <div className="grid min-h-0 content-start gap-3">
+        {error && !editing && <ErrorAlert>{error}</ErrorAlert>}
+        {events && (
+          <EventTable events={events} working={working} onUse={use} onStop={stop} onEdit={open} />
+        )}
+      </div>
+      {editing && (
+        <EventDialog
+          event={editedEvent}
+          saving={working}
+          error={error}
+          onSave={(details) => closeWhenDone(save(editedEvent?.id ?? null, details))}
+          onDelete={() => editedEvent && closeWhenDone(remove(editedEvent.id))}
+          onCancel={() => setEditing(null)}
+          onSignedOut={onSignedOut}
+        />
+      )}
     </div>
   );
 }

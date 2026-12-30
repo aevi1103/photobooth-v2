@@ -14,16 +14,18 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from PIL import Image
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import event_image
+from . import event_image, events
 from .camera import SimulatedCamera
+from .cloud import Cloud
 from .compress import require_ffmpeg
 from .db import Database
 from .logs import RecentLogs
 from .service import Booth, BoothError
 from .settings import CHOICES, FILTER_ID, Settings
+from .sharing import Sharing, SharingError
 from .store import Photo, PhotoStore
 
 MAX_UPLOAD = 30_000_000
@@ -37,6 +39,7 @@ STATUS_CODES = {
     "offline": 503,
     "storage_low": 507,
     "database": 503,
+    "event_in_use": 409,
 }
 
 
@@ -47,6 +50,20 @@ class CaptureRequest(BaseModel):
 
 class SimulateRequest(BaseModel):
     mode: Literal[SimulatedCamera.MODES]
+
+
+class MoveRequest(BaseModel):
+    ids: Annotated[list[UUID], Field(min_length=1, max_length=10_000)]
+    event_id: UUID | None
+
+
+class CloudRequest(BaseModel):
+    ids: Annotated[list[UUID], Field(min_length=1, max_length=10_000)]
+    cloud: Literal["upload", "leave-out"]
+
+
+class ShareRequest(BaseModel):
+    days: Annotated[int, Field(ge=1, le=90)]
 
 
 def problem(status: int, code: str, message: str) -> JSONResponse:
@@ -138,8 +155,88 @@ def create_app(booth: Booth) -> FastAPI:
         return booth.update_settings(new)
 
     @app.get("/photos")
-    def photos(limit: Annotated[int, Query(ge=1, le=100)] = 12) -> list[Photo]:
-        return booth.store.recent(limit)
+    def photos(limit: Annotated[int | None, Query(ge=1)] = None, event: UUID | None = None) -> list[Photo]:
+        if event is None:
+            return booth.store.recent(limit)
+        return [photo for photo in booth.store.recent() if photo.event_id == str(event)][:limit]
+
+    @app.put("/photos/event", status_code=204)
+    def move_photos(request: MoveRequest) -> Response:
+        try:
+            booth.move_photos([str(id) for id in request.ids], request.event_id and str(request.event_id))
+        except KeyError:
+            return problem(404, "not_found", "There is no such photo.")
+        return Response(status_code=204)
+
+    @app.put("/photos/cloud", status_code=204)
+    def choose_for_cloud(request: CloudRequest) -> Response:
+        try:
+            booth.choose_for_cloud([str(id) for id in request.ids], request.cloud)
+        except KeyError:
+            return problem(404, "not_found", "There is no such photo.")
+        return Response(status_code=204)
+
+    @app.exception_handler(SharingError)
+    def sharing_error(_, error: SharingError):
+        return problem(503, "sharing", str(error))
+
+    @app.get("/sharing")
+    def sharing() -> dict:
+        return booth.sharing.status()
+
+    @app.post("/events/{id}/share")
+    def share_event(id: UUID, request: ShareRequest) -> dict:
+        return {"url": booth.sharing.share_event(str(id), request.days)}
+
+    @app.delete("/events/{id}/share", status_code=204)
+    def stop_sharing(id: UUID) -> Response:
+        booth.sharing.stop_sharing(str(id))
+        return Response(status_code=204)
+
+    @app.post("/photos/{id}/share")
+    def share_photo(id: UUID):
+        try:
+            return {"url": booth.sharing.share_photo(str(id))}
+        except KeyError:
+            return problem(404, "not_found", NOT_FOUND)
+
+    @app.exception_handler(events.NoSuchEvent)
+    def no_such_event(_, error: events.NoSuchEvent):
+        return problem(404, "not_found", "There is no such event.")
+
+    @app.get("/events")
+    def list_events() -> list[dict]:
+        return booth.list_events()
+
+    def one_event(id: str) -> dict:
+        for event in booth.list_events():
+            if event["id"] == id:
+                return event
+        raise events.NoSuchEvent
+
+    @app.post("/events")
+    def add_event(details: events.EventDetails) -> dict:
+        return one_event(events.add(booth.store.db, details))
+
+    @app.put("/events/{id}")
+    def change_event(id: UUID, details: events.EventDetails) -> dict:
+        booth.change_event(str(id), details)
+        return one_event(str(id))
+
+    @app.put("/events/{id}/current")
+    def use_event(id: UUID) -> dict:
+        booth.use_event(str(id))
+        return one_event(str(id))
+
+    @app.delete("/events/{id}/current")
+    def stop_event(id: UUID) -> dict:
+        booth.stop_event(str(id))
+        return one_event(str(id))
+
+    @app.delete("/events/{id}", status_code=204)
+    def delete_event(id: UUID) -> Response:
+        booth.delete_event(str(id))
+        return Response(status_code=204)
 
     @app.exception_handler(psycopg.OperationalError)
     def database_error(_, error: psycopg.OperationalError):
@@ -228,6 +325,16 @@ def create_app(booth: Booth) -> FastAPI:
     return app
 
 
+def sharing_from_env(store: PhotoStore) -> Sharing:
+    names = ("SUPABASE_URL", "SUPABASE_SECRET_KEY", "GALLERY_URL")
+    url, key, gallery_url = values = [os.environ.get(name, "").strip() for name in names]
+    if all(values):
+        return Sharing(store, Cloud(url, key), gallery_url)
+    if any(values):
+        logging.getLogger(__name__).warning("sharing is off: %s must all be set", ", ".join(names))
+    return Sharing(store)
+
+
 def from_env() -> FastAPI:
     logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s")
     require_ffmpeg()
@@ -243,6 +350,7 @@ def from_env() -> FastAPI:
             raise SystemExit(f"BOOTH_CAMERA must be fake or gphoto, not {kind!r}")
         db = Database(os.environ.get("DATABASE_URL", "postgresql://booth@127.0.0.1:5433/booth"))
         db.prepare(wait_seconds=60)
-        return create_app(Booth(camera, PhotoStore(Path(os.environ.get("BOOTH_DATA", "../../data")), db)))
+        store = PhotoStore(Path(os.environ.get("BOOTH_DATA", "../../data")), db)
+        return create_app(Booth(camera, store, sharing_from_env(store)))
     except ValidationError as error:
         raise SystemExit(f"BOOTH_SHUTTER, BOOTH_APERTURE or BOOTH_ISO cannot be used: {error}") from error

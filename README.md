@@ -4,7 +4,9 @@ Guests take a real flash photo with a Fujifilm X-T3, pick a filter and finish by
 
 - `apps/web`: guest and staff screens, filters (Next.js)
 - `apps/camera`: camera, photo files and database records (Python)
-- PostgreSQL in Docker: compressed photos and their records, camera settings, custom filters, the event and the theme
+- `apps/gallery`: the website where customers see the photos of their event (Next.js, on Vercel). Optional
+- `packages/photos`: the photo gallery that both web apps use
+- PostgreSQL in Docker: compressed photos and their records, camera settings, custom filters, the events and the theme
 
 ## Start with a simulated camera
 
@@ -41,7 +43,7 @@ docker compose -f compose.yaml -f compose.mac-usb.yaml up --build
 
 ## Staff screen
 
-Hold the top right corner of the start screen for 3 seconds, then enter `STAFF_PIN`. It shows the camera, battery, storage and newest photos, and has **Test shot** and **Reconnect camera**.
+Hold the top right corner of the start screen for 3 seconds, or press Ctrl/Cmd + Shift + L on any booth screen, then enter `STAFF_PIN` by touch or with the number keys. It shows the camera, battery, storage and newest photos, and has **Test shot** and **Reconnect camera**.
 
 - **Camera** tab: aperture, ISO, shutter (up to 1/250, the fastest that works with flash) and brightness. Brightness is added by the app to what guests see and save, never to the original. The countdown before each photo (3 to 10 seconds) is here too; it beeps once a second through the computer's speakers
 - **Filters** tab: every filter with a preview on the newest photo. The checkbox decides whether guests can pick it at this event; Original is always on. **Default filter** is the one guests start with, and the one saved if they pick nothing; if it is turned off or deleted, they start with Original. Touch a row to open its preview and settings
@@ -49,23 +51,62 @@ Hold the top right corner of the start screen for 3 seconds, then enter `STAFF_P
   - Double-tap a slider to set it to 0, or type a value in its box. **Reset all** clears every setting of that filter
   - The looks are the app's own estimates, applied to the finished JPEG. They are not Fujifilm's processing. Keep the camera itself on Provia/Standard and Auto WB, or its look is added twice
 
-- **Event** tab: a title, details and an image (JPEG, PNG or WebP) for the start screen. With an image, the event covers the live picture until a guest touches the screen. Without one, the text goes over the live picture. The image is also on the thank you screen, which counts down 5 seconds to the next guest
+- **Event** tab: all your events. Add them ahead of time with a name, date, details and an image (JPEG, PNG or WebP) for the start screen
+  - Press **Use this event** before each event: guests see its text and image, and new photos belong to it. **Stop using** goes back to no event
+  - With an image, the event covers the live picture until a guest touches the screen. Without one, the text goes over the live picture. The image is also on the thank you screen, which counts down 5 seconds to the next guest
+  - Only an event without photos can be deleted, and not while it is in use or shared
 - **Theme** tab: dark or light, any main color (color picker, quick colors or a code like `#c70036`), corners, and for the guest screens the heading font, text font (Google Fonts) and text size. The fonts are downloaded when the app is built, so the booth needs no internet for them. Text on the main color turns black or white by itself, whichever is easier to read
-- **Collage** tab: guests get one photo, or a collage of 2 to 4 taken one after another with one touch. Choose the frame design (plain, rounded photos, inner line, film strip), border (0 to 8 mm), and a color or your own photo as the background
+- **Capture mode** tab: guests get one photo, a collage, or a frame. With one photo, the collage settings are disabled. A **Collage** is 2 to 4 photos taken one after another with one touch. Choose the frame design (plain, rounded photos, inner line, film strip), border (0 to 8 mm), and a color or your own photo as the background
   - The result is one 4x6 inch print at 600 dpi with the same strip twice; cut it down the middle. The event title goes below the photos in the theme's heading font
+  - **Frame** takes a finished 4x6 inch portrait design (JPEG, PNG or WebP) and puts the guests' photos in its boxes, up to 12. The boxes are the transparent areas; if there are none, large white areas enclosed by the design are made transparent. The number of photos is set to the number of boxes; if you lower it, the photos repeat, down the left column first. The event title is not added
   - For full-size strips choose 4x6 paper and borderless in the print window
 - **Photos** tab: touch a photo or collage to see it large, print it on 4x6 inch paper or download it. A photo has the guest's filter; the untouched original stays in `data/photos/`
 
 - **Logs** tab: what the camera service did, newest first: connections, photos, refused camera settings and errors. It keeps the last 200 lines and starts over when the service restarts. **Camera service** next to it shows whether the service answers; **Camera** shows whether it reaches the camera
 
+**Gallery**, at the top of the staff screen or at `/gallery`, shows every photo by event. See [Gallery and sharing](#gallery-and-sharing).
+
 The staff screen closes after a minute without a touch or a key, and unsaved changes are dropped. Changes reach guests after **Save**. They are kept in the database.
+
+## Gallery and sharing
+
+Right-click or long-press a photo to **Download**, **Share** (where the computer has a share menu; Raspberry Pi OS has none), **Print** or show a **QR code** (only while online). The gallery closes after 3 minutes without a touch.
+
+The rest needs the [customer gallery](#set-up-the-customer-gallery):
+
+| Button | What it does |
+|---|---|
+| **Share event** | Makes a link for 1, 7 or 30 days, as a QR code and to copy. It is shown once. The event's guest photos and collages upload by themselves, new ones too. Test shots stay on the booth |
+| **New link** | Replaces the link. The old one stops working |
+| **Turn off** | Stops the link and removes the online copies |
+| **Upload** | Uploads the photos you ticked, test shots included, to the event you choose. They stay online until **Remove from cloud** |
+| **Remove from cloud** | Takes the ticked photos offline and keeps them out of the customer's gallery |
+| **Move to event** | For photos taken before you switched events |
+| **QR code** | Opens that one photo for 7 days, on any phone |
+
+- The first browser that opens an event's link keeps it until it expires. Others are refused. Looking at the link or a message preview of it does not count, only pressing **Open gallery**
+- Each photo shows **Uploaded**, **Waiting** or **Removing**. Without internet, photos wait and upload later. Guests never wait for it
+- A guest photo without a filter uploads 2 minutes after it was taken, because the guest may still be choosing
+- **If you forget to switch events, new photos go to the previous one, and its customer sees them while it is shared.** The gallery shows at the top where new photos go. Use **Move to event** to correct it
+- A photo's address keeps working for up to 6 hours after you remove a link, but only for someone who already had the gallery open, and only while the photo is online
+
+### Set up the customer gallery
+
+1. **Supabase.** In your project open Project Settings. Copy the project URL (Data API) and a **secret key** (API Keys). For a new project, first run the SQL in `supabase/migrations/` in its SQL editor
+2. **Vercel.** Import this repository, set **Root Directory** to `apps/gallery`, and add `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `CRON_SECRET` (make one with `openssl rand -hex 32`) under Environment Variables. Deploy
+3. **Booth.** Put `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `GALLERY_URL` (the Vercel address) in `.env`, then restart the booth. The gallery then says **Online**
+
+- Vercel's free Hobby plan is for personal, non-commercial use. Paid events need Pro
+- Supabase's free plan has 1 GB of storage and about 5 GB of downloads a month
+- Every day at 9:00 UTC, Vercel deletes the online copies that no link shows, except those uploaded by hand. Originals stay on the booth
+- The secret key gives full access to the online copies. If the booth is lost or stolen, delete the key in Supabase and make a new one
 
 ## Photos
 
 | Where | What |
 |---|---|
 | `data/photos/` | The untouched full-size original of every photo, as a backup, and every collage |
-| Database | A compressed copy of every photo (up to 3600x2400, made with ffmpeg) with the guest's filter; time, type and filter; camera, countdown and collage settings, custom filters, the event with its image, and the theme |
+| Database | A compressed copy of every photo (up to 3600x2400, made with ffmpeg) with the guest's filter; time, type and filter; camera, countdown and collage settings, custom filters, the events with their images, and the theme |
 
 Nothing is deleted automatically. Below 2 GB free, the booth stops taking photos.
 
@@ -83,13 +124,18 @@ docker compose exec -T db pg_dump -U booth booth > booth-backup.sql
 
 ```bash
 pnpm install
-pnpm dev      # both apps, simulated camera, PIN 1234; needs .env and Docker
+pnpm dev        # all apps, simulated camera, PIN 1234; needs .env and Docker
+pnpm dev:mac    # both apps, with the X-T3 on a Mac
+pnpm dev:web    # the web app only
+pnpm dev:camera # the camera service only, simulated camera; pnpm camera:mac for the X-T3
 pnpm lint     # Biome, the app's own rules and formatting; pnpm --filter web format fixes what it can
 pnpm test     # all tests, including the browser tests; needs Docker
 pnpm coverage # code coverage of the unit tests; open apps/web/coverage/index.html and apps/camera/coverage/index.html
 pnpm smoke    # the Docker setup; needs port 3000 free
 ```
 
-The web app keeps each feature in `apps/web/features/<feature-name>/` and shared code in `components/`, `hooks/` and `lib/`. The rules are in [the feature-structure skill](.claude/skills/feature-structure/SKILL.md), and `pnpm lint` checks them.
+The customer gallery runs on port 3001 in development and needs its own `.env`, see `apps/gallery/.env.example`.
+
+The web app keeps each feature in `apps/web/features/<feature-name>/` and shared code in `components/`, `hooks/` and `lib/`. The rules are in [the feature-structure skill](.claude/skills/feature-structure/SKILL.md), and `pnpm lint` checks them. `apps/gallery` follows the same rules.
 
 The browser tests need Chromium once: `pnpm --filter web exec playwright install chromium`.

@@ -11,6 +11,7 @@ import {
   ready,
   reviewing,
   settings,
+  showEvent,
   signIn,
   simulate,
   status,
@@ -43,10 +44,9 @@ test("staff set up a collage, a guest takes it, and staff print it", async ({ pa
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await watchPrinting(page);
+  await showEvent(request, { title: "Ana & Ben" });
   await signIn(page);
-  await tab(page, "Event").click();
-  await page.getByLabel("Title", { exact: true }).fill("Ana & Ben");
-  await tab(page, "Collage").click();
+  await tab(page, "Capture mode").click();
   await button(page, "Collage").click();
   await button(page, "3").click();
   await page.getByRole("combobox", { name: "Frame design", exact: true }).click();
@@ -65,6 +65,8 @@ test("staff set up a collage, a guest takes it, and staff print it", async ({ pa
     border: 5,
     color: "#c70036",
     background: null,
+    framed: false,
+    frame: null,
   });
 
   const data = { ...(await settings(request)), default_filter: "mono" };
@@ -146,10 +148,9 @@ test("staff choose a background photo, and both strips are printed on it", async
 }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1280, height: 800 });
+  await showEvent(request, { title: "Ana & Ben" });
   await signIn(page);
-  await tab(page, "Event").click();
-  await page.getByLabel("Title", { exact: true }).fill("Ana & Ben");
-  await tab(page, "Collage").click();
+  await tab(page, "Capture mode").click();
   await button(page, "Collage").click();
   await page.getByRole("combobox", { name: "Frame design", exact: true }).click();
   await page.getByRole("option", { name: "Film strip", exact: true }).click();
@@ -196,3 +197,86 @@ test("staff choose a background photo, and both strips are printed on it", async
   for (const color of await takeCollage())
     expect(near(color, [255, 255, 255]), `${color}`).toBe(true);
 });
+
+const greenFrame = (page: Page, white: boolean) =>
+  page.evaluate(async (white) => {
+    const canvas = new OffscreenCanvas(800, 1200);
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#00a040";
+    context.fillRect(0, 0, 800, 1200);
+    context.fillStyle = "#ffffff";
+    for (const x of [50, 450]) {
+      for (const y of [50, 400, 750]) {
+        if (white) context.fillRect(x, y, 300, 300);
+        else context.clearRect(x, y, 300, 300);
+      }
+    }
+    return [
+      ...new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer()),
+    ];
+  }, white);
+
+const opacities = (page: Page, id: string, columns: number[]) =>
+  page.evaluate(
+    async ({ id, columns }) => {
+      const image = await createImageBitmap(await (await fetch(`/api/event-image/${id}`)).blob());
+      const context = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      return columns.map((x) => context.getImageData(x, 200, 1, 1).data[3]);
+    },
+    { id, columns },
+  );
+
+for (const white of [false, true]) {
+  test(`guests' photos go into the ${white ? "white" : "transparent"} boxes of a frame`, async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await signIn(page);
+    await tab(page, "Capture mode").click();
+    await button(page, "Frame").click();
+    await page.getByLabel("Choose image", { exact: true }).setInputFiles({
+      name: "frame.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(await greenFrame(page, white)),
+    });
+    await expect(page.getByText("6 photo boxes found")).toBeVisible();
+    await page.getByLabel("Photos value", { exact: true }).fill("3");
+    await page.waitForTimeout(1_000);
+    await expectFits(page);
+    await page.screenshot({ path: `test-results/screens/collage-frame-${white}.png` });
+    await button(page, "Save").click();
+    await expect(button(page, "Undo")).toHaveCount(0);
+    const { frame } = (await settings(request)).collage;
+    expect(frame).toMatchObject({ boxes: 6, photos: 3 });
+    expect(await opacities(page, frame.image, [140, 160])).toEqual([255, 0]);
+
+    await openBooth(page);
+    await button(page, "Touch to start").click();
+    await expect(page.getByText("Photo 3 of 3")).toBeVisible({ timeout: 15_000 });
+    await reviewing(page);
+    await button(page, "Done").click();
+    await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({
+      timeout: 15_000,
+    });
+    const [collage] = await photos(request);
+    expect(collage).toMatchObject({ kind: "collage", width: 2400, height: 3600 });
+    const boxes = [50, 400, 750].flatMap((y) =>
+      [50, 450].map((x): [number, number] => [(x + 100) / 800, (y + 100) / 1200]),
+    );
+    const [corner, between, ...inside] = await pixels(page, collage.id, [
+      [0.01, 0.01],
+      [0.5, 0.5],
+      ...boxes,
+    ]);
+    for (const color of [corner, between]) expect(near(color, [0, 160, 64]), `${color}`).toBe(true);
+    for (const color of inside) {
+      expect(near(color, [0, 160, 64]), `${color}`).toBe(false);
+      expect(near(color, [255, 255, 255]), `${color}`).toBe(false);
+    }
+    for (const row of [0, 2, 4])
+      expect(near(inside[row], inside[row + 1]), `row ${row / 2}`).toBe(true);
+  });
+}

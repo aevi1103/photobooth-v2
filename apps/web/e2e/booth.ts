@@ -34,6 +34,21 @@ export const resetSettings = async (request: APIRequestContext) => {
     .toBe(200);
 };
 
+type EventText = { title: string; details?: string; image?: string | null };
+
+/** Adds an event and shows it to guests. */
+export async function showEvent(request: APIRequestContext, event: EventText) {
+  const data = { date: "2027-06-05", ...event };
+  const { id } = await (await request.post(`${mine().camera}/events`, { data })).json();
+  expect((await request.put(`${mine().camera}/events/${id}/current`)).status()).toBe(200);
+  return id as string;
+}
+
+async function stopEvent(request: APIRequestContext) {
+  const { event } = await settings(request);
+  if (event.id) await request.delete(`${mine().camera}/events/${event.id}/current`);
+}
+
 /** The photo as the guest left it. */
 export const filteredPhoto = async (request: APIRequestContext, id: string) => {
   const response = await request.get(`${mine().camera}/photos/${id}/filtered`);
@@ -48,6 +63,7 @@ export async function ready(request: APIRequestContext) {
   await simulate(request, "ok");
   await expect.poll(async () => (await status(request)).connected, { timeout: 10_000 }).toBe(true);
   await resetSettings(request);
+  await stopEvent(request);
 }
 
 export async function openBooth(page: Page) {

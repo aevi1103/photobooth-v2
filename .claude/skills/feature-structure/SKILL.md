@@ -1,17 +1,18 @@
 ---
 name: feature-structure
-description: Use when adding, moving or changing code in apps/web - components, hooks, services, types, constants or lib files - to decide where it goes and how a component is written
+description: Use when adding, moving or changing code in apps/web or apps/gallery - components, hooks, services, types, constants or lib files - to decide where it goes and how a component is written
 ---
 
 # Web app structure
 
-Paths are relative to `apps/web`.
+Paths are relative to `apps/web`. `apps/gallery` has the same structure and lint rules.
 
 | Code | Place |
 |---|---|
 | Belongs to one feature | `features/<feature-name>/` |
 | Used by several features | `components/`, `hooks/`, `lib/` |
 | shadcn/ui | `components/ui/` |
+| Used by both web apps (gallery, button, dialog) | `packages/photos` |
 | Routes, pages, layout | `app/` |
 | Unit tests of logic (Vitest) | `tests/*.test.ts` |
 | Unit tests of components and hooks (React Testing Library) | `tests/components/*.test.tsx` |

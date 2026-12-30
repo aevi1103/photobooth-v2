@@ -4,6 +4,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   reactCompiler: true,
+  transpilePackages: ["@photobooth/photos"],
   outputFileTracingRoot: path.join(__dirname, "../.."),
   turbopack: {
     rules: {

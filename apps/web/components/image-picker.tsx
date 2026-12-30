@@ -4,28 +4,35 @@ import { ImagePlus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { ErrorAlert } from "@/components/error-alert";
 import { Button } from "@/components/ui/button";
-import { uploadImage } from "@/lib/upload-image";
+import { type UploadResult, uploadImage } from "@/lib/upload-image";
 
 type Props = {
   image: string | null;
   large?: boolean;
-  onChange: (image: string | null) => void;
+  upload?: (file: File) => Promise<UploadResult>;
+  onChange: (image: string | null, boxes?: number) => void;
   onSignedOut: () => void;
 };
 
-export function ImagePicker({ image, large, onChange, onSignedOut }: Props) {
+export function ImagePicker({
+  image,
+  large,
+  upload = (file) => uploadImage(file, large),
+  onChange,
+  onSignedOut,
+}: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
 
-  async function upload(file: File) {
+  async function add(file: File) {
     setUploading(true);
     setError("");
-    const result = await uploadImage(file, large);
+    const result = await upload(file);
     setUploading(false);
     if (result === "signed-out") return onSignedOut();
     if ("error" in result) return setError(result.error);
-    onChange(result.id);
+    onChange(result.id, result.boxes);
   }
 
   return (
@@ -44,7 +51,7 @@ export function ImagePicker({ image, large, onChange, onSignedOut }: Props) {
               target.value = "";
             };
             allowSameFileAgain();
-            if (file) upload(file);
+            if (file) add(file);
           }}
         />
         <Button
