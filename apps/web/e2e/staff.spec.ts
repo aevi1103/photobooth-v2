@@ -1111,3 +1111,56 @@ test("the booth remembers compact mode, and only the staff screen is smaller", a
   await expect(page.getByRole("checkbox", { name: "Compact" })).toBeChecked();
   expect(await rootSize()).toBe("12.8px");
 });
+
+for (const [shape, imageWidth, imageHeight] of [
+  ["landscape", 1800, 1200],
+  ["portrait", 1200, 1800],
+  ["square", 1500, 1500],
+] as const) {
+  test(`a ${shape} event image is shown whole, in its own shape`, async ({ page, request }) => {
+    await signIn(page);
+    await openPage(page, "Events");
+    await button(page, "Add event").click();
+    const file = Buffer.from(await picture(page, imageWidth, imageHeight));
+    await page
+      .getByLabel("Choose image")
+      .setInputFiles({ name: "event.png", mimeType: "image/png", buffer: file });
+    const chosen = page.getByRole("img", { name: "Event image" });
+    await expect(chosen).toBeVisible();
+    for (const [width, height] of [
+      [1280, 800],
+      [1920, 1080],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const box = (await chosen.boundingBox())!;
+      expect(box.width / box.height).toBeCloseTo(imageWidth / imageHeight, 1);
+      await expectFits(page);
+      await page.screenshot({ path: `test-results/screens/event-${shape}-dialog-${width}.png` });
+    }
+
+    const id = (await chosen.getAttribute("src"))!.split("/").pop()!;
+    await showEvent(request, { title: "Ana & Ben", details: "Welcome to our party", image: id });
+    await openBooth(page);
+    const image = page.locator(`img[src$="${id}"]`);
+    for (const [width, height] of [
+      [1280, 800],
+      [1920, 1080],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(image).toBeInViewport({ ratio: 1 });
+      const size = await image.evaluate(({ clientWidth, clientHeight }) => ({
+        width: clientWidth,
+        height: clientHeight,
+      }));
+      expect(size.width / size.height).toBeCloseTo(imageWidth / imageHeight, 1);
+      const fillsHeight = size.height > height - 100;
+      const fillsWidth = size.width > width * 0.5;
+      expect(fillsHeight || fillsWidth).toBe(true);
+      const right = await image.evaluate((element) => element.getBoundingClientRect().right);
+      const text = (await page.getByText("Welcome to our party").boundingBox())!;
+      expect(text.x).toBeGreaterThan(right);
+      await expectFits(page);
+      await page.screenshot({ path: `test-results/screens/event-${shape}-${width}.png` });
+    }
+  });
+}

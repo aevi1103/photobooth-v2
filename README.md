@@ -67,7 +67,7 @@ The menu on the left has four groups: **Booth**, **Camera**, **Guests** and **Ev
   - Double-tap a slider to set it to 0, or type a value in its box. **Reset all** clears every setting of that filter
   - The looks are the app's own estimates, applied to the finished JPEG. They are not Fujifilm's processing. Keep the camera itself on Provia/Standard and Auto WB, or its look is added twice
 
-- **Event > Events**: all your events. Add them ahead of time with a name, date, details and an image (JPEG, PNG or WebP) for the start screen
+- **Event > Events**: all your events. Add them ahead of time with a name, date, details and an image (JPEG, PNG or WebP) for the start screen. The image can be landscape, portrait or square: guests see all of it, and the text gets the room beside it
   - Press **Use this event** before each event: guests see its text and image, and new photos belong to it. **Stop using** goes back to no event
   - With an image, the event covers the live picture until a guest touches the screen. Without one, the text goes over the live picture. The image is also on the thank you screen, which counts down 5 seconds to the next guest
   - Only an event without photos can be deleted, and not while it is in use or shared

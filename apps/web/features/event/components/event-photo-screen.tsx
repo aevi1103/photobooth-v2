@@ -23,19 +23,17 @@ export function EventPhotoScreen({ image, fallback, children }: Props) {
       <span className="absolute inset-0 bg-background/75">
         <Waves />
       </span>
-      <span className="absolute inset-0 grid grid-cols-[1.4fr_1fr] grid-rows-[minmax(0,1fr)] gap-10 p-10">
-        <span className="relative">
-          <img
-            ref={(element) => {
-              if (failedBeforeHydration(element)) setBrokenImage(image);
-            }}
-            src={src}
-            alt=""
-            onError={() => setBrokenImage(image)}
-            className="absolute inset-0 m-auto max-h-full max-w-full rounded-[calc(var(--radius)*2)] shadow-[0_2rem_4rem_rgb(0_0_0/60%),0_0_5rem_rgb(255_255_255/25%)] motion-safe:animate-float"
-          />
-        </span>
-        <span className="flex min-w-0 flex-col items-center justify-center gap-8 text-center">
+      <span className="absolute inset-0 flex items-center justify-evenly gap-10 p-10">
+        <img
+          ref={(element) => {
+            if (failedBeforeHydration(element)) setBrokenImage(image);
+          }}
+          src={src}
+          alt=""
+          onError={() => setBrokenImage(image)}
+          className="max-h-[calc(100dvh-5rem)] max-w-[53dvw] shrink-0 rounded-[calc(var(--radius)*2)] shadow-[0_2rem_4rem_rgb(0_0_0/60%),0_0_5rem_rgb(255_255_255/25%)] motion-safe:animate-float"
+        />
+        <span className="flex max-h-full min-w-0 flex-col items-center justify-center gap-8 text-center">
           {children}
         </span>
       </span>

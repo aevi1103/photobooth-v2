@@ -9,18 +9,21 @@ type Props = {
 export function EventImageField({ image, onChange, onSignedOut }: Props) {
   return (
     <div className="grid gap-3">
-      <div className="grid aspect-3/2 place-items-center overflow-hidden rounded-md bg-card">
-        {image ? (
-          <img
-            src={`/api/event-image/${image}`}
-            alt="Event image"
-            className="size-full object-contain"
-          />
-        ) : (
+      {image ? (
+        <img
+          src={`/api/event-image/${image}`}
+          alt="Event image"
+          className="max-h-[26rem] max-w-full justify-self-center rounded-md"
+        />
+      ) : (
+        <div className="grid aspect-3/2 place-items-center rounded-md bg-card">
           <p className="text-lg text-muted-foreground">No image</p>
-        )}
-      </div>
+        </div>
+      )}
       <ImagePicker image={image} onChange={onChange} onSignedOut={onSignedOut} />
+      <p className="text-base text-muted-foreground">
+        Landscape, portrait or square: guests see the whole image, as large as it fits.
+      </p>
     </div>
   );
 }
