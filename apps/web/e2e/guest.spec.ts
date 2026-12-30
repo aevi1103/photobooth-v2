@@ -371,3 +371,44 @@ for (const orientation of ["portrait", "portrait-left"]) {
     expect(await printedPaper(page)).toEqual([288, 432]);
   });
 }
+
+for (const [mode, isLight] of [
+  ["light", true],
+  ["dark", false],
+] as const) {
+  test(`the screen around the live picture is ${mode} in ${mode} mode`, async ({
+    page,
+    request,
+  }) => {
+    const current = await settings(request);
+    const data = { ...current, countdown: 10, theme: { ...current.theme, mode } };
+    expect((await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
+    await showEvent(request, { title: "Ana & Ben", details: "Welcome to our party" });
+    await openBooth(page);
+    await expectLivePicture(page);
+    const brightness = async (x: number, y: number) => {
+      const clip = { x, y, width: 40, height: 40 };
+      const png = (await page.screenshot({ clip })).toString("base64");
+      return page.evaluate(async (base64) => {
+        const blob = await (await fetch(`data:image/png;base64,${base64}`)).blob();
+        const context = new OffscreenCanvas(1, 1).getContext("2d")!;
+        context.imageSmoothingQuality = "high";
+        context.drawImage(await createImageBitmap(blob), 0, 0, 1, 1);
+        return context.getImageData(0, 0, 1, 1).data[1];
+      }, png);
+    };
+    const textColor = await page
+      .getByText("Ana & Ben")
+      .evaluate((text) => getComputedStyle(text).color);
+    const pageText = await page.evaluate(() => getComputedStyle(document.body).color);
+    expect(textColor).toBe(pageText);
+    expect((await brightness(60, 500)) > 128).toBe(isLight);
+    await page.screenshot({ path: `test-results/screens/start-${mode}.png` });
+    await button(page, "Touch to start").click();
+    await expect(page.getByRole("timer")).toBeVisible();
+    await page.waitForTimeout(900);
+    expect((await brightness(60, 500)) > 128).toBe(isLight);
+    await page.screenshot({ path: `test-results/screens/countdown-${mode}.png` });
+    await reviewing(page);
+  });
+}

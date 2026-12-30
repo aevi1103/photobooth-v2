@@ -25,7 +25,7 @@ export function Booth({ initialSettings }: { initialSettings: GuestSettings }) {
   const waitsForGuest = state.name === "review" || state.name === "failed";
 
   return (
-    <main className="guest relative h-dvh overflow-hidden bg-black select-none">
+    <main className="guest relative h-dvh overflow-hidden bg-background select-none">
       <LiveStage
         orientation={settings.orientation}
         posing={posing}

@@ -8,7 +8,7 @@ type Props = { orientation: Orientation; posing: boolean; covered: boolean };
 export function LiveStage({ orientation, posing, covered }: Props) {
   return (
     <div className="absolute inset-0 isolate grid place-items-center">
-      <div className="absolute inset-0 bg-neutral-950">
+      <div className="absolute inset-0 bg-background">
         <Waves paused={covered} />
       </div>
       <div

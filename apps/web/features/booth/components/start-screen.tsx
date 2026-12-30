@@ -21,7 +21,7 @@ export function StartScreen({ event, onShown, onStart }: Props) {
     </>
   );
   const overLivePicture = (
-    <span className="absolute inset-0 flex flex-col items-center justify-end gap-6 bg-linear-to-t from-black/80 to-transparent to-70% px-10 pb-16 text-white">
+    <span className="absolute inset-0 flex flex-col items-center justify-end gap-6 bg-linear-to-t from-background/90 to-transparent to-70% px-10 pb-16 text-foreground">
       {invitation}
     </span>
   );
