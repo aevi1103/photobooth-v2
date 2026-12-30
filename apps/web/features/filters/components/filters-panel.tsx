@@ -1,7 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { addFilter, changeFilter, isShown, removeFilter, showFilter } from "../lib/filter-list";
+import {
+  addFilter,
+  changeFilter,
+  isShown,
+  removeFilter,
+  setDefaultFilter,
+  showFilter,
+} from "../lib/filter-list";
+import { defaultFilter } from "../lib/look";
 import type { BoothLook } from "../types/look";
 import { FilterDialog } from "./filter-dialog";
 import { FilterTable } from "./filter-table";
@@ -17,9 +25,9 @@ type Props = {
 };
 
 export function FiltersPanel({ look, photoId, saving, error, onChange, onSave }: Props) {
-  const { filters, hidden, brightness } = look;
+  const { filters, hidden, default_filter, brightness } = look;
   const [editing, setEditing] = useState<{ id: string; before: Partial<BoothLook> } | null>(null);
-  const open = (id: string) => setEditing({ id, before: { filters, hidden } });
+  const open = (id: string) => setEditing({ id, before: { filters, hidden, default_filter } });
   const close = () => setEditing(null);
 
   function add() {
@@ -50,9 +58,11 @@ export function FiltersPanel({ look, photoId, saving, error, onChange, onSave }:
           brightness={brightness}
           photoId={photoId}
           shown={isShown(look, editing.id)}
+          isDefault={editing.id === defaultFilter(look)}
           saving={saving}
           error={error}
           onShow={(shown) => onChange(showFilter(look, editing.id, shown))}
+          onSetDefault={() => onChange(setDefaultFilter(look, editing.id))}
           onChange={(part) => onChange(changeFilter(look, editing.id, part))}
           onDelete={() => {
             onChange(removeFilter(look, editing.id));

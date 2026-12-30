@@ -14,6 +14,8 @@ import {
   openBooth,
   openPage,
   photos,
+  pickedFilter,
+  pickFilter,
   picture,
   printedPaper,
   ready,
@@ -161,7 +163,7 @@ test("a photo opens as the guest left it, to print or download", async ({ page, 
   await openBooth(page);
   await button(page, "Touch to start").click();
   await reviewing(page);
-  await button(page, "Mono").click();
+  await pickFilter(page, "Mono");
   await button(page, "Done").click();
   await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({ timeout: 15_000 });
   const [{ id }] = await photos(request);
@@ -481,7 +483,7 @@ test("a new filter and the brightness reach the guest's saved photo", async ({ p
 
   await button(page, "Touch to start").click();
   await reviewing(page);
-  await button(page, "Party").click();
+  await pickFilter(page, "Party");
   await button(page, "Done").click();
   await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({ timeout: 15_000 });
   const [photo] = await photos(request);
@@ -530,8 +532,10 @@ test("staff choose which filters guests get at this event", async ({ page, reque
   await button(page, "Back to booth").click();
   await button(page, "Touch to start").click();
   await reviewing(page);
-  const offered = page.getByRole("group", { name: "Pick a filter" }).getByRole("button");
-  await expect(offered).toHaveText(["Original", "Party"]);
+  for (const name of ["Original", "Party", "Original"]) {
+    await expect(pickedFilter(page)).toHaveText(name);
+    await button(page, "Next filter").click();
+  }
 });
 
 test("guests start with the event's default filter", async ({ page, request }) => {
@@ -553,11 +557,11 @@ test("guests start with the event's default filter", async ({ page, request }) =
 
   await button(page, "Touch to start").click();
   await reviewing(page);
-  await expect(button(page, "Mono")).toHaveAttribute("aria-pressed", "true");
-  await button(page, "Vivid").click();
+  await expect(pickedFilter(page)).toHaveText("Mono");
+  await pickFilter(page, "Vivid");
   await button(page, "Retake").click();
   await reviewing(page);
-  await expect(button(page, "Mono")).toHaveAttribute("aria-pressed", "true");
+  await expect(pickedFilter(page)).toHaveText("Mono");
   await button(page, "Done").click(); // without touching a filter
   await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({ timeout: 15_000 });
   const [photo] = await photos(request);
@@ -587,7 +591,56 @@ test("a row's menu sets the default filter", async ({ page, request }) => {
   expect(await settings(request)).toMatchObject({ default_filter: "mono", hidden: [] });
 });
 
-test("a default filter at the end of the list is in view", async ({ page, request }) => {
+test("an open filter can be made the default, and Cancel takes that back", async ({
+  page,
+  request,
+}) => {
+  await signIn(page);
+  await openPage(page, "Filters");
+  const choice = page.getByRole("combobox", { name: "Default filter" });
+  const setDefault = dialog(page).getByRole("button", { name: "Set as default" });
+  await shown(page, "Mono").click();
+  for (const last of ["Cancel", "Save"]) {
+    await row(page, "Mono").click();
+    await setDefault.click();
+    await expect(dialog(page).getByRole("button", { name: "Default filter" })).toBeDisabled();
+    await expect(dialog(page).getByRole("checkbox", { name: "Guests can pick it" })).toBeChecked();
+    await expectFits(page);
+    await page.screenshot({ path: "test-results/screens/filter-default.png" });
+    await dialog(page).getByRole("button", { name: last, exact: true }).click();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(choice).toContainText(last === "Cancel" ? "Original" : "Mono");
+  }
+  expect(await settings(request)).toMatchObject({ default_filter: "mono", hidden: [] });
+});
+
+test("a row's menu opens and deletes a filter", async ({ page, request }) => {
+  await signIn(page);
+  await openPage(page, "Filters");
+  await button(page, "Add filter").click();
+  await page.getByLabel("Name", { exact: true }).fill("Party");
+  await saveFilter(page);
+  const item = (name: string) => page.getByRole("menuitem", { name });
+  await row(page, "Mono").click({ button: "right" });
+  await expect(item("Open")).toBeVisible();
+  await expect(item("Delete")).toHaveCount(0); // built in
+  await page.keyboard.press("Escape");
+  await expect(item("Open")).toHaveCount(0);
+
+  await row(page, "Party").click({ button: "right" });
+  await page.screenshot({ path: "test-results/screens/filter-menu-custom.png" });
+  await item("Open").click();
+  await expect(dialog(page).getByLabel("Name", { exact: true })).toHaveValue("Party");
+  await dialog(page).getByRole("button", { name: "Cancel", exact: true }).click();
+  await row(page, "Party").click({ button: "right" });
+  await item("Delete").click();
+  await expect(row(page, "Party")).toHaveCount(0);
+  await expect(dialog(page)).toHaveCount(0);
+  await button(page, "Save").click();
+  await expect.poll(async () => (await settings(request)).filters).toEqual([]);
+});
+
+test("a default filter at the end of the list is in front", async ({ page, request }) => {
   const filters = Array.from({ length: 12 }, (_, i) => ({
     id: `custom-${10000000 + i}`,
     name: `Custom ${i + 1}`,
@@ -599,8 +652,8 @@ test("a default filter at the end of the list is in view", async ({ page, reques
   await openBooth(page);
   await button(page, "Touch to start").click();
   await reviewing(page);
-  await expect(button(page, "Custom 12")).toHaveAttribute("aria-pressed", "true");
-  await expect(button(page, "Custom 12")).toBeInViewport({ ratio: 1 });
+  await expect(pickedFilter(page)).toHaveText("Custom 12");
+  await expect(guestPicture(page)).toBeInViewport({ ratio: 1 });
   await expectFits(page);
   await page.screenshot({ path: "test-results/screens/review-default.png" });
 });
@@ -1047,17 +1100,15 @@ for (const [width, height] of [
     await reviewing(page);
     await page.waitForTimeout(800);
     await expectFits(page);
-    await expect(button(page, "Original")).toBeInViewport({ ratio: 1 });
+    await expect(pickedFilter(page)).toHaveText("Original");
     const photo = (await guestPicture(page).boundingBox())!;
-    expect(photo.height).toBeGreaterThan(height / 2); // the filters leave room for the photo
+    expect(photo.height).toBeGreaterThan(height / 2); // the texts and buttons leave room for the photo
     await page.screenshot({ path: `test-results/screens/review-custom-${width}.png` });
-    const longest = button(page, "Vintage Kodachrome");
-    await longest.click(); // the last one, a swipe away
-    await expect(longest).toHaveAttribute("aria-pressed", "true");
-    await expect(longest).toBeInViewport({ ratio: 1 });
-    expect(await longest.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
-      true,
-    );
+    await button(page, "Previous filter").click(); // the last one
+    await expect(pickedFilter(page)).toHaveText("Vintage Kodachrome"); // the longest name
+    await expect(pickedFilter(page)).toBeInViewport({ ratio: 1 });
+    await expect(guestPicture(page)).toBeInViewport({ ratio: 1 });
+    await page.waitForTimeout(600);
     await page.screenshot({ path: `test-results/screens/review-last-${width}.png` });
   });
 }

@@ -9,6 +9,7 @@ import {
   openBooth,
   openPage,
   photos,
+  pickedFilter,
   picture,
   printedPaper,
   ready,
@@ -83,7 +84,7 @@ test("staff set up a collage, a guest takes it, and staff print it", async ({ pa
   await reviewing(page);
   await expect(guestPicture(page)).toBeVisible();
   expect((await status(request)).photo_count).toBe(before + 3);
-  await expect(button(page, "Mono")).toHaveAttribute("aria-pressed", "true"); // the default filter
+  await expect(pickedFilter(page)).toHaveText("Mono"); // the default filter
   await page.waitForTimeout(1_000);
   await expectFits(page);
   await page.screenshot({ path: "test-results/screens/collage-review.png" });

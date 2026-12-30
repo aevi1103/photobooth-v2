@@ -1,6 +1,6 @@
 import { loadPhoto } from "@/lib/load-photo";
 import type { Look } from "../types/look";
-import { createRenderer } from "./render";
+import { createRenderer, outputSize } from "./render";
 
 /** A canvas with one photo. `draw` does nothing if it already shows this look. */
 export type LookPicture = {
@@ -38,9 +38,16 @@ export async function loadPhotoPicture(
   };
 }
 
-export function copyTo(target: HTMLCanvasElement, { canvas, draw }: LookPicture, look: Look) {
+export function copyTo(
+  target: HTMLCanvasElement,
+  { canvas, draw }: LookPicture,
+  look: Look,
+  maxEdge = Infinity,
+) {
   draw(look);
-  target.width = canvas.width;
-  target.height = canvas.height;
-  target.getContext("2d")!.drawImage(canvas, 0, 0);
+  const { width, height } = outputSize(canvas.width, canvas.height, maxEdge);
+  Object.assign(target, { width, height });
+  const context = target.getContext("2d")!;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(canvas, 0, 0, width, height);
 }

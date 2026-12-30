@@ -1,10 +1,4 @@
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
-} from "@photobooth/photos/context-menu";
-import { Star } from "lucide-react";
+import { ContextMenu, ContextMenuTrigger } from "@photobooth/photos/context-menu";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { FILMS } from "../constants/film-simulations";
@@ -13,6 +7,7 @@ import { findFilter, withBrightness } from "../lib/look";
 import type { LookPicture } from "../lib/photo-picture";
 import type { CustomFilter } from "../types/look";
 import { FilterCheckbox } from "./filter-checkbox";
+import { FilterRowMenu } from "./filter-row-menu";
 import { LookThumbnail } from "./look-thumbnail";
 
 type Props = {
@@ -25,11 +20,22 @@ type Props = {
   onShow: (shown: boolean) => void;
   onSetDefault: () => void;
   onOpen: () => void;
+  onDelete: () => void;
 };
 
 export function FilterRow(props: Props) {
-  const { id, customFilters, brightness, picture, shown, isDefault, onShow, onSetDefault, onOpen } =
-    props;
+  const {
+    id,
+    customFilters,
+    brightness,
+    picture,
+    shown,
+    isDefault,
+    onShow,
+    onSetDefault,
+    onOpen,
+    onDelete,
+  } = props;
   const filter = findFilter(id, customFilters);
   const look = withBrightness(filter, brightness);
   const custom = customFilters.find((other) => other.id === id);
@@ -73,16 +79,13 @@ export function FilterRow(props: Props) {
           />
         </TooltipContent>
       </Tooltip>
-      <ContextMenuContent>
-        <ContextMenuItem
-          className="h-14 px-4 text-lg [&_svg]:size-5!"
-          disabled={isDefault}
-          onClick={onSetDefault}
-        >
-          <Star aria-hidden />
-          Set as default
-        </ContextMenuItem>
-      </ContextMenuContent>
+      <FilterRowMenu
+        isCustom={custom !== undefined}
+        isDefault={isDefault}
+        onOpen={onOpen}
+        onSetDefault={onSetDefault}
+        onDelete={onDelete}
+      />
     </ContextMenu>
   );
 }

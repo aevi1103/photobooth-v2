@@ -1,6 +1,8 @@
 import { cn } from "cn";
+import { Star } from "lucide-react";
 import type { ComponentProps } from "react";
 import { ErrorAlert } from "@/components/error-alert";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { isAlwaysShown } from "../lib/filter-list";
@@ -15,13 +17,16 @@ type Props = ComponentProps<typeof FilterActions> & {
   brightness: number;
   photoId: string | undefined;
   shown: boolean;
+  isDefault: boolean;
   error: string;
   onShow: (shown: boolean) => void;
+  onSetDefault: () => void;
   onChange: (part: Partial<CustomFilter>) => void;
 };
 
 export function FilterDialog(props: Props) {
-  const { id, brightness, photoId, shown, error, onShow, onChange, ...actions } = props;
+  const { id, brightness, photoId, shown, isDefault, error, ...others } = props;
+  const { onShow, onSetDefault, onChange, ...actions } = others;
   const { custom, saving, onCancel } = actions;
   const filter = findFilter(id, custom ? [custom] : []);
 
@@ -41,15 +46,26 @@ export function FilterDialog(props: Props) {
             {filter.name || "No name"}
           </DialogTitle>
           <LookPreview photoId={photoId} look={withBrightness(filter, brightness)} />
-          <label className="flex h-16 items-center gap-4 text-xl">
-            <Checkbox
-              className="size-8 [&_svg]:size-6!"
-              checked={shown}
-              disabled={isAlwaysShown(id)}
-              onCheckedChange={onShow}
-            />
-            Guests can pick it
-          </label>
+          <div className="flex items-center justify-between gap-3">
+            <label className="flex h-16 items-center gap-4 text-xl">
+              <Checkbox
+                className="size-8 [&_svg]:size-6!"
+                checked={shown}
+                disabled={isAlwaysShown(id)}
+                onCheckedChange={onShow}
+              />
+              Guests can pick it
+            </label>
+            <Button
+              variant="outline"
+              className="h-16 px-6 text-xl"
+              disabled={isDefault || saving}
+              onClick={onSetDefault}
+            >
+              <Star className={cn("size-6", isDefault && "fill-current")} aria-hidden />
+              {isDefault ? "Default filter" : "Set as default"}
+            </Button>
+          </div>
           {error && <ErrorAlert>{error}</ErrorAlert>}
           <FilterActions {...actions} />
         </div>

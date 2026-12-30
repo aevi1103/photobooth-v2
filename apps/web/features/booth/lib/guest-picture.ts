@@ -18,8 +18,11 @@ import type { GuestSettings } from "../types/guest-settings";
 
 /** What the guest sees and gets: one photo, or several on one print. `path` is where it is saved. */
 export type GuestPicture = LookPicture & { id: string; path: string };
+/** `preview` is quick to filter again and again. */
+type ReviewPicture = GuestPicture & { preview: LookPicture };
 
 const STRIP_PHOTO_WIDTH = 1800; // enough for the largest place on a strip, and quick to filter again
+const PREVIEW_WIDTH = 1600;
 const originalPath = (id: string) => `/api/photos/${id}/original`;
 
 async function loadCollage(
@@ -73,13 +76,36 @@ export const loadShot = async (id: string): Promise<GuestPicture> => ({
   path: `/api/photos/${id}/filtered`,
 });
 
+async function loadReviewShot(id: string): Promise<ReviewPicture> {
+  const shot = await loadShot(id);
+  try {
+    // After the first one: a full-size photo takes 100 MB while it is opened.
+    const preview = await loadPhotoPicture(originalPath(id), {
+      resizeWidth: PREVIEW_WIDTH,
+      resizeQuality: "high",
+    });
+    return {
+      ...shot,
+      preview,
+      destroy() {
+        shot.destroy();
+        preview.destroy();
+      },
+    };
+  } catch (error) {
+    shot.destroy();
+    throw error;
+  }
+}
+
 export async function loadGuestPicture(
   ids: string[],
   settings: GuestSettings,
-): Promise<GuestPicture> {
+): Promise<ReviewPicture> {
   if (isCollage(ids, settings.collage)) {
     const id = crypto.randomUUID();
-    return { ...(await loadCollage(ids, settings)), id, path: `/api/collages/${id}` };
+    const collage = await loadCollage(ids, settings);
+    return { ...collage, id, path: `/api/collages/${id}`, preview: collage };
   }
-  return loadShot(ids[0]);
+  return loadReviewShot(ids[0]);
 }

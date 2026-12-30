@@ -7,7 +7,6 @@ import * as look from "@/app/api/look/route";
 import * as filtered from "@/app/api/photos/[id]/filtered/route";
 import * as guestLink from "@/app/api/photos/[id]/guest-link/route";
 import * as original from "@/app/api/photos/[id]/original/route";
-import * as guestThumbnail from "@/app/api/photos/[id]/thumbnail/route";
 import * as addEventImage from "@/app/api/staff/event-image/route";
 import * as currentEvent from "@/app/api/staff/events/[id]/current/route";
 import * as event from "@/app/api/staff/events/[id]/route";
@@ -93,7 +92,6 @@ test("an unreachable camera service is reported as offline", async () => {
 
 test("photo routes refuse ids and filters that are not real", async () => {
   expect((await original.GET(send("GET"), params("../../status"))).status).toBe(400);
-  expect((await guestThumbnail.GET(send("GET"), params("../../status"))).status).toBe(400);
   expect((await filtered.PUT(send("PUT", "x"), params("../../status"))).status).toBe(400);
   const url = "http://localhost:3000/api?filter=nope";
   expect((await filtered.PUT(send("PUT", "x", {}, url), params(ID))).status).toBe(400);

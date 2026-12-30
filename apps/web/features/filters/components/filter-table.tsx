@@ -6,6 +6,7 @@ import { useResource } from "@/hooks/use-resource";
 import {
   allFilterIds,
   isShown,
+  removeFilter,
   setDefaultFilter,
   showAllFilters,
   showFilter,
@@ -73,6 +74,7 @@ export function FilterTable({ look, photoId, onChange, onOpen }: Props) {
               onShow={(shown) => onChange(showFilter(look, id, shown))}
               onSetDefault={() => onChange(setDefaultFilter(look, id))}
               onOpen={() => onOpen(id)}
+              onDelete={() => onChange(removeFilter(look, id))}
             />
           ))}
         </TooltipProvider>

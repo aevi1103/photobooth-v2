@@ -11,6 +11,8 @@ import {
   newestPhoto,
   openBooth,
   photos,
+  pickedFilter,
+  pickFilter,
   picture,
   printedPaper,
   ready,
@@ -31,8 +33,7 @@ test("take a photo, choose Mono, and finish", async ({ page, request }) => {
   await expect(page.getByText("Simulated camera")).toBeVisible();
   await button(page, "Touch to start").click();
   await reviewing(page);
-  await button(page, "Mono").click();
-  await expect(button(page, "Mono")).toHaveAttribute("aria-pressed", "true");
+  await pickFilter(page, "Mono");
   await button(page, "Done").click();
   await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({ timeout: 15_000 });
   await expect(button(page, "Touch to start")).toBeVisible({ timeout: 7_000 });
@@ -82,26 +83,71 @@ for (const [width, height] of [
   });
 }
 
-test("every filter shows a preview of the photo, on the right of it", async ({ page }) => {
+/** Drags a finger or mouse over the photo. */
+async function swipe(page: Page, distance: number, steps = 5) {
+  const { x, y, width, height } = (await guestPicture(page).boundingBox())!;
+  const from = x + width / 2 - distance / 2;
+  await page.mouse.move(from, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from + distance, y + height / 2, { steps });
+  await page.mouse.up();
+}
+
+/** The photo in front is in the middle of the screen again. */
+const expectSettled = (page: Page) =>
+  expect
+    .poll(async () => {
+      const { x, width } = (await guestPicture(page).boundingBox())!;
+      return Math.abs(x + width / 2 - page.viewportSize()!.width / 2);
+    })
+    .toBeLessThan(1);
+
+test("a swipe shows the photo with the next or the previous filter", async ({ page }) => {
   await openBooth(page);
   await button(page, "Touch to start").click();
   await reviewing(page);
-  const colors = (name: string) =>
-    button(page, name)
+  await expect(pickedFilter(page)).toHaveText("Original");
+  const color = () =>
+    guestPicture(page)
       .locator("canvas")
       .evaluate((canvas: HTMLCanvasElement) => {
-        const { data } = canvas
+        const [r, g, b, a] = canvas
           .getContext("2d")!
-          .getImageData(canvas.width / 2, canvas.height / 4, 1, 1);
-        return [...data];
+          .getImageData(canvas.width / 2, canvas.height / 4, 1, 1).data;
+        return a && Math.max(r, g, b) - Math.min(r, g, b);
       });
-  await expect.poll(async () => (await colors("Original"))[3]).toBe(255);
-  const [red, green, blue] = await colors("Mono");
-  expect(Math.max(red, green, blue) - Math.min(red, green, blue)).toBeLessThanOrEqual(4);
-  expect(await colors("Warm")).not.toEqual(await colors("Original"));
-  const photo = (await guestPicture(page).boundingBox())!;
-  const filter = (await button(page, "Original").boundingBox())!;
-  expect(filter.x).toBeGreaterThanOrEqual(photo.x + photo.width);
+  expect(await color()).toBeGreaterThan(20);
+
+  await swipe(page, -300);
+  await expect(pickedFilter(page)).toHaveText("Vivid");
+  await expectSettled(page);
+  await swipe(page, -1_200, 2); // long and fast, still one filter
+  await expect(pickedFilter(page)).toHaveText("Warm");
+  await expectSettled(page);
+  await swipe(page, -300);
+  await expect(pickedFilter(page)).toHaveText("Mono");
+  await expectSettled(page);
+  expect(await color()).toBeLessThanOrEqual(4);
+  await swipe(page, 300);
+  await expect(pickedFilter(page)).toHaveText("Warm");
+});
+
+test("the filters go around, and a tap during the move leaves no photo halfway", async ({
+  page,
+}) => {
+  await openBooth(page);
+  await button(page, "Touch to start").click();
+  await reviewing(page);
+  await expect(guestPicture(page)).toBeVisible();
+  await swipe(page, 300); // back from the first
+  await expect(pickedFilter(page)).toHaveText("Cinematic");
+  await expectSettled(page);
+  await page.getByRole("group", { name: "Filters" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(pickedFilter(page)).toHaveText("Original");
+  await page.mouse.click(300, 160); // next to the photo
+  await expectSettled(page);
+  await expect(pickedFilter(page)).toHaveText("Original");
 });
 
 test("one retake", async ({ page, request }) => {
@@ -149,7 +195,7 @@ test("a guest who walks away leaves nothing on the screen", async ({ page, reque
   await reviewing(page);
   await expect(guestPicture(page)).toBeVisible();
   await page.clock.runFor(40_000);
-  await button(page, "Warm").click(); // a touch starts the wait again
+  await pickFilter(page, "Warm"); // a touch starts the wait again
   await page.clock.runFor(40_000);
   await reviewing(page);
   await page.clock.runFor(6_000);
@@ -348,7 +394,7 @@ for (const orientation of ["portrait", "portrait-left"]) {
       await expect(guestPicture(page)).toBeVisible();
       await expectFits(page);
       await shot("review");
-      await button(page, "Mono").click();
+      await pickFilter(page, "Mono");
       await button(page, "Done").click();
       await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({
         timeout: 15_000,

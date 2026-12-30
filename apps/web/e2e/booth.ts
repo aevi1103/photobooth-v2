@@ -183,8 +183,15 @@ export const picture = (page: Page, width: number, height: number) =>
     [width, height],
   );
 
-export const guestPicture = (page: Page) =>
-  page.locator('canvas:not([aria-label="Live picture"], [aria-hidden])');
+export const guestPicture = (page: Page) => page.getByRole("img", { name: "Your photo" });
+
+export const pickedFilter = (page: Page) => page.locator("p[aria-live]");
+
+export async function pickFilter(page: Page, name: string) {
+  for (let i = 0; i < 28 && (await pickedFilter(page).textContent()) !== name; i++)
+    await button(page, "Next filter").click();
+  await expect(pickedFilter(page)).toHaveText(name);
+}
 
 export const livePicture = (page: Page) => page.getByRole("img", { name: "Live picture" });
 
