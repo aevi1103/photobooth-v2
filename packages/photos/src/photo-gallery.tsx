@@ -30,6 +30,8 @@ export function PhotoGallery({ photos, overlay, extraItems }: Props) {
         <Masonry
           items={items}
           columnWidth={260}
+          columns={photos.length === 1 ? 1 : "auto"}
+          className={photos.length === 1 ? "max-w-md" : ""}
           blurToFocus={false}
           stagger={0.02}
           draggable={false}

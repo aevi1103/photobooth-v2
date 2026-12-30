@@ -92,14 +92,18 @@ The rest needs the [customer gallery](#set-up-the-customer-gallery):
 
 ### Set up the customer gallery
 
-1. **Supabase.** In your project open Project Settings. Copy the project URL (Data API) and a **secret key** (API Keys). For a new project, first run the SQL in `supabase/migrations/` in its SQL editor
-2. **Vercel.** Import this repository, set **Root Directory** to `apps/gallery`, and add `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `CRON_SECRET` (make one with `openssl rand -hex 32`) under Environment Variables. Deploy
-3. **Booth.** Put `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `GALLERY_URL` (the Vercel address) in `.env`, then restart the booth. The gallery then says **Online**
+The records are in Neon and the photo files in a private Vercel Blob store. The booth reaches both only through the gallery, with one key.
+
+1. **Vercel.** Import this repository and set **Root Directory** to `apps/gallery`
+2. **Storage.** In the project's **Storage** tab, connect a Neon database and a Blob store with **private** access. Vercel adds their settings, and each deployment creates the missing tables
+3. **Keys.** Make two different keys with `openssl rand -hex 32`. Add them for Production under Environment Variables as `BOOTH_KEY` and `CRON_SECRET`, then deploy
+4. **Booth.** Put `GALLERY_URL` (the Vercel address) and the same `BOOTH_KEY` in `.env`, then restart the booth. The gallery then says **Online**
 
 - Vercel's free Hobby plan is for personal, non-commercial use. Paid events need Pro
-- Supabase's free plan has 1 GB of storage and about 5 GB of downloads a month
+- After a guest changes a filter, the online photo can show the old version for up to a minute
+- Preview deployments use the same database and Blob store, unless you connect others to them
 - Every day at 9:00 UTC, Vercel deletes the online copies that no link shows, except those uploaded by hand. Originals stay on the booth
-- The secret key gives full access to the online copies. If the booth is lost or stolen, delete the key in Supabase and make a new one
+- If the booth is lost or stolen, change `BOOTH_KEY` on Vercel and deploy again. The database password and the Blob token are never on the booth
 
 ## Photos
 

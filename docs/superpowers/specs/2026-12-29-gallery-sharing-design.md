@@ -5,7 +5,7 @@
 The staff screen shows only the 12 newest photos, the booth answers only on its own computer, and photos don't record which event they belong to. You want:
 
 1. A staff gallery on the booth with every photo, using React Bits Masonry, and a right-click (or long-press) menu to download, share and print
-2. Photos grouped by **event**. Sharing an event copies its photos to Supabase, and new photos of that event upload by themselves
+2. Photos grouped by **event**. Sharing an event copies its photos online, and new photos of that event upload by themselves
 3. Staff can also pick photos and upload them by hand
 4. The gallery shows whether the booth is online and which photos are in the cloud
 5. A separate customer web app with the gallery, opened with a one-time link that expires
@@ -18,13 +18,13 @@ The booth runs on a Raspberry Pi. Taking photos must never depend on the interne
 - Sharing goes by event ID, not dates. Two events on one day stay apart, and one that runs past midnight stays whole
 - The first device that opens a customer link keeps it until it expires
 - Share offers the system share sheet where the computer has one, and a QR code while the booth is online
-- New Supabase project; customer app in Next.js and shadcn/ui, hosted by you on Vercel
+- Records in Neon, photo files in a private Vercel Blob store; customer app in Next.js and shadcn/ui, hosted by you on Vercel
 
 ## Approach
 
 | Approach | Trade-off | Result |
 |---|---|---|
-| Copy shared photos to Supabase; separate customer app on Vercel | Works while the booth is off; no booth or staff code goes online; needs a small shared package | **Chosen** |
+| Copy shared photos online; separate customer app on Vercel | Works while the booth is off; no booth or staff code goes online; needs a small shared package | **Chosen** |
 | Tunnel from the internet to the Pi | Nothing stored online, but links die when the Pi is off | Rejected |
 | Customer page inside the booth's web app | Less setup, but publishes the booth and staff code | Rejected |
 
@@ -94,12 +94,12 @@ Event [Ana & Ben · Dec 29 (current) v]   Shared until Jan 5 · opened  [Turn of
 - `GET /sharing`, `POST`/`DELETE /links`, `POST`/`DELETE /uploads`
 - The last known state and waiting uploads are kept in `data/sharing.json` with the existing `write_durably`, so they survive a restart without internet
 - A link's token is 32 random bytes and only its hash is stored, so a lost link is replaced, not looked up
-- Without the Supabase settings, sharing is off and the rest works as now. `httpx` becomes a runtime dependency
+- Without its two settings, sharing is off and the rest works as now. `httpx` becomes a runtime dependency
 
-**Supabase** (new free project `photobooth-gallery`, `us-west-2`; the paused `photo-booth` and `genstar` are not touched)
-- Tables: `events` (id, name), `links` (token hash, event id or single photo id, one-time flag, device hash, expiry), `photos` (id, event id, time, kind, filter, size, in the event's gallery or not, uploaded by hand)
-- Private `photos` bucket: `<id>.jpg` and `<id>-small.jpg`
-- RLS on without policies, access for `service_role` only. Browsers get short-lived signed photo addresses, nothing else
+**Online copy** (Neon and Vercel Blob, reached only by `apps/gallery`)
+- Tables in `apps/gallery/lib/schema.sql`: `events` (id, name), `links` (token hash, event id or single photo id, one-time flag, device hash, expiry), `photos` (id, event id, time, kind, filter, size, in the event's gallery or not, uploaded by hand)
+- Private Blob store: `<id>.jpg` and `<id>-small.jpg`. Browsers get short-lived signed addresses, nothing else
+- The booth calls `/api/booth/*` with `BOOTH_KEY`. It sends files straight to Blob with an address for that one file, because Vercel takes at most 4.5 MB in a request
 
 ## Stage 4: customer app `apps/gallery`
 
@@ -108,24 +108,24 @@ Event [Ana & Ben · Dec 29 (current) v]   Shared until Jan 5 · opened  [Turn of
 - `/g/[token]`: the event name and **Open gallery**. The first press claims the link in one database update and sets a secure, HTTP-only cookie. Message previews don't press the button, so they can't use up the link
 - Then the shared gallery and menu, without the QR item. `PhotoDialog` is made to fit a phone
 - Clear messages for expired, turned off, and already opened on another device
-- Hidden from search engines, no referrer sent. Server code uses a pinned `@supabase/supabase-js`
-- Daily job in `vercel.json`, protected by `CRON_SECRET`: deletes expired links and online photos that no live link covers, except those uploaded by hand. The daily activity should also stop the free Supabase project from pausing. Originals on the booth are never deleted
+- Hidden from search engines, no referrer sent.
+- Daily job in `vercel.json`, protected by `CRON_SECRET`: deletes expired links and online photos that no live link covers, except those uploaded by hand. Originals on the booth are never deleted
 
-**Settings**: `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `GALLERY_URL` in the booth's `.env.example` (optional) and `compose.yaml`; the first two and `CRON_SECRET` in `apps/gallery/.env.example`.
+**Settings**: `GALLERY_URL` and `BOOTH_KEY` in the booth's `.env.example` (optional) and `compose.yaml`; `DATABASE_URL`, `BLOB_READ_WRITE_TOKEN`, `BOOTH_KEY` and `CRON_SECRET` in `apps/gallery/.env.example`.
 
 Also: save this design in `docs/superpowers/specs/2026-12-29-gallery-sharing-design.md` and update `README.md`.
 
 ## What I need from you
 
-1. Paste the Supabase **secret key** (Project Settings > API Keys) into `.env` and Vercel yourself, not into this chat. I create the project and tables
-2. Host the app: import the repository in Vercel, set Root Directory to `apps/gallery`, add its three settings, deploy, then put its address in the booth's `.env` as `GALLERY_URL`. The steps go in the README; I don't deploy anything
+1. Connect Neon and a private Blob store to the project in Vercel
+2. Host the app: import the repository in Vercel, set Root Directory to `apps/gallery`, add `BOOTH_KEY` and `CRON_SECRET`, deploy, then put its address in the booth's `.env` as `GALLERY_URL`. The steps go in the README; I don't deploy anything
 3. Vercel **Pro before paid events**: Hobby is for personal, non-commercial use
 
 ## Limits to know
 
 - Staff must press **Use this event** before each event. If they forget, photos go under the previous event, and if that one is still shared, **its customer sees them** until they are moved. The gallery and staff screen always show the current event's name to make this visible
-- Supabase free: 1 GB of storage and about 5 GB of downloads a month. Stored copies average about 0.6 MB now, but real X-T3 photos are probably larger. Photos uploaded by hand use this space until removed
-- The Pi holds the Supabase secret key. If the Pi is lost, revoke it; it only reaches this project
+- Stored copies average about 0.6 MB now, but real X-T3 photos are probably larger. Photos uploaded by hand use storage until removed
+- The Pi holds `BOOTH_KEY`. If the Pi is lost, change it on Vercel; it only reaches this gallery
 - Your uncommitted changes touch some of the same files. I build on top of them and commit nothing unless you ask
 
 ## Verification
@@ -135,7 +135,7 @@ Tests are written first for each part.
 - **Camera (pytest)**: an old database upgrades and keeps its photos; the present event moves into the table; photos keep their event after a switch; an event with photos can't be deleted; earlier events keep their image; only the shared event uploads; offline photos upload later; hand uploads, removal and moving; state after an offline restart; capture works while uploads fail
 - **Web (Vitest)**: menu opens for the right photo and not between photos; Share and QR shown only when possible; staff routes need the PIN; link claim for first device, second device and expired; the daily job keeps what it must
 - **Browser (Playwright)**: add two events in settings, use one, take a photo, find it under that event; upload picked photos to the other event; right-click download and print; long-press on touch; share, upload by hand, move, Online and Offline
-- **Supabase**: security advisors clean; the publishable key reads neither tables nor bucket
+- **Booth routes**: every one refuses a missing or wrong key; the Blob store is private
 - **End to end** (locally, then after you deploy): share an event, take a photo and see it arrive; open the link on a phone, reload, try a second browser (refused), turn it off (refused); unplug the internet and check that photos are still taken
 - `pnpm lint`, `pnpm test`, `pnpm smoke`
 - Still to do on the Pi itself: scrolling speed with several hundred photos, and long-press on your touchscreen
@@ -144,7 +144,7 @@ Tests are written first for each part.
 
 - **Stop using** was added to the Event tab: without it there was no way back to no event
 - A guest photo without a filter waits 2 minutes before it uploads, because the guest may still be choosing
-- The booth never removes online photos that it does not know, so two booths can share one Supabase project
+- The booth never removes online photos that it does not know, so two booths can share one gallery
 - An event has one working link. A new link replaces the old one
 - The clean-up keeps expired links for 30 days, so that they say "expired"
 - The gallery closes after 3 minutes instead of 1

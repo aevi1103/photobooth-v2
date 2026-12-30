@@ -12,10 +12,11 @@ services:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "booth", "-d", "booth_test"] # not the socket: that answers too early
       interval: 1s
       retries: 30
-# One for each browser test worker.
+# One for each browser test worker, and one for apps/gallery.
 configs:
   databases:
     content: |
       CREATE DATABASE booth_0;
       CREATE DATABASE booth_1;
       CREATE DATABASE booth_2;
+      CREATE DATABASE gallery_test;

@@ -50,13 +50,14 @@ test("photo addresses stop working with the link", () => {
   expect(secondsToSign("2027-01-10T18:10:00Z", NOW)).toBe(600);
 });
 
-test("a photo without its files is left out", () => {
-  const addresses = new Map([["a.jpg", "https://x/a.jpg?token=1"]]);
-  expect(galleryPhoto(photo, addresses)).toBeNull();
-  addresses.set("a-small.jpg", "https://x/a-small.jpg?token=2");
+test("a photo downloads instead of opening", () => {
+  const addresses = new Map([
+    ["a.jpg", "https://x/a.jpg?token=1"],
+    ["a-small.jpg", "https://x/a-small.jpg?token=2"],
+  ]);
   expect(galleryPhoto(photo, addresses)).toMatchObject({
     thumbnail: "https://x/a-small.jpg?token=2",
-    download: "https://x/a.jpg?token=1&download=photo-a.jpg",
+    download: "https://x/a.jpg?token=1&download=1",
   });
 });
 

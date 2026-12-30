@@ -1,4 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "node lib/prepare-db.mjs && pnpm build",
   "crons": [{ "path": "/api/clean-up", "schedule": "0 9 * * *" }]
 }

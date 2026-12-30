@@ -326,12 +326,12 @@ def create_app(booth: Booth) -> FastAPI:
 
 
 def sharing_from_env(store: PhotoStore) -> Sharing:
-    names = ("SUPABASE_URL", "SUPABASE_SECRET_KEY", "GALLERY_URL")
-    url, key, gallery_url = values = [os.environ.get(name, "").strip() for name in names]
+    names = ("GALLERY_URL", "BOOTH_KEY")
+    gallery_url, key = values = [os.environ.get(name, "").strip() for name in names]
     if all(values):
-        return Sharing(store, Cloud(url, key), gallery_url)
+        return Sharing(store, Cloud(gallery_url, key), gallery_url)
     if any(values):
-        logging.getLogger(__name__).warning("sharing is off: %s must all be set", ", ".join(names))
+        logging.getLogger(__name__).warning("sharing is off: %s must both be set", " and ".join(names))
     return Sharing(store)
 
 

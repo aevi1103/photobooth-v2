@@ -109,3 +109,20 @@ test.describe("on a touchscreen", () => {
     await expect(page.getByRole("dialog")).toBeVisible();
   });
 });
+
+test("a phone shows photos in two columns", async ({ page, request }) => {
+  const event = `Phone ${randomUUID()}`;
+  await showEvent(request, { title: event });
+  const ids = [await takePhoto(request), await takePhoto(request)];
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openGallery(page);
+  await chooseEvent(page, new RegExp(event));
+  const places = async () =>
+    Promise.all(ids.map(async (id) => (await tile(page, id).boundingBox())!));
+  await expect
+    .poll(async () => {
+      const [a, b] = await places();
+      return Math.abs(a.x - b.x) > a.width && Math.max(a.width, b.width) < 195;
+    })
+    .toBe(true);
+});

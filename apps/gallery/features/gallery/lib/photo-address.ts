@@ -9,14 +9,15 @@ export const secondsToSign = (expiresAt: string, now = Date.now()) =>
 
 export const fileNames = (id: string) => [`${id}.jpg`, `${id}-small.jpg`];
 
-/** Null if a file is missing. */
+export const isFileName = (name: unknown): name is string =>
+  typeof name === "string" && /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}(-small)?\.jpg$/.test(name);
+
 export function galleryPhoto(
   { id, kind, width, height }: OnlinePhoto,
-  addresses: Map<string | null, string | null>,
-): GalleryPhoto | null {
-  const [full, thumbnail] = fileNames(id).map((name) => addresses.get(name));
-  if (!full || !thumbnail) return null;
+  addresses: Map<string, string>,
+): GalleryPhoto {
+  const [full, thumbnail] = fileNames(id).map((name) => addresses.get(name) ?? "");
   const name = kind === "collage" ? "Collage" : "Photo";
-  const download = `${full}&download=${name.toLowerCase()}-${id}.jpg`;
+  const download = `${full}&download=1`;
   return { id, name, label: name, width, height, thumbnail, full, download };
 }

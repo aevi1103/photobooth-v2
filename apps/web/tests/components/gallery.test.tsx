@@ -158,7 +158,7 @@ test("the menu belongs to the pressed photo and does not open between photos", a
   expect(sent()).toEqual([["POST", "/api/staff/photos/b/share", undefined]]);
 });
 
-test("without the Supabase settings the gallery still shows photos", async () => {
+test("without the sharing settings the gallery still shows photos", async () => {
   await open({ configured: false, online: false, photos: {} });
   await select("a");
   expect(screen.getByRole("button", { name: "Upload" })).toBeDisabled();

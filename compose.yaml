@@ -18,9 +18,8 @@ services:
       BOOTH_CAMERA: fake
       DATABASE_URL: postgresql://booth@db:5432/booth
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      SUPABASE_URL: ${SUPABASE_URL:-}
-      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
       GALLERY_URL: ${GALLERY_URL:-}
+      BOOTH_KEY: ${BOOTH_KEY:-}
     volumes: ["${BOOTH_DATA_DIR:-./data}:/data"]
     init: true
     stop_grace_period: 60s # a photo being saved is finished first

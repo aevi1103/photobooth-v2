@@ -1,7 +1,7 @@
 'use client';
 'use no memo'; // it draws outside React, which the React Compiler does not expect
 
-// From https://reactbits.dev/components/masonry (TypeScript + Tailwind). Changed: no lightbox, images load lazily, `overlay`.
+// From https://reactbits.dev/components/masonry (TypeScript + Tailwind). Changed: no lightbox, images load lazily, `overlay`, at least two columns.
 
 import {
   useEffect,
@@ -155,7 +155,7 @@ const gridOf = (width: number, columns: 'auto' | number, columnWidth: number, ga
   const count =
     columns !== 'auto' && fixed > 0
       ? Math.max(1, Math.round(fixed))
-      : Math.max(1, Math.floor((width + gap) / (Math.max(40, columnWidth) + gap)));
+      : Math.max(2, Math.floor((width + gap) / (Math.max(40, columnWidth) + gap)));
   return { count, size: Math.max(1, (width - gap * (count - 1)) / count) };
 };
 

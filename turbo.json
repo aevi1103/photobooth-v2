@@ -6,9 +6,8 @@
     "STAFF_PIN",
     "DATABASE_URL",
     "POSTGRES_PASSWORD",
-    "SUPABASE_URL",
-    "SUPABASE_SECRET_KEY",
     "GALLERY_URL",
+    "BLOB_READ_WRITE_TOKEN",
     "CRON_SECRET"
   ],
   "tasks": {

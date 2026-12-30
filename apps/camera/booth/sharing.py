@@ -60,7 +60,7 @@ class Sharing:
         self._wake = threading.Event()
         self._names: dict[str, str] = {}  # event names that are online
         self._photos_checked = -CHECK_PHOTOS_SECONDS
-        self._refused: dict[str, dict] = {}  # what Supabase did not take; tried again once it changes, or later
+        self._refused: dict[str, dict] = {}  # what was not taken online; tried again once it changes, or later
         self._file = store.root / "sharing.json"
         self._links: list[dict] = []
         self._online_photos: dict[str, dict] = {}
@@ -195,7 +195,7 @@ class Sharing:
         if wanted == there:
             return
         if wanted is None:
-            self.cloud.delete_photo(photo.id, file_names(photo.id))
+            self.cloud.delete_photo(photo.id)
             del self._online_photos[photo.id]
             return
         if there is None or there["filter"] != wanted["filter"]:
@@ -285,7 +285,7 @@ class Sharing:
             log.warning("sharing stopped for now: %s", error)
         self._last_failure = str(error)
         self.online = False
-        self.error = "The online gallery refused the booth. Check the Supabase settings." if error.refused else None
+        self.error = "The online gallery refused the booth. Check GALLERY_URL and BOOTH_KEY." if error.refused else None
 
     # --- the last known state, for a start without internet ---
 
