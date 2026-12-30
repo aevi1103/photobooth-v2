@@ -262,6 +262,7 @@ The booth runs in Docker Compose, except the camera service on a Mac: Docker Des
 | --- | --- | --- |
 | Simulated camera | `docker compose up --build` | In Docker |
 | Real X-T3 on a Mac | `pnpm camera:mac`, then `docker compose -f compose.yaml -f compose.mac-usb.yaml up --build` | On the Mac |
+| Raspberry Pi with the X-T3 | `compose.yaml` with `compose.pi.yaml`, see [pi-setup.md](pi-setup.md) | In Docker |
 | Development | `pnpm dev` (simulated) or `pnpm dev:mac` (X-T3) | On the computer |
 | Customer gallery | Vercel, with root directory `apps/gallery` | Not used |
 
@@ -302,7 +303,7 @@ The simulated camera can be switched to fail in several ways, such as `offline`,
 
 ### Known limits
 
-- **Raspberry Pi setup is missing.** The Pi is the planned booth computer, but `compose.yaml` runs only the simulated camera and no Compose file passes the USB camera through.
+- **The Raspberry Pi setup is untested on a real Pi.** `compose.pi.yaml` passes the USB camera through; the checks are in [pi-setup.md](pi-setup.md#8-test-before-an-event).
 - **Nothing is deleted automatically on the booth.** Staff must free space before the disk falls below 2 GB.
 - **New photos follow the current event.** If staff forget to switch, a shared previous event shows the new guests' photos to the wrong customer.
 - **Turning off a link is not instant for open galleries.** An address already loaded works for up to 6 hours, while the photo is online.

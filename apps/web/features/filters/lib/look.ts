@@ -43,6 +43,7 @@ export function toLook(filter: CustomFilter): Look {
     chrome: CHROME[filter.chrome].amount,
     sharpness: filter.sharpness,
     noise: filter.noise,
+    glare: filter.glare / 100,
   };
 }
 

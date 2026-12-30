@@ -32,11 +32,11 @@ export function FilterDialog(props: Props) {
         className={cn(
           "max-h-[calc(100dvh-2rem)] items-start gap-x-6 gap-y-3 overflow-y-auto select-none",
           custom
-            ? "grid-cols-3 grid-rows-[auto_1fr] sm:max-w-[min(calc(100%-2rem),110rem)]"
+            ? "grid-cols-[minmax(0,1fr)_26rem] sm:max-w-[min(100%-2rem,(100dvh-18rem)*1.5+30.5rem)]"
             : "sm:max-w-2xl",
         )}
       >
-        <div className="row-span-2 grid gap-3">
+        <div className="grid gap-3">
           <DialogTitle className="truncate text-2xl leading-tight">
             {filter.name || "No name"}
           </DialogTitle>

@@ -73,6 +73,7 @@ class CustomFilter(BaseModel):
     fade: Amount
     vignette: Amount
     grain: Amount
+    glare: Amount = 0
 
 
 ImageId = Annotated[str, StringConstraints(pattern="^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")]

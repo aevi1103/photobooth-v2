@@ -426,10 +426,11 @@ test("a new filter and the brightness reach the guest's saved photo", async ({ p
   await page.getByLabel("Name", { exact: true }).fill("Party");
   await slide(page, "WB Red", 2);
   await slide(page, "WB Blue", 4, "ArrowLeft");
+  await slide(page, "Glare", 2);
   await slide(page, "Color", 1, "Home"); // no color
   await saveFilter(page);
   expect((await settings(request)).filters).toMatchObject([
-    { name: "Party", red: 2, green: 0, blue: -4 },
+    { name: "Party", red: 2, green: 0, blue: -4, glare: 10 },
   ]);
   await tab(page, "Camera").click();
   for (let i = 0; i < 4; i++) await button(page, "Brightness: brighter").click();
@@ -524,6 +525,27 @@ test("guests start with the event's default filter", async ({ page, request }) =
   expect(Math.max(...color) - Math.min(...color)).toBeLessThanOrEqual(4);
 });
 
+test("a row's menu sets the default filter", async ({ page, request }) => {
+  await signIn(page);
+  await tab(page, "Filters").click();
+  const choice = page.getByRole("combobox", { name: "Default filter" });
+  const item = page.getByRole("menuitem", { name: "Set as default" });
+  await row(page, "Original").click({ button: "right" });
+  await expect(item).toBeDisabled(); // it is the default already
+  await page.keyboard.press("Escape");
+  await expect(item).toHaveCount(0);
+
+  await shown(page, "Mono").click();
+  await row(page, "Mono").click({ button: "right" });
+  await item.click();
+  await expect(choice).toContainText("Mono");
+  await expect(shown(page, "Mono")).toBeChecked(); // guests cannot start with a filter that is off
+  await expect(dialog(page)).toHaveCount(0); // the menu does not open the row
+  await button(page, "Save").click();
+  await expect(button(page, "Undo")).toHaveCount(0);
+  expect(await settings(request)).toMatchObject({ default_filter: "mono", hidden: [] });
+});
+
 test("a default filter at the end of the list is in view", async ({ page, request }) => {
   const filters = Array.from({ length: 12 }, (_, i) => ({
     id: `custom-${10000000 + i}`,
@@ -548,6 +570,7 @@ test("every filter has a preview, and a row opens it", async ({ page, request })
   await expect(page.getByRole("listitem").first().getByRole("img")).toBeVisible({
     timeout: 10_000,
   });
+  await expect(button(page, "Test shot")).toBeEnabled(); // a photo that comes later loads the table again
   await tab(page, "Filters").click();
   const color = (name: string) =>
     row(page, name)
@@ -560,6 +583,19 @@ test("every filter has a preview, and a row opens it", async ({ page, request })
       });
   await expect.poll(() => color("Original")).toBeGreaterThan(20);
   expect(await color("Mono")).toBeLessThanOrEqual(4);
+
+  const large = page.locator("[data-slot=tooltip-content] canvas");
+  await row(page, "Mono").hover();
+  await expect(large).toBeVisible();
+  await expectFits(page);
+  await page.screenshot({ path: "test-results/screens/filter-tooltip.png" });
+  await expect(large).toBeVisible();
+  await row(page, "Mono").click({ button: "right" });
+  await expect(large).toHaveCount(0); // the menu takes its place
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: "test-results/screens/filter-menu.png" });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
 
   await row(page, "Mono").click();
   await expect(
@@ -857,7 +893,9 @@ for (const [heading_font, body_font] of [
     }
     await tab(page, "Filters").click();
     await button(page, "Add filter").click();
-    await expect(box(page, "Dark edges")).toBeInViewport({ ratio: 1 });
+    await expect(dialog(page).getByRole("button", { name: "Save", exact: true })).toBeInViewport({
+      ratio: 1,
+    });
     await shot("filter");
   });
 }
@@ -940,9 +978,15 @@ for (const [width, height] of [
     await slide(page, "Warmth", 10);
     await page.waitForTimeout(1_000);
     await expectFits(page);
-    await expect(page.getByLabel("Name", { exact: true })).toBeInViewport({ ratio: 1 }); // all settings without scrolling
-    await expect(box(page, "Dark edges")).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: `test-results/screens/filter-${width}.png` });
+    await box(page, "Glare").scrollIntoViewIfNeeded();
+    await expect(box(page, "Glare")).toBeInViewport({ ratio: 1 });
+    const fixed = [
+      dialog(page).getByRole("img", { name: "Newest photo with these settings" }),
+      dialog(page).getByRole("button", { name: "Save", exact: true }),
+    ];
+    for (const part of fixed) await expect(part).toBeInViewport({ ratio: 1 }); // only the settings scroll
+    await page.screenshot({ path: `test-results/screens/filter-scrolled-${width}.png` });
     await saveFilter(page);
     await expect(button(page, "Add filter")).toHaveCount(0); // 20 is the limit
     for (const name of ["Event", "Theme"]) {

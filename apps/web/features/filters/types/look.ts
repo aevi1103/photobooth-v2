@@ -11,6 +11,8 @@ export type Look = {
   /** Fujifilm steps, -4 to 4. */
   sharpness?: number;
   noise?: number;
+  /** Orange light on the right, as from a disposable camera, 0 to 1. */
+  glare?: number;
 };
 
 /** Made by staff, checked by apps/camera/booth/settings.py. */
@@ -35,6 +37,7 @@ export type CustomFilter = {
   fade: number;
   vignette: number;
   grain: number;
+  glare: number;
 };
 /** `hidden` holds the ids of filters that are off, so a new filter is on. */
 export type BoothLook = {

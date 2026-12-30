@@ -1,14 +1,23 @@
 "use client";
 
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { useResource } from "@/hooks/use-resource";
-import { allFilterIds, isShown, showAllFilters, showFilter } from "../lib/filter-list";
+import {
+  allFilterIds,
+  isShown,
+  setDefaultFilter,
+  showAllFilters,
+  showFilter,
+} from "../lib/filter-list";
+import { defaultFilter } from "../lib/look";
 import { loadPhotoPicture } from "../lib/photo-picture";
 import type { BoothLook } from "../types/look";
 import { FilterCheckbox } from "./filter-checkbox";
 import { FilterRow } from "./filter-row";
 
-const THUMBNAIL_WIDTH = 240;
+const PICTURE_WIDTH = 480;
+const TOOLTIP_DELAY_MS = 300;
 
 type Props = {
   look: BoothLook;
@@ -22,7 +31,7 @@ export function FilterTable({ look, photoId, onChange, onOpen }: Props) {
     async () =>
       photoId
         ? loadPhotoPicture(`/api/photos/${photoId}/original`, {
-            resizeWidth: THUMBNAIL_WIDTH,
+            resizeWidth: PICTURE_WIDTH,
             resizeQuality: "high",
           })
         : null,
@@ -51,18 +60,22 @@ export function FilterTable({ look, photoId, onChange, onOpen }: Props) {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {ids.map((id) => (
-          <FilterRow
-            key={id}
-            id={id}
-            customFilters={look.filters}
-            brightness={look.brightness}
-            picture={picture}
-            shown={isShown(look, id)}
-            onShow={(shown) => onChange(showFilter(look, id, shown))}
-            onOpen={() => onOpen(id)}
-          />
-        ))}
+        <TooltipProvider delay={TOOLTIP_DELAY_MS}>
+          {ids.map((id) => (
+            <FilterRow
+              key={id}
+              id={id}
+              customFilters={look.filters}
+              brightness={look.brightness}
+              picture={picture}
+              shown={isShown(look, id)}
+              isDefault={id === defaultFilter(look)}
+              onShow={(shown) => onChange(showFilter(look, id, shown))}
+              onSetDefault={() => onChange(setDefaultFilter(look, id))}
+              onOpen={() => onOpen(id)}
+            />
+          ))}
+        </TooltipProvider>
       </TableBody>
     </Table>
   );

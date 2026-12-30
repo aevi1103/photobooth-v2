@@ -41,7 +41,7 @@ test("guests get only the filters that are on, and always the original", () => {
 
 test("a neutral custom filter changes nothing", () => {
   for (const [i, value] of custom({}).entries()) expect(value).toBeCloseTo(skin[i]);
-  expect(toLook(newFilter([]))).toMatchObject({ vignette: 0, grain: 0 });
+  expect(toLook(newFilter([]))).toMatchObject({ vignette: 0, grain: 0, glare: 0 });
 });
 
 test("each slider does what its name says", () => {
@@ -54,9 +54,10 @@ test("each slider does what its name says", () => {
   expect(warm[2]).toBeLessThan(skin[2]);
   const black = apply(toLook({ ...newFilter([]), fade: 100 }).rows, [0, 0, 0]);
   expect(mean(black)).toBeGreaterThan(0.1);
-  expect(toLook({ ...newFilter([]), vignette: 100, grain: 100 })).toMatchObject({
+  expect(toLook({ ...newFilter([]), vignette: 100, grain: 100, glare: 100 })).toMatchObject({
     vignette: 0.6,
     grain: 0.2,
+    glare: 1,
   });
 });
 

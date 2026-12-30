@@ -1,0 +1,17 @@
+# The booth on a Raspberry Pi with the real camera. Starts again by itself after a reboot or a power cut.
+# How to set it up: docs/pi-setup.md
+services:
+  web:
+    restart: unless-stopped
+  camera:
+    restart: unless-stopped
+    environment:
+      BOOTH_CAMERA: gphoto
+      BOOTH_SHUTTER: ${BOOTH_SHUTTER:-1/125}
+      BOOTH_APERTURE: ${BOOTH_APERTURE:-f/5.6}
+      BOOTH_ISO: ${BOOTH_ISO:-200}
+    volumes: ["/dev/bus/usb:/dev/bus/usb"] # the whole folder: the camera gets a new device file each time it is plugged in
+    device_cgroup_rules: ["c 189:* rmw"] # 189 is USB
+    group_add: ["46"] # plugdev on Raspberry Pi OS; the udev rule in the guide gives it the camera
+  db:
+    restart: unless-stopped

@@ -5,7 +5,7 @@ import { loadPhotoPicture } from "../lib/photo-picture";
 import type { Look } from "../types/look";
 import { LookCanvas } from "./look-canvas";
 
-const PREVIEW_WIDTH = 1200;
+const PREVIEW_WIDTH = 1600;
 
 function NewestPhoto({ photoId, look }: { photoId: string; look: Look }) {
   const { value: picture } = useResource(

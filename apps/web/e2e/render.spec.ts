@@ -98,11 +98,14 @@ function measure(page: Page, look: object) {
     });
     const out = new OffscreenCanvas(1100, 300).getContext("2d")!;
     out.drawImage(canvas, 0, 0);
+    const rgb = (x: number, y: number) => [...out.getImageData(x, y, 1, 1).data].slice(0, 3);
     const at = (x: number, y: number) => out.getImageData(x, y, 1, 1).data[0];
     const result = {
       ramp: Array.from({ length: 11 }, (_, i) => at(i * 100 + 50, 50)),
       edge: at(550, 150) - at(549, 150),
       red: at(500, 250),
+      left: rgb(100, 150),
+      right: rgb(1090, 150),
     };
     renderer.destroy();
     return result;
@@ -154,6 +157,17 @@ test("sharpness, noise reduction and color chrome", async ({ page }) => {
   const chrome = await measure(page, { chrome: 1 });
   expect(chrome.red).toBeLessThan(plain.red - 10); // deeper color
   expect(chrome.ramp).toEqual(plain.ramp); // gray stays
+});
+
+test("glare puts orange light on the right and leaves the left alone", async ({ page }) => {
+  await openRenderer(page);
+  const plain = await measure(page, {});
+  const glare = await measure(page, { glare: 1 });
+  const [red, green, blue] = glare.right;
+  expect(red).toBeGreaterThan(green + 20);
+  expect(green).toBeGreaterThan(blue + 40);
+  expect(green).toBeGreaterThan(plain.right[1]); // light is added, not painted over the photo
+  expect(glare.left).toEqual(plain.left);
 });
 
 test("a full-size photo stays large enough to print", async ({ page }) => {

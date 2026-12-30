@@ -21,6 +21,8 @@ docker compose up --build
 
 Open http://localhost:3000 in Chrome. The live preview and the photos both come from the camera over USB; no HDMI cable or capture card is needed. The preview pauses for about a second while a photo is taken.
 
+To give the booth its own window and icon, press **Install** in Chrome's address bar. Docker must still be running: the installed app does not work without it.
+
 ## Start with the X-T3 on a Mac
 
 Docker on a Mac cannot reach USB devices, so the camera service runs outside Docker. It also needs [uv](https://docs.astral.sh/uv/), pnpm and ffmpeg (`brew install ffmpeg`).
@@ -43,13 +45,17 @@ docker compose -f compose.yaml -f compose.mac-usb.yaml up --build
 - At the venue, set the flash power on the flash, then use **Test shot** and the **Camera** tab
 - Keep the battery full or use external power: a photo not yet downloaded is lost if the camera loses power
 
+## Start on a Raspberry Pi
+
+The Pi is the booth computer for events. Follow [docs/pi-setup.md](docs/pi-setup.md).
+
 ## Staff screen
 
 Hold the top right corner of the start screen for 3 seconds, or press Ctrl/Cmd + Shift + L on any booth screen, then enter `STAFF_PIN` by touch or with the number keys. It shows the camera, battery, storage and newest photos, and has **Test shot** and **Reconnect camera**.
 
 - **Camera** tab: aperture, ISO, shutter (up to 1/250, the fastest that works with flash) and brightness. Brightness is added by the app to what guests see and save, never to the original. The countdown before each photo (3 to 10 seconds) is here too; it beeps once a second through the computer's speakers
-- **Filters** tab: every filter with a preview on the newest photo. The checkbox decides whether guests can pick it at this event; Original is always on. **Default filter** is the one guests start with, and the one saved if they pick nothing; if it is turned off or deleted, they start with Original. Touch a row to open its preview and settings
-  - Up to 20 custom filters with Fujifilm recipe settings (Film Simulation, Dynamic Range, Grain Effect, Color Chrome Effect, WB, Highlight, Shadow, Color, Sharpness, Noise Reduction, Exposure Compensation). Guests see them after the built-in ones and swipe up for more, and each filter shows a preview of their photo
+- **Filters** tab: every filter with a preview on the newest photo. The checkbox decides whether guests can pick it at this event; Original is always on. **Default filter** is the one guests start with, and the one saved if they pick nothing; if it is turned off or deleted, they start with Original. Touch a row to open its preview and settings. Hover over it with a mouse for a larger preview. Right-click or long-press it for **Set as default**, which also turns the filter on
+  - Up to 20 custom filters with Fujifilm recipe settings (Film Simulation, Dynamic Range, Grain Effect, Color Chrome Effect, WB, Highlight, Shadow, Color, Sharpness, Noise Reduction, Exposure Compensation). **Glare** adds the orange light leak of a disposable camera on the right side. Guests see them after the built-in ones and swipe up for more, and each filter shows a preview of their photo
   - Double-tap a slider to set it to 0, or type a value in its box. **Reset all** clears every setting of that filter
   - The looks are the app's own estimates, applied to the finished JPEG. They are not Fujifilm's processing. Keep the camera itself on Provia/Standard and Auto WB, or its look is added twice
 

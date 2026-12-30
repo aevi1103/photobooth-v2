@@ -15,7 +15,7 @@ SOFT = {
     "id": "custom-0a1b2c3d", "name": "Soft", "brightness": 10, "contrast": -20, "saturation": 5,
     "warmth": 30, "red": 2, "green": 0, "blue": -4, "fade": 15, "vignette": 20, "grain": 0,
     "film": "classic-chrome", "dynamic_range": 400, "chrome": "weak", "wb": "shade", "highlight": -2, "shadow": 1,
-    "sharpness": -1, "noise": -4,
+    "sharpness": -1, "noise": -4, "glare": 60,
 }  # fmt: skip
 
 
@@ -179,7 +179,7 @@ def test_filters_saved_before_the_recipe_settings_still_load(store):
     [loaded] = SettingsStore(store.root, store.db).load().filters
     assert loaded.model_dump() == {
         **old, "red": 0, "green": 0, "blue": 0, "film": "as-shot", "dynamic_range": 100, "chrome": "off", "wb": "auto",
-        "highlight": 0, "shadow": 0, "sharpness": 0, "noise": 0,
+        "highlight": 0, "shadow": 0, "sharpness": 0, "noise": 0, "glare": 0,
     }  # fmt: skip
 
 

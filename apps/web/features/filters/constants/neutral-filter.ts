@@ -19,4 +19,5 @@ export const NEUTRAL: Omit<CustomFilter, "id" | "name"> = {
   fade: 0,
   vignette: 0,
   grain: 0,
+  glare: 0,
 };

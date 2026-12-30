@@ -16,6 +16,11 @@ export function showFilter({ hidden }: BoothLook, id: string, shown: boolean): P
   return { hidden: shown ? hidden.filter((other) => other !== id) : [...hidden, id] };
 }
 
+/** Also turns it on: guests cannot start with a filter that is off. */
+export function setDefaultFilter(look: BoothLook, id: string): Partial<BoothLook> {
+  return { ...showFilter(look, id, true), default_filter: id };
+}
+
 export function showAllFilters(look: BoothLook, shown: boolean): Partial<BoothLook> {
   return { hidden: shown ? [] : allFilterIds(look).filter((id) => !isAlwaysShown(id)) };
 }
