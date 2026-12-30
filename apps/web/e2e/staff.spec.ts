@@ -7,6 +7,7 @@ import {
   filteredPhoto,
   guestPicture,
   livePicture,
+  middle,
   mine,
   openBooth,
   photos,
@@ -245,17 +246,6 @@ const slide = (page: Page, name: string, times: number, key = "ArrowRight") =>
       for (let i = 1; i < times; i++)
         await page.getByRole("slider", { name, exact: true }).press(key);
     });
-
-/** The average brightness of the middle of a saved photo. */
-const middle = (page: Page, jpeg: Buffer) =>
-  page.evaluate(async (base64) => {
-    const image = await createImageBitmap(
-      await (await fetch(`data:image/jpeg;base64,${base64}`)).blob(),
-    );
-    const context = new OffscreenCanvas(1, 1).getContext("2d")!;
-    context.drawImage(image, image.width / 4, image.height / 8, 50, 50, 0, 0, 1, 1);
-    return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
-  }, jpeg.toString("base64"));
 
 test("changes the camera settings, and Undo drops unsaved ones", async ({ page, request }) => {
   await signIn(page);

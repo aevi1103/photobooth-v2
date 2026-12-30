@@ -4,7 +4,6 @@ import { cn } from "cn";
 import { useState } from "react";
 import { ErrorAlert } from "@/components/error-alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { makesPrint } from "@/features/collage/lib/collage";
 import { PageTheme } from "@/features/theme/components/page-theme";
 import { useBoothStatus } from "../hooks/use-booth-status";
 import { useSettings } from "../hooks/use-settings";
@@ -63,10 +62,7 @@ export function Dashboard({
           </div>
           {settings.error && <ErrorAlert>{settings.error}</ErrorAlert>}
           <TabsContent value="photos" className="min-h-0">
-            <PhotoGrid
-              photos={booth.photos}
-              takesCollages={draft !== null && makesPrint(draft.collage)}
-            />
+            <PhotoGrid photos={booth.photos} />
           </TabsContent>
           <TabsContent value="logs" className="min-h-0">
             <LogPanel />

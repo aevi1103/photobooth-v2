@@ -1,12 +1,15 @@
 /** A guest gets `shots` photos, more than one for a collage. `taken` holds the ids of those that are done. */
 type Series = { taken: string[]; shots: number; retakeUsed: boolean };
-/** `filter` is null until the guest picks one: the event's default filter. */
+/**
+ * `filter` is null until the guest picks one: the event's default filter.
+ * The `id` of `done` is that of the finished picture, or null if it could not be made.
+ */
 export type State =
   | { name: "start" }
   | ({ name: "countdown" | "capturing"; id: string; attempt: 1 | 2 } & Series)
   | { name: "review"; ids: string[]; filter: string | null; retakeUsed: boolean }
   | { name: "saving"; ids: string[]; filter: string | null }
-  | { name: "done" }
+  | { name: "done"; id: string | null }
   | ({ name: "failed" } & Series)
   | { name: "host" };
 
@@ -19,12 +22,12 @@ export type Event =
         | "COUNTDOWN_DONE"
         | "CAPTURE_FAILED"
         | "DONE"
-        | "SAVED"
         | "IDLE"
         | "DONE_TIMEOUT"
         | "OFFLINE"
         | "RECOVERED";
     }
+  | { type: "SAVED"; id: string | null }
   | { type: "PICK"; filter: string };
 
 /** Events that don't fit the current screen change nothing, so a double tap is harmless. */
@@ -75,7 +78,7 @@ export function reduce(state: State, event: Event): State {
       }
       return state;
     case "saving":
-      return event.type === "SAVED" ? { name: "done" } : state;
+      return event.type === "SAVED" ? { name: "done", id: event.id } : state;
     case "done":
       return event.type === "DONE_TIMEOUT" ? { name: "start" } : state;
     case "failed":

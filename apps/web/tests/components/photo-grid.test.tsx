@@ -15,7 +15,7 @@ const guestPhoto: Photo = {
 const collage: Photo = { ...guestPhoto, kind: "collage", width: 2400, height: 3600 };
 
 function open(photo: Photo, name: RegExp) {
-  render(<PhotoGrid photos={[photo]} takesCollages={false} />);
+  render(<PhotoGrid photos={[photo]} />);
   fireEvent.click(screen.getByRole("button", { name }));
 }
 
@@ -55,4 +55,11 @@ test("Close closes the photo", () => {
   open(guestPhoto, /^Photo taken at/);
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   expect(screen.queryByRole("button", { name: "Print" })).toBeNull();
+});
+
+test("a guest photo without a filtered copy is marked", () => {
+  const { rerender } = render(<PhotoGrid photos={[{ ...guestPhoto, filter: null }]} />);
+  expect(screen.getByText("No filtered copy")).toBeVisible();
+  rerender(<PhotoGrid photos={[guestPhoto, { ...collage, id: "collage-1" }]} />);
+  expect(screen.queryByText("No filtered copy")).toBeNull();
 });

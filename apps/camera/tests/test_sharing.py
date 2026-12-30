@@ -9,7 +9,6 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from booth import sharing as sharing_module
 from booth.api import create_app, from_env
 from booth.camera import SimulatedCamera
 from booth.cloud import PAGE, Cloud
@@ -176,14 +175,30 @@ def test_photos_taken_without_internet_follow_later(client, booth, event, galler
     assert client.get("/sharing").json()["online"] is True
 
 
-def test_a_photo_waits_while_the_guest_picks_a_filter(client, booth, event, gallery, monkeypatch):
+def test_a_guest_photo_goes_online_only_with_its_filter(client, booth, event, gallery):
     share(client, event)
     take(client, FIRST, filter=None)
+    booth.store.change([FIRST], created_at=(datetime.now(UTC) - timedelta(hours=5)).isoformat())
     sync(booth)
-    assert gallery.photos == set()
-    monkeypatch.setattr(sharing_module, "CHOOSING_SECONDS", -1)
+    assert gallery.photos == set() and gallery.files == {}
+    filtered = small_jpeg()
+    client.put(f"/photos/{FIRST}/filtered?filter=mono", content=filtered)
+    booth.sharing.sync()  # before its compressed copy is ready
+    assert gallery.files[f"{FIRST}.jpg"] == filtered
+
+
+def test_an_original_that_is_already_online_is_removed(client, booth, event, gallery):
+    share(client, event)
+    take(client, FIRST, filter=None)
+    booth.store.change([FIRST], created_at="2026-01-10T10:00:00+00:00")
+    gallery.tables["photos"][FIRST] = {
+        "id": FIRST, "event_id": event, "created_at": "2027-01-10T10:00:00+00:00", "kind": "guest", "filter": None,
+        "width": 600, "height": 400, "in_gallery": True, "by_hand": False,
+    }  # fmt: skip
+    gallery.files[f"{FIRST}.jpg"] = b"original"
     sync(booth)
-    assert gallery.photos == {FIRST}
+    assert gallery.photos == set() and gallery.files == {}
+    assert booth.store.original_path(FIRST).exists()
 
 
 def test_a_new_filter_replaces_the_online_photo_once(client, booth, event, gallery):
@@ -260,7 +275,7 @@ def test_one_photo_can_be_shared_at_once_for_any_phone(client, booth, event, gal
     take(client, FIRST, kind="staff", filter=None)
     assert client.post(f"/photos/{FIRST}/share").status_code == 503  # its compressed copy is not ready
     booth.store.compress_waiting()
-    assert client.post(f"/photos/{FIRST}/share").json()["url"].startswith("https://gallery.example/g/")
+    assert client.post(f"/photos/{FIRST}/share").json()["url"].startswith("https://gallery.example/p/")
     [link] = gallery.tables["links"].values()
     assert (link["photo_id"], link["event_id"], link["one_time"]) == (FIRST, None, False)
     row = gallery.tables["photos"][FIRST]
@@ -269,6 +284,73 @@ def test_one_photo_can_be_shared_at_once_for_any_phone(client, booth, event, gal
     assert gallery.photos == {FIRST}
     assert client.get("/sharing").json()["shares"] == []
     assert client.post(f"/photos/{SECOND}/share").status_code == 404
+
+
+def guest_link(client, id: str) -> str | None:
+    response = client.post(f"/photos/{id}/guest-link")
+    assert response.status_code == 200
+    return response.json()["url"]
+
+
+def test_a_guest_gets_a_link_to_a_finished_picture_only(client, booth, gallery):
+    sync(booth)
+    take(client, FIRST)
+    client.put(f"/collages/{SECOND}?filter=mono", content=small_jpeg())
+    for id in (FIRST, SECOND):
+        assert guest_link(client, id).startswith("https://gallery.example/p/")
+    assert gallery.uploads == []  # the guest does not wait for the upload
+    sync(booth)
+    assert gallery.photos == {FIRST, SECOND}
+    assert gallery.tables["photos"][FIRST]["in_gallery"] is False
+    links = gallery.tables["links"].values()
+    assert {(link["photo_id"], link["open_hours"], link["one_time"]) for link in links} == {
+        (FIRST, 24, False), (SECOND, 24, False),
+    }  # fmt: skip
+
+
+def test_other_photos_get_no_guest_link(client, booth, gallery):
+    sync(booth)
+    take(client, FIRST, filter=None)
+    take(client, SECOND, kind="staff")
+    assert [guest_link(client, id) for id in (FIRST, SECOND, THIRD)] == [None, None, None]
+    assert gallery.tables["links"] == {}
+
+
+def test_there_is_no_guest_link_without_internet(client, booth, gallery):
+    take(client, FIRST)
+    assert guest_link(client, FIRST) is None  # not online yet
+    sync(booth)
+    gallery.down = True
+    assert guest_link(client, FIRST) is None
+    assert booth.sharing.online is False
+
+
+def test_a_guest_link_does_not_wait_for_an_upload(client, booth, gallery):
+    sync(booth)
+    take(client, FIRST)
+    with booth.sharing._lock:  # as during a slow upload
+        assert guest_link(client, FIRST)
+
+
+def test_staff_can_take_out_a_photo_that_has_a_guest_link(client, booth, gallery):
+    sync(booth)
+    take(client, FIRST)
+    guest_link(client, FIRST)
+    sync(booth)
+    client.put("/photos/cloud", json={"ids": [FIRST], "cloud": "leave-out"})
+    sync(booth)
+    assert gallery.photos == set() and gallery.files == {}
+    assert client.post(f"/photos/{FIRST}/share").status_code == 200  # staff can still show it themselves
+    assert gallery.photos == {FIRST}
+
+
+def test_a_saved_link_without_opening_hours_still_works(client, booth, event, gallery):
+    take(client, FIRST)
+    booth.store.compress_waiting()
+    client.post(f"/photos/{FIRST}/share")
+    for link in booth.sharing._links:
+        link.pop("open_hours", None)
+    assert states(client) == {FIRST: "uploaded"}
 
 
 def test_sharing_is_refused_without_internet(client, booth, event, gallery):
@@ -371,6 +453,8 @@ def test_without_settings_sharing_is_off(store, client):
     id = add_event(plain, "Ana & Ben")
     assert plain.get("/sharing").json()["configured"] is False
     assert plain.post(f"/events/{id}/share", json={"days": 7}).status_code == 503
+    take(plain, FIRST)
+    assert guest_link(plain, FIRST) is None
 
 
 @pytest.mark.parametrize(("key", "configured"), [("secret", True), ("", False)])

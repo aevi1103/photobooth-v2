@@ -6,7 +6,7 @@ import * as links from "@/app/api/booth/links/route";
 import * as photos from "@/app/api/booth/photos/route";
 import { hash, newSecret } from "@/features/gallery/lib/secrets";
 import { cleanUp } from "@/features/gallery/services/clean-up";
-import { claimLink, findLink } from "@/features/gallery/services/links";
+import { claimLink, findLink, startClock } from "@/features/gallery/services/links";
 import { loadPhotos } from "@/features/gallery/services/photos";
 import { rows } from "@/lib/db";
 
@@ -156,6 +156,39 @@ test("a link shows only its own photos, newest first", async () => {
   };
   expect(await shown(event)).toEqual([id(11), id(10)]);
   expect(await shown(single)).toEqual([id(12)]);
+});
+
+const HOUR = 3_600_000;
+
+async function hoursLeft(token: string) {
+  const link = await findLink(token);
+  return Math.round((Date.parse(link!.expires_at) - Date.now()) / HOUR);
+}
+
+test("a guest's link lasts 24 hours from the first time it shows the photo", async () => {
+  const token = newSecret();
+  await share(token, { event_id: null, photo_id: id(10), one_time: false, open_hours: 24 });
+  await startClock(token);
+  expect(await hoursLeft(token)).toBe(7 * 24);
+  await save(10);
+  await startClock(token);
+  expect(await hoursLeft(token)).toBe(24);
+  await rows("update links set expires_at = expires_at - interval '3 hours'");
+  await startClock(token);
+  expect(await hoursLeft(token)).toBe(21);
+  const [link] = await (await call(links.GET)).json();
+  expect(link).toMatchObject({ open_hours: 24, opened_at: expect.any(String) });
+});
+
+test("the clock leaves staff links and expired links alone", async () => {
+  const [staff, expired] = [newSecret(), newSecret()];
+  const single = { event_id: null, photo_id: id(10), one_time: false };
+  await share(staff, single);
+  await share(expired, { ...single, open_hours: 24, expires_at: inDays(-1) });
+  await save(10);
+  for (const token of [staff, expired, "no token"]) await startClock(token);
+  expect(await hoursLeft(staff)).toBe(7 * 24);
+  expect(await hoursLeft(expired)).toBe(-24);
 });
 
 test("a removed photo loses its files before its record", async () => {

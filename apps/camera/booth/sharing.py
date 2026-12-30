@@ -1,7 +1,7 @@
 """Keeps the online copy equal to what staff share. Runs beside the booth: guests never wait for the internet.
 
-Online are the guest photos and collages of an event with a working link, single photos with a working link,
-and photos that staff uploaded by hand. Other photos of this booth are removed again. Photos it does not know are left
+Online are the filtered guest photos and collages of an event with a working link, single photos with a working link
+(each guest gets one for the finished picture), and photos that staff uploaded by hand. Other photos of this booth are removed again. Photos it does not know are left
 alone: they may belong to a second booth.
 """
 
@@ -26,8 +26,8 @@ log = logging.getLogger(__name__)
 
 SYNC_SECONDS = 10
 CHECK_PHOTOS_SECONDS = 600  # the list of online photos is long, so it is not read every time
-CHOOSING_SECONDS = 120  # a guest may still be picking the filter
 PHOTO_LINK_DAYS = 7
+GUEST_LINK_HOURS = 24  # once it is opened, see startClock in apps/gallery
 THUMBNAIL = 640
 
 
@@ -118,6 +118,23 @@ class Sharing:
                 self._sync_photo(photo)
             except (CloudError, OSError, psycopg.Error) as error:
                 raise SharingError("The photo could not be uploaded. Try again.") from error
+        return url
+
+    # --- for guests ---
+
+    def guest_link(self, id: str) -> str | None:
+        """The address of a finished picture, which uploads in the background. None if there is nothing to show.
+
+        Without the lock, so a guest never waits for an upload. If a running round misses the link, the next one reads it.
+        """
+        photo = self.store.get(id)
+        if not self.online or photo is None or not self._is_finished(photo):
+            return None
+        try:
+            url = self._add_link(PHOTO_LINK_DAYS, photo_id=id, one_time=False, open_hours=GUEST_LINK_HOURS)
+        except SharingError:
+            return None
+        self.wake()
         return url
 
     def wake(self) -> None:
@@ -217,7 +234,8 @@ class Sharing:
         links = self._working_links()
         in_gallery = self._belongs_in_gallery(photo)
         event_is_shared = any(link["event_id"] == photo.event_id for link in links if link["event_id"])
-        has_link = any(link["photo_id"] == photo.id for link in links)
+        taken_out = photo.cloud == "leave-out"  # also ends a guest's link, but not one that staff made
+        has_link = any(link["photo_id"] == photo.id and not (taken_out and link.get("open_hours")) for link in links)
         by_hand = photo.cloud == "upload"
         if not (has_link or by_hand or (in_gallery and event_is_shared)):
             return None
@@ -227,10 +245,11 @@ class Sharing:
     def _belongs_in_gallery(photo: Photo) -> bool:
         if photo.event_id is None or photo.cloud == "leave-out":
             return False
-        if photo.cloud == "upload" or photo.kind == "collage":
-            return True
-        age = datetime.now(UTC) - datetime.fromisoformat(photo.created_at)
-        return photo.kind == "guest" and (photo.filter is not None or age > timedelta(seconds=CHOOSING_SECONDS))
+        return photo.cloud == "upload" or Sharing._is_finished(photo)
+
+    @staticmethod
+    def _is_finished(photo: Photo) -> bool:
+        return photo.kind == "collage" or (photo.kind == "guest" and photo.filter is not None)
 
     @staticmethod
     def _comparable(row: dict) -> dict:
@@ -254,7 +273,15 @@ class Sharing:
         now = datetime.now(UTC)
         return [link for link in self._links if datetime.fromisoformat(link["expires_at"]) > now]
 
-    def _add_link(self, days: int, *, one_time: bool, event_id: str | None = None, photo_id: str | None = None) -> str:
+    def _add_link(
+        self,
+        days: int,
+        *,
+        one_time: bool,
+        event_id: str | None = None,
+        photo_id: str | None = None,
+        open_hours: int | None = None,
+    ) -> str:
         token = secrets.token_urlsafe(32)
         link = {
             "id": str(uuid.uuid4()),
@@ -262,10 +289,11 @@ class Sharing:
             "event_id": event_id,
             "photo_id": photo_id,
             "one_time": one_time,
+            "open_hours": open_hours,
             "expires_at": (datetime.now(UTC) + timedelta(days=days)).isoformat(),
         }
         self._links.append(self._try(lambda cloud: cloud.add_link(link)))
-        return f"{self.gallery_url}/g/{token}"
+        return f"{self.gallery_url}/{'p' if photo_id else 'g'}/{token}"
 
     def _delete_links(self, ids: list[str]) -> None:
         self._try(lambda cloud: cloud.delete_links(ids))

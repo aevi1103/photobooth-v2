@@ -56,6 +56,17 @@ export const filteredPhoto = async (request: APIRequestContext, id: string) => {
   return response.body();
 };
 
+/** The average brightness of the middle of a saved photo. */
+export const middle = (page: Page, jpeg: Buffer) =>
+  page.evaluate(async (base64) => {
+    const image = await createImageBitmap(
+      await (await fetch(`data:image/jpeg;base64,${base64}`)).blob(),
+    );
+    const context = new OffscreenCanvas(1, 1).getContext("2d")!;
+    context.drawImage(image, image.width / 4, image.height / 8, 50, 50, 0, 0, 1, 1);
+    return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  }, jpeg.toString("base64"));
+
 export const photos = async (request: APIRequestContext) =>
   (await request.get(`${mine().camera}/photos?limit=1`)).json();
 

@@ -5,12 +5,12 @@ import { formatTime } from "../lib/format-time";
 
 const KIND_NAMES = { guest: "", staff: "Staff", recovered: "Recovered", collage: "Collage" };
 
-type Props = { photo: Photo; expectsFilteredCopy: boolean; onOpen: () => void };
+type Props = { photo: Photo; onOpen: () => void };
 
-export function PhotoTile({ photo, expectsFilteredCopy, onOpen }: Props) {
+export function PhotoTile({ photo, onOpen }: Props) {
   const takenAt = formatTime(photo.created_at);
   const kindName = KIND_NAMES[photo.kind];
-  const lacksFilteredCopy = photo.kind === "guest" && !photo.filter && expectsFilteredCopy;
+  const lacksFilteredCopy = photo.kind === "guest" && !photo.filter;
   return (
     <li className="group relative min-h-0 overflow-hidden rounded-md bg-card">
       <img

@@ -48,7 +48,13 @@ export function BoothScreen({ state, settings, onStartShown, dispatch }: Props) 
         <Review key={state.ids.join()} state={state} settings={settings} dispatch={dispatch} />
       );
     case "done":
-      return <DoneScreen image={event.image} onDone={() => dispatch({ type: "DONE_TIMEOUT" })} />;
+      return (
+        <DoneScreen
+          id={state.id}
+          image={event.image}
+          onDone={() => dispatch({ type: "DONE_TIMEOUT" })}
+        />
+      );
     case "failed":
       return (
         <MessageScreen title="Let's try that again">

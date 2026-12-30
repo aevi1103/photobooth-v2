@@ -10,6 +10,7 @@ import {
   mine,
   openBooth,
   photos,
+  picture,
   ready,
   reviewing,
   settings,
@@ -39,6 +40,43 @@ test("take a photo, choose Mono, and finish", async ({ page, request }) => {
     .poll(() => readdirSync(`${mine().data}/photos/${photo.id}`), { timeout: 10_000 })
     .toEqual(["original.jpg"]);
 });
+
+for (const [width, height] of [
+  [1280, 800],
+  [1920, 1080],
+]) {
+  test(`a guest gets a code for the photo on a ${width}x${height} touchscreen`, async ({
+    page,
+    request,
+  }) => {
+    const image = await page.goto("/").then(() => picture(page, 600, 800));
+    const { id } = await (
+      await request.post(`${mine().camera}/event-images`, { data: Buffer.from(image) })
+    ).json();
+    await showEvent(request, { title: "Ana and Ben", image: id });
+    await page.setViewportSize({ width, height });
+    let asked = "";
+    await page.route("**/guest-link", (route) => {
+      asked = route.request().url();
+      return route.fulfill({ json: { url: `https://gallery.example/p/${"a".repeat(43)}` } });
+    });
+    await openBooth(page);
+    await button(page, "Touch to start").click();
+    await reviewing(page);
+    await button(page, "Done").click();
+    await expect(page.getByRole("img", { name: "QR code of your photo" })).toBeInViewport({
+      ratio: 1,
+      timeout: 15_000,
+    });
+    await expect(page.getByRole("timer")).toContainText(/Next photo in (30|29|28)/);
+    await expectFits(page);
+    await page.screenshot({ path: `test-results/screens/code-${width}.png` });
+    const [photo] = await photos(request);
+    expect(asked).toContain(`/api/photos/${photo.id}/guest-link`);
+    await button(page, "Done").click();
+    await expect(button(page, "Touch to start")).toBeVisible();
+  });
+}
 
 test("one retake", async ({ page, request }) => {
   const before = (await status(request)).photo_count;

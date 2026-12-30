@@ -25,3 +25,10 @@ export async function uploadJpeg(path: string, jpeg: Blob) {
     }
   }
 }
+
+/** Where the guest finds the photo online. Null without internet, and if it cannot be shared. */
+export async function loadGuestLink(id: string): Promise<string | null> {
+  const response = await fetch(`/api/photos/${id}/guest-link`, { method: "POST" });
+  if (!response.ok) throw new Error(`guest link: ${response.status}`);
+  return (await response.json()).url;
+}

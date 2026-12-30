@@ -7,7 +7,7 @@ const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en", { dateStyle: "long", timeZone: "UTC" });
 
 export function SharedPhotos({ link, photos }: { link: Link; photos: GalleryPhoto[] }) {
-  const title = link.event?.name ?? "Your photo";
+  const title = link.event?.name ?? "Your photos";
   if (!photos.length) {
     return (
       <Message title={title}>

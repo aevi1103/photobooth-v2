@@ -2,7 +2,9 @@ import { expect, type Page } from "@playwright/test";
 import {
   button,
   expectFits,
+  filteredPhoto,
   guestPicture,
+  middle,
   mine,
   openBooth,
   photos,
@@ -98,6 +100,18 @@ test("staff set up a collage, a guest takes it, and staff print it", async ({ pa
   expect(near(corner, [199, 0, 54]), `${corner}`).toBe(true);
   expect(Math.max(...left) - Math.min(...left)).toBeLessThanOrEqual(4); // a photo in black and white
   expect(near(left, right)).toBe(true); // two of the same strip
+
+  const newest = async () => (await request.get(`${mine().camera}/photos?limit=4`)).json();
+  await expect
+    .poll(async () => (await newest()).map(({ filter }: { filter: string }) => filter), {
+      timeout: 30_000,
+    })
+    .toEqual(["mono", "mono", "mono", "mono"]);
+  for (const { id, kind } of await newest()) {
+    if (kind === "collage") continue;
+    const color = await middle(page, await filteredPhoto(request, id));
+    expect(Math.max(...color) - Math.min(...color)).toBeLessThanOrEqual(4);
+  }
 
   await signIn(page);
   await page

@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { linkState } from "@/features/gallery/lib/link-state";
 import { galleryPhoto, secondsToSign } from "@/features/gallery/lib/photo-address";
 import { hash } from "@/features/gallery/lib/secrets";
+import { timeLeft } from "@/features/gallery/lib/time-left";
 import { uncovered } from "@/features/gallery/lib/uncovered";
 import type { Link, OnlinePhoto } from "@/features/gallery/types/link";
 
@@ -48,6 +49,13 @@ test("an expired or deleted link opens nothing, not even on its own device", () 
 test("photo addresses stop working with the link", () => {
   expect(secondsToSign("2027-01-20T18:00:00Z", NOW)).toBe(6 * 60 * 60);
   expect(secondsToSign("2027-01-10T18:10:00Z", NOW)).toBe(600);
+});
+
+test("the time left is in hours, and in days when it is long", () => {
+  expect(timeLeft("2027-01-11T18:00:00Z", NOW)).toBe("24 hours");
+  expect(timeLeft("2027-01-10T19:30:00Z", NOW)).toBe("2 hours");
+  expect(timeLeft("2027-01-10T18:10:00Z", NOW)).toBe("1 hour");
+  expect(timeLeft("2027-01-17T18:00:00Z", NOW)).toBe("7 days");
 });
 
 test("a photo downloads instead of opening", () => {

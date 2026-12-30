@@ -8,6 +8,8 @@ Guests take a real flash photo with a Fujifilm X-T3, pick a filter and finish by
 - `packages/photos`: the photo gallery that both web apps use
 - PostgreSQL in Docker: compressed photos and their records, camera settings, custom filters, the events and the theme
 
+How the parts work together: [docs/architecture.md](docs/architecture.md).
+
 ## Start with a simulated camera
 
 Needs Docker.
@@ -84,9 +86,11 @@ The rest needs the [customer gallery](#set-up-the-customer-gallery):
 | **Move to event** | For photos taken before you switched events |
 | **QR code** | Opens that one photo for 7 days, on any phone |
 
+While the booth is online, each guest also gets a QR code on the thank-you screen, for 30 seconds. It opens the finished picture on a page of its own, on any phone, and stops working 24 hours after the page first showed it. A code that nobody opens stops after 7 days. **So every finished guest picture goes online, also when its event is not shared.** Only the guest's code opens it then. **Remove from cloud** takes it offline.
+
 - The first browser that opens an event's link keeps it until it expires. Others are refused. Looking at the link or a message preview of it does not count, only pressing **Open gallery**
 - Each photo shows **Uploaded**, **Waiting** or **Removing**. Without internet, photos wait and upload later. Guests never wait for it
-- A guest photo without a filter uploads 2 minutes after it was taken, because the guest may still be choosing
+- Only the filtered version of a guest's photo goes online by itself, also for each photo of a collage. A photo without one (**No filtered copy** in the staff screen) stays on the booth, unless staff press **Upload** or **QR code** for it
 - **If you forget to switch events, new photos go to the previous one, and its customer sees them while it is shared.** The gallery shows at the top where new photos go. Use **Move to event** to correct it
 - A photo's address keeps working for up to 6 hours after you remove a link, but only for someone who already had the gallery open, and only while the photo is online
 

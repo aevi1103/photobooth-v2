@@ -17,7 +17,7 @@ import { loadPhoto } from "@/lib/load-photo";
 import type { GuestSettings } from "../types/guest-settings";
 
 /** What the guest sees and gets: one photo, or several on one print. `path` is where it is saved. */
-export type GuestPicture = LookPicture & { path: string };
+export type GuestPicture = LookPicture & { id: string; path: string };
 
 const STRIP_PHOTO_WIDTH = 1800; // enough for the largest place on a strip, and quick to filter again
 const originalPath = (id: string) => `/api/photos/${id}/original`;
@@ -67,14 +67,19 @@ async function loadCollage(
   };
 }
 
+export const loadShot = async (id: string): Promise<GuestPicture> => ({
+  ...(await loadPhotoPicture(originalPath(id))),
+  id,
+  path: `/api/photos/${id}/filtered`,
+});
+
 export async function loadGuestPicture(
   ids: string[],
   settings: GuestSettings,
 ): Promise<GuestPicture> {
   if (isCollage(ids, settings.collage)) {
-    const path = `/api/collages/${crypto.randomUUID()}`;
-    return { ...(await loadCollage(ids, settings)), path };
+    const id = crypto.randomUUID();
+    return { ...(await loadCollage(ids, settings)), id, path: `/api/collages/${id}` };
   }
-  const [id] = ids;
-  return { ...(await loadPhotoPicture(originalPath(id))), path: `/api/photos/${id}/filtered` };
+  return loadShot(ids[0]);
 }

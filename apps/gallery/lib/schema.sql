@@ -19,6 +19,8 @@ create table if not exists links (
   device_hash text, -- the first device that opened a one-time link
   check (num_nonnulls(event_id, photo_id) = 1)
 );
+-- a guest's link: how long it lasts once it has shown the photo
+alter table links add column if not exists open_hours integer;
 create index if not exists links_event_id on links (event_id);
 
 create table if not exists photos (

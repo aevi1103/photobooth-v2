@@ -25,3 +25,14 @@ export async function claimLink(token: string, device: string): Promise<{ expire
   );
   return claimed ?? null;
 }
+
+/** A guest's link expires some hours after it first shows the photo. Opening it again changes nothing. */
+export async function startClock(token: string) {
+  if (!isToken(token)) return;
+  await rows(
+    `update links set opened_at = now(), expires_at = now() + make_interval(hours => open_hours)
+     where token_hash = $1 and open_hours is not null and opened_at is null and expires_at > now()
+       and exists (select from photos where photos.id = links.photo_id)`,
+    [hash(token)],
+  );
+}

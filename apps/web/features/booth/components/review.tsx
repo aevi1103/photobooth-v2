@@ -61,7 +61,8 @@ export function Review({ state, settings, dispatch }: Props) {
           picture={picture}
           look={look}
           filter={filter}
-          onSaved={() => dispatch({ type: "SAVED" })}
+          shots={onPrint ? ids : []}
+          onSaved={(id) => dispatch({ type: "SAVED", id })}
         />
       )}
       <div className={cn("grid min-w-0 gap-3", onPrint && "self-end")}>

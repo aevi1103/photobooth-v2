@@ -18,8 +18,10 @@ test("happy path", () => {
   expect(run(toReview)).toEqual({ name: "review", ids: ["a"], filter: null, retakeUsed: false });
   const saving = run([...toReview, { type: "PICK", filter: "mono" }, { type: "DONE" }]);
   expect(saving).toEqual({ name: "saving", ids: ["a"], filter: "mono" });
-  expect(run([{ type: "SAVED" }], saving)).toEqual({ name: "done" });
-  expect(run([{ type: "SAVED" }, { type: "DONE_TIMEOUT" }], saving)).toEqual({ name: "start" });
+  expect(run([{ type: "SAVED", id: "a" }], saving)).toEqual({ name: "done", id: "a" });
+  expect(run([{ type: "SAVED", id: null }, { type: "DONE_TIMEOUT" }], saving)).toEqual({
+    name: "start",
+  });
 });
 
 test("double taps change nothing", () => {
@@ -80,7 +82,7 @@ test("going offline never interrupts a photo that exists or is being taken", () 
     run([start(), { type: "COUNTDOWN_DONE" }]),
     run(toReview),
     { name: "saving", ids: ["a"], filter: null },
-    { name: "done" },
+    { name: "done", id: "a" },
   ];
   const after = states.map((state) => reduce(state, { type: "OFFLINE" }).name);
   expect(after).toEqual(["host", "host", "host", "capturing", "review", "saving", "done"]);

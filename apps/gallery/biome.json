@@ -8,6 +8,7 @@
     "domains": { "next": "recommended", "react": "recommended" },
     "rules": {
       "complexity": { "noForEach": "error" },
+      "performance": { "noImgElement": "off" },
       "style": { "noNonNullAssertion": "off" }
     }
   },

@@ -5,6 +5,7 @@ import * as eventImage from "@/app/api/event-image/[id]/route";
 import * as health from "@/app/api/health/route";
 import * as look from "@/app/api/look/route";
 import * as filtered from "@/app/api/photos/[id]/filtered/route";
+import * as guestLink from "@/app/api/photos/[id]/guest-link/route";
 import * as original from "@/app/api/photos/[id]/original/route";
 import * as addEventImage from "@/app/api/staff/event-image/route";
 import * as currentEvent from "@/app/api/staff/events/[id]/current/route";
@@ -95,6 +96,18 @@ test("photo routes refuse ids and filters that are not real", async () => {
   const url = "http://localhost:3000/api?filter=nope";
   expect((await filtered.PUT(send("PUT", "x", {}, url), params(ID))).status).toBe(400);
   expect(camera).not.toHaveBeenCalled();
+});
+
+test("a guest can ask for a link to one real photo, from the booth only", async () => {
+  expect((await guestLink.POST(send("POST"), params("../../status"))).status).toBe(400);
+  const evil = { origin: "https://evil.example" };
+  expect((await guestLink.POST(send("POST", undefined, evil), params(ID))).status).toBe(403);
+  expect(camera).not.toHaveBeenCalled();
+  await guestLink.POST(send("POST"), params(ID));
+  expect(camera).toHaveBeenCalledExactlyOnceWith(
+    `http://camera.invalid/photos/${ID}/guest-link`,
+    expect.objectContaining({ method: "POST" }),
+  );
 });
 
 test("a photo can be saved with a custom filter", async () => {

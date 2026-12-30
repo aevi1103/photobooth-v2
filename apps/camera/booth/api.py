@@ -200,6 +200,10 @@ def create_app(booth: Booth) -> FastAPI:
         except KeyError:
             return problem(404, "not_found", NOT_FOUND)
 
+    @app.post("/photos/{id}/guest-link")
+    def guest_link(id: UUID) -> dict:
+        return {"url": booth.sharing.guest_link(str(id))}
+
     @app.exception_handler(events.NoSuchEvent)
     def no_such_event(_, error: events.NoSuchEvent):
         return problem(404, "not_found", "There is no such event.")

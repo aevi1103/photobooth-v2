@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 import { expect, test, vi } from "vitest";
 import { Capturing } from "@/features/booth/components/capturing";
@@ -67,7 +67,8 @@ test("a countdown that leaves the screen takes no photo", () => {
 });
 
 test("the thank you screen shows the event image, and does without a broken one", async () => {
-  const { container } = render(<DoneScreen image="party" onDone={() => {}} />);
+  vi.stubGlobal("fetch", async () => Response.json({ url: null }));
+  const { container } = render(<DoneScreen id="photo-1" image="party" onDone={() => {}} />);
   const image = container.querySelector("img")!;
   expect(image).toHaveAttribute("src", "/api/event-image/party");
   act(() => {
@@ -75,4 +76,47 @@ test("the thank you screen shows the event image, and does without a broken one"
   });
   expect(container.querySelector("img")).toBeNull();
   expect(screen.getByRole("heading", { name: "Thank you!" })).toBeVisible();
+});
+
+test("a guest with a link gets a code, and time to scan it", async () => {
+  const fetch = vi.fn(async () => Response.json({ url: "https://gallery.example/p/token" }));
+  vi.stubGlobal("fetch", fetch);
+  const onDone = vi.fn();
+  render(<DoneScreen id="photo-1" image={null} onDone={onDone} />);
+  expect(await screen.findByTitle("QR code of your photo")).toBeInTheDocument();
+  expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/photos/photo-1/guest-link", {
+    method: "POST",
+  });
+  expect(screen.getByRole("timer")).toHaveTextContent("Next photo in 30");
+  fireEvent.click(screen.getByRole("button", { name: "Done" }));
+  expect(onDone).toHaveBeenCalledOnce();
+});
+
+test("without a link the guest is only thanked", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const answers = [
+    async () => Response.json({ url: null }),
+    async () => new Response(null, { status: 503 }),
+    async () => {
+      throw new Error("offline");
+    },
+  ];
+  for (const answer of answers) {
+    const fetch = vi.fn(answer);
+    vi.stubGlobal("fetch", fetch);
+    const { unmount } = render(<DoneScreen id="photo-1" image={null} onDone={() => {}} />);
+    await act(async () => {
+      await fetch.mock.results[0].value.catch(() => {});
+    });
+    expect(screen.getByRole("timer")).toHaveTextContent("Next photo in 5");
+    expect(screen.queryByRole("button")).toBeNull();
+    unmount();
+  }
+});
+
+test("a picture that was not saved asks for no link", () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  render(<DoneScreen id={null} image={null} onDone={() => {}} />);
+  expect(fetch).not.toHaveBeenCalled();
 });
