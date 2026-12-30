@@ -1,10 +1,12 @@
 "use client";
 
+import { cn } from "cn";
 import { VideoOff } from "lucide-react";
 import { useRef, useState } from "react";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { useMountEffect } from "@/hooks/use-mount-effect";
 import { SHARPEN_ID, showLivePicture } from "@/lib/live-picture";
+import { isUpright, type Orientation } from "@/lib/orientation";
 
 function SharpenFilter() {
   return (
@@ -21,13 +23,18 @@ function SharpenFilter() {
   );
 }
 
-export function Preview() {
+function LivePicture({ orientation }: { orientation: Orientation }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [available, setAvailable] = useState(true);
-  useMountEffect(() => showLivePicture(canvas.current!, setAvailable));
+  useMountEffect(() => showLivePicture(canvas.current!, orientation, setAvailable));
 
   return (
-    <div className="relative mx-auto aspect-3/2 h-full max-w-full overflow-hidden bg-card">
+    <div
+      className={cn(
+        "relative mx-auto h-full max-w-full overflow-hidden bg-card",
+        isUpright(orientation) ? "aspect-2/3" : "aspect-3/2",
+      )}
+    >
       <SharpenFilter />
       <canvas
         ref={canvas}
@@ -45,4 +52,8 @@ export function Preview() {
       )}
     </div>
   );
+}
+
+export function Preview({ orientation }: { orientation: Orientation }) {
+  return <LivePicture key={orientation} orientation={orientation} />;
 }

@@ -8,16 +8,20 @@ import {
   guestPicture,
   livePicture,
   mine,
+  newestPhoto,
   openBooth,
   photos,
   picture,
+  printedPaper,
   ready,
   reviewing,
   settings,
   showEvent,
+  signIn,
   simulate,
   status,
   test,
+  watchPrinting,
 } from "./booth";
 
 test.beforeEach(({ request }) => ready(request));
@@ -313,3 +317,57 @@ test("the page arrives with the event and its theme", async ({ request }) => {
   expect(html).toContain("Ana and Ben");
   expect(html).toMatch(/<html[^>]*theme-color[^>]*--primary:#c70036[^>]*var\(--font-lora\)/);
 });
+
+for (const orientation of ["portrait", "portrait-left"]) {
+  test(`${orientation}: a guest sees, gets and prints an upright photo`, async ({
+    page,
+    request,
+  }) => {
+    const data = { ...(await settings(request)), orientation };
+    expect((await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
+    await watchPrinting(page);
+    for (const [width, height] of [
+      [1280, 800],
+      [1920, 1080],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await openBooth(page);
+      const shot = (name: string) =>
+        page.screenshot({ path: `test-results/screens/${orientation}-${name}-${width}.png` });
+      await expect
+        .poll(() =>
+          livePicture(page).evaluate((canvas: HTMLCanvasElement) => canvas.height / canvas.width),
+        )
+        .toBeCloseTo(3 / 2, 1);
+      const live = (await livePicture(page).boundingBox())!;
+      expect(live.width / live.height).toBeCloseTo(2 / 3, 2);
+      await button(page, "Touch to start").click();
+      await page.waitForTimeout(500);
+      await shot("countdown");
+      await reviewing(page);
+      await expect(guestPicture(page)).toBeVisible();
+      await expectFits(page);
+      await shot("review");
+      await button(page, "Mono").click();
+      await button(page, "Done").click();
+      await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({
+        timeout: 15_000,
+      });
+    }
+    const [photo] = await photos(request);
+    expect(photo).toMatchObject({ orientation, filter: "mono" });
+    expect(photo.width / photo.height).toBeCloseTo(2 / 3, 2);
+    const jpeg = (await filteredPhoto(request, photo.id)).toString("base64");
+    const saved = await page.evaluate(async (base64) => {
+      const blob = await (await fetch(`data:image/jpeg;base64,${base64}`)).blob();
+      const { width, height } = await createImageBitmap(blob);
+      return width / height;
+    }, jpeg);
+    expect(saved).toBeCloseTo(2 / 3, 2);
+
+    await signIn(page);
+    await newestPhoto(page).getByRole("button").click();
+    await button(page, "Print").click();
+    expect(await printedPaper(page)).toEqual([288, 432]);
+  });
+}

@@ -24,7 +24,7 @@ export function CollagePanel({ collage, title, font, photoId, onChange, onSigned
   const mode = modeOf(collage);
   const change = (part: Partial<Collage>) => onChange({ ...collage, ...part });
   return (
-    <div className="grid grid-cols-2 items-start gap-6 p-1">
+    <div className="grid grid-cols-[3fr_2fr] items-start gap-6 p-1">
       <div className="grid gap-4">
         <ToggleChoice
           name="Guests get"
@@ -53,7 +53,7 @@ export function CollagePanel({ collage, title, font, photoId, onChange, onSigned
           <p className="text-center text-base text-muted-foreground">
             {mode === "frame"
               ? "One 4x6 inch print, with the newest photo in every box."
-              : "One 4x6 inch print, cut down the middle into two strips. The title comes from the Event tab."}
+              : "One 4x6 inch print, cut into two strips. The title is that of the event."}
           </p>
         </div>
       )}

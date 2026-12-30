@@ -45,6 +45,7 @@ def test_defaults_and_choices(client):
     body = client.get("/settings").json()
     assert body["settings"] == {
         "exposure": {"shutter": "1/125", "aperture": "f/5.6", "iso": "200"}, "brightness": 0, "countdown": 3,
+        "orientation": "landscape",
         "collage": {"enabled": False, "photos": 3, "design": "plain", "border": 3, "color": "#ffffff", "background": None, "framed": False,
                     "frame": None},
         "filters": [], "hidden": [], "default_filter": "none",
@@ -62,6 +63,7 @@ def test_defaults_and_choices(client):
 def test_settings_reach_the_camera_and_survive_a_restart(client, cam, store):
     new = {
         "exposure": {"shutter": "1/60", "aperture": "f/8", "iso": "800"}, "brightness": 25, "countdown": 10,
+        "orientation": "portrait-left",
         "collage": {"enabled": True, "photos": 4, "design": "film", "border": 8, "color": "#000000", "background": None, "framed": False,
                     "frame": None},
         "filters": [SOFT], "hidden": ["mono"], "default_filter": SOFT["id"],

@@ -5,6 +5,7 @@ import type { GuestSettings } from "../types/guest-settings";
 export const DEFAULT_SETTINGS: GuestSettings = {
   brightness: 0,
   countdown: 3,
+  orientation: "landscape",
   collage: DEFAULT_COLLAGE,
   filters: [],
   hidden: [],

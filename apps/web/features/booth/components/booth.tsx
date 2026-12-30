@@ -26,7 +26,11 @@ export function Booth({ initialSettings }: { initialSettings: GuestSettings }) {
 
   return (
     <main className="guest relative h-dvh overflow-hidden bg-black select-none">
-      <LiveStage posing={posing} covered={!posing && !(atStart && !settings.event.image)} />
+      <LiveStage
+        orientation={settings.orientation}
+        posing={posing}
+        covered={!posing && !(atStart && !settings.event.image)}
+      />
       <HealthWatch
         key={atHost ? "host" : "guest"}
         atHost={atHost}

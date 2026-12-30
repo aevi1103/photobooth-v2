@@ -202,10 +202,10 @@ The original on disk is the source of truth for a photo. The booth database hold
 
 | Table | Key columns | Purpose |
 | --- | --- | --- |
-| `photos` | `id`, `state`, `kind`, `filter`, `event_id`, `cloud` | One record per photo or collage |
+| `photos` | `id`, `state`, `kind`, `filter`, `event_id`, `cloud`, `orientation` | One record per photo or collage |
 | `images` | `photo_id`, `jpeg` | Compressed copy, up to 3600 px on the long side, with the guest's filter |
 | `events` | `id`, `title`, `date`, `details`, `image` | Events that staff prepare |
-| `settings` | `value` (JSON, one row) | Exposure, countdown, collage, filters, current event, theme |
+| `settings` | `value` (JSON, one row) | Exposure, orientation, countdown, collage, filters, current event, theme |
 | `event_images` | `id`, `webp` | Start screen, collage background and frame pictures |
 
 Photo values that drive behavior:
@@ -213,6 +213,7 @@ Photo values that drive behavior:
 - **`state`:** `pending`, `saved` or `lost`.
 - **`kind`:** `guest`, `staff` (test shot), `recovered` (found on the camera) or `collage`.
 - **`cloud`:** `upload` or `leave-out` when staff chose by hand, otherwise empty.
+- **`orientation`:** `landscape`, `portrait` (the middle of a level camera's picture), `portrait-left` or `portrait-right` (the camera is mounted on that side). Set at the press, so a new setting never changes older photos. The file on disk stays as the camera made it; `/photos/{id}/original` and the compressed copy are upright.
 
 ### Online database
 

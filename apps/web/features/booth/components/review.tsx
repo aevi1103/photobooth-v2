@@ -8,6 +8,7 @@ import { isCollage } from "@/features/collage/lib/collage";
 import { LookCanvas } from "@/features/filters/components/look-canvas";
 import { defaultFilter, findFilter, withBrightness } from "@/features/filters/lib/look";
 import { useResource } from "@/hooks/use-resource";
+import { isUpright } from "@/lib/orientation";
 import type { Event, State } from "../lib/booth-machine";
 import { loadGuestPicture } from "../lib/guest-picture";
 import type { GuestSettings } from "../types/guest-settings";
@@ -31,13 +32,14 @@ export function Review({ state, settings, dispatch }: Props) {
   );
   const look = withBrightness(findFilter(filter, settings.filters), settings.brightness);
   const onPrint = isCollage(ids, settings.collage);
+  const tall = onPrint || isUpright(settings.orientation);
   const saving = state.name === "saving";
 
   return (
     <div
       className={cn(
         "absolute inset-0 grid grid-rows-[minmax(0,1fr)] gap-6 bg-background p-6",
-        onPrint
+        tall
           ? "grid-cols-[auto_minmax(0,1fr)]"
           : "grid-cols-[minmax(0,1fr)_24rem] 2xl:grid-cols-[minmax(0,1fr)_34rem]",
       )}
@@ -45,7 +47,7 @@ export function Review({ state, settings, dispatch }: Props) {
       <div className="absolute inset-0">
         <Waves />
       </div>
-      <div className={cn("relative min-h-0", onPrint && "aspect-2/3 h-full")}>
+      <div className={cn("relative min-h-0", tall && "aspect-2/3 h-full")}>
         {picture && <LookCanvas picture={picture} look={look} label="Your photo" />}
         {status === "failed" && (
           <img

@@ -66,7 +66,11 @@ export function FilterRow(props: Props) {
           <TableCell className="text-muted-foreground">{custom ? "Custom" : "Built in"}</TableCell>
         </TooltipTrigger>
         <TooltipContent className="max-w-none p-2">
-          <LookThumbnail picture={picture} look={look} className="h-80 w-120 rounded-lg" />
+          <LookThumbnail
+            picture={picture}
+            look={look}
+            className="h-80 w-120 rounded-lg object-contain"
+          />
         </TooltipContent>
       </Tooltip>
       <ContextMenuContent>

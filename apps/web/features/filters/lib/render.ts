@@ -20,7 +20,7 @@ uniform float chrome;
 uniform vec2 detail; // sharpness, noise reduction
 
 vec3 at(vec2 offset) {
-  float scale = max(1.0, canvasSize.y / 2400.0); // the same look at preview and at full size
+  float scale = max(1.0, min(canvasSize.x, canvasSize.y) / 2400.0); // the same look at preview and at full size
   return texture2D(photo, vec2(uv.x, 1.0 - uv.y) + offset * scale / canvasSize).rgb;
 }
 
@@ -83,7 +83,7 @@ void main() {
   if (glare > 0.0) color = withGlare(clamp(color, 0.0, 1.0));
   if (grain > 0.0) {
     // Grain cells scale with the canvas; mod keeps the sin hash precise on weaker GPUs.
-    vec2 cell = mod(floor(gl_FragCoord.xy / max(1.0, canvasSize.y / 720.0)), 1024.0);
+    vec2 cell = mod(floor(gl_FragCoord.xy / max(1.0, min(canvasSize.x, canvasSize.y) / 720.0)), 1024.0);
     float noise = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
     color = clamp(color + (noise - 0.5) * grain, 0.0, 1.0);
   }

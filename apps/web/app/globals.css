@@ -70,6 +70,11 @@
   --guest-scale: 1;
 }
 
+/* Staff screens are sized in rem, so this makes all of them denser, dialogs included. */
+:root:has([data-compact]) {
+  font-size: 80%;
+}
+
 /* What guests read. Staff screens keep their own font and text size, so every setting stays in reach. */
 .guest {
   --font-heading: var(--guest-heading);

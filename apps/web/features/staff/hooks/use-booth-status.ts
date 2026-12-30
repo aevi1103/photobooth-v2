@@ -33,3 +33,5 @@ export function useBoothStatus(onSignedOut: () => void) {
 
   return { status, photos, unreachable, working, refresh, command };
 }
+
+export type BoothState = ReturnType<typeof useBoothStatus>;

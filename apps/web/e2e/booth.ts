@@ -1,4 +1,5 @@
 import { type APIRequestContext, test as base, expect, type Page } from "@playwright/test";
+import { PAGE_GROUPS, type StaffPageName } from "../features/staff/constants/pages";
 
 export const BOOTHS = 3;
 
@@ -83,7 +84,18 @@ export async function openBooth(page: Page) {
   await latestSettings;
 }
 
-export const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
+/** Opens a page of the staff screen: first its group in the sidebar, then the page. */
+export async function openPage(page: Page, name: StaffPageName) {
+  const menu = page.getByRole("navigation", { name: "Staff pages" });
+  const touch = (text: string) =>
+    menu.getByRole("button", { name: new RegExp(`^${text}\\b`) }).click();
+  const { name: group } = PAGE_GROUPS.find(({ pages }) => pages.some((each) => each === name))!;
+  await touch(group);
+  await touch(name);
+}
+
+export const newestPhoto = (page: Page) =>
+  page.getByRole("list", { name: "Newest photos" }).getByRole("listitem").first();
 
 export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { DEFAULT_COLLAGE, DESIGNS, PAPER, STRIP } from "@/features/collage/constants/collage";
 import { isCollage, shotCount, stripLayout, titleLines } from "@/features/collage/lib/collage";
+import { photoWidth } from "@/features/collage/lib/frame";
 
 test("the app and the camera service know the same designs", () => {
   const python = readFileSync("../camera/booth/settings.py", "utf8").match(
@@ -65,4 +66,14 @@ test("a frame decides how many photos a guest takes, and one photo in it is stil
   expect(isCollage(["a"], { ...framed, frame: null })).toBe(false);
   expect(isCollage(["a"], { ...framed, frame: { ...frame, photos: 1 } })).toBe(true);
   expect(isCollage(["a", "b"], collage)).toBe(true);
+});
+
+test("a photo for a frame is opened just large enough for its shape", () => {
+  const boxes = [{ x: 0, y: 0, width: 900, height: 1200 }];
+  expect(photoWidth({ boxes }, "landscape")).toBe(1800);
+  expect(photoWidth({ boxes }, "portrait")).toBe(900);
+  const tall = [{ x: 0, y: 0, width: 600, height: 1200 }];
+  expect(photoWidth({ boxes: tall }, "portrait-left")).toBe(800);
+  const page = [{ x: 0, y: 0, width: 2400, height: 3600 }];
+  expect(photoWidth({ boxes: page }, "landscape")).toBe(3600);
 });

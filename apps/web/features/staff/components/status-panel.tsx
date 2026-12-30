@@ -1,9 +1,10 @@
 import { ErrorAlert } from "@/components/error-alert";
-import { Preview } from "@/components/preview";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import type { Orientation } from "@/lib/orientation";
 import { formatTime } from "../lib/format-time";
 import type { Status } from "../types/staff";
 import { Fact } from "./fact";
+import { LiveFrame } from "./live-frame";
 
 function ServiceFact({ running }: { running: boolean }) {
   return (
@@ -32,38 +33,40 @@ function StatusFacts({ status, connected }: { status: Status; connected: boolean
 
 export function StatusPanel({
   status,
+  orientation,
   eventTitle,
   unreachable,
 }: {
   status: Status | null;
+  orientation: Orientation;
   eventTitle: string | undefined;
   unreachable: boolean;
 }) {
   return (
-    <section className="flex min-h-0 flex-col gap-4 overflow-y-auto">
-      <div className="aspect-3/2 w-full shrink-0">
-        <Preview />
+    <div className="grid h-full grid-cols-[3fr_2fr] grid-rows-[minmax(0,1fr)] gap-6">
+      <LiveFrame orientation={orientation} />
+      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto">
+        <dl>
+          {(status || unreachable) && <ServiceFact running={!unreachable} />}
+          {eventTitle !== undefined && <Fact name="Event">{eventTitle || "No event"}</Fact>}
+          {status && <StatusFacts status={status} connected={status.connected && !unreachable} />}
+        </dl>
+        {unreachable && <ErrorAlert>The camera service is not answering.</ErrorAlert>}
+        {status?.storage_low && (
+          <ErrorAlert>Storage is almost full. New photos are refused.</ErrorAlert>
+        )}
+        {status?.warnings.map((warning) => (
+          <ErrorAlert key={warning}>{warning}</ErrorAlert>
+        ))}
+        {status?.last_error && (
+          <Alert>
+            <AlertTitle className="text-base">
+              Last error, {formatTime(status.last_error.at)}
+            </AlertTitle>
+            <AlertDescription className="text-base">{status.last_error.message}</AlertDescription>
+          </Alert>
+        )}
       </div>
-      <dl>
-        {(status || unreachable) && <ServiceFact running={!unreachable} />}
-        {eventTitle !== undefined && <Fact name="Event">{eventTitle || "No event"}</Fact>}
-        {status && <StatusFacts status={status} connected={status.connected && !unreachable} />}
-      </dl>
-      {unreachable && <ErrorAlert>The camera service is not answering.</ErrorAlert>}
-      {status?.storage_low && (
-        <ErrorAlert>Storage is almost full. New photos are refused.</ErrorAlert>
-      )}
-      {status?.warnings.map((warning) => (
-        <ErrorAlert key={warning}>{warning}</ErrorAlert>
-      ))}
-      {status?.last_error && (
-        <Alert>
-          <AlertTitle className="text-base">
-            Last error, {formatTime(status.last_error.at)}
-          </AlertTitle>
-          <AlertDescription className="text-base">{status.last_error.message}</AlertDescription>
-        </Alert>
-      )}
-    </section>
+    </div>
   );
 }

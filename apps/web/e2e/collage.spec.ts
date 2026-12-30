@@ -7,6 +7,7 @@ import {
   middle,
   mine,
   openBooth,
+  openPage,
   photos,
   picture,
   printedPaper,
@@ -17,7 +18,6 @@ import {
   signIn,
   simulate,
   status,
-  tab,
   test,
   watchPrinting,
 } from "./booth";
@@ -48,7 +48,7 @@ test("staff set up a collage, a guest takes it, and staff print it", async ({ pa
   await watchPrinting(page);
   await showEvent(request, { title: "Ana & Ben" });
   await signIn(page);
-  await tab(page, "Capture mode").click();
+  await openPage(page, "Capture mode");
   await button(page, "Collage").click();
   await button(page, "3").click();
   await page.getByRole("combobox", { name: "Frame design", exact: true }).click();
@@ -164,7 +164,7 @@ test("staff choose a background photo, and both strips are printed on it", async
   await page.setViewportSize({ width: 1280, height: 800 });
   await showEvent(request, { title: "Ana & Ben" });
   await signIn(page);
-  await tab(page, "Capture mode").click();
+  await openPage(page, "Capture mode");
   await button(page, "Collage").click();
   await page.getByRole("combobox", { name: "Frame design", exact: true }).click();
   await page.getByRole("option", { name: "Film strip", exact: true }).click();
@@ -249,7 +249,7 @@ for (const white of [false, true]) {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1280, height: 800 });
     await signIn(page);
-    await tab(page, "Capture mode").click();
+    await openPage(page, "Capture mode");
     await button(page, "Frame").click();
     await page.getByLabel("Choose image", { exact: true }).setInputFiles({
       name: "frame.png",

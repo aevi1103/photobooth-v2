@@ -122,6 +122,7 @@ test("guests get the look, countdown, collage, event and theme, not the camera s
   const shown = {
     brightness: 10,
     countdown: 5,
+    orientation: "portrait",
     collage: { enabled: true, photos: 3 },
     filters: [],
     hidden: ["mono"],

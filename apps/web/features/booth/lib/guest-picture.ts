@@ -24,7 +24,7 @@ const originalPath = (id: string) => `/api/photos/${id}/original`;
 
 async function loadCollage(
   ids: string[],
-  { collage, event, theme }: GuestSettings,
+  { collage, event, theme, orientation }: GuestSettings,
 ): Promise<LookPicture> {
   const chosen = activeFrame(collage);
   const frame = chosen && (await loadFrame(chosen.image));
@@ -33,7 +33,7 @@ async function loadCollage(
   for (const id of ids) {
     images.push(
       await loadPhoto(originalPath(id), {
-        resizeWidth: frame ? photoWidth(frame) : STRIP_PHOTO_WIDTH,
+        resizeWidth: frame ? photoWidth(frame, orientation) : STRIP_PHOTO_WIDTH,
         resizeQuality: "high",
       }),
     );

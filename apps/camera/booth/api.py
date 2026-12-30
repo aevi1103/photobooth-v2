@@ -26,7 +26,7 @@ from .logs import RecentLogs
 from .service import Booth, BoothError
 from .settings import CHOICES, FILTER_ID, Settings
 from .sharing import Sharing, SharingError
-from .store import Photo, PhotoStore
+from .store import Photo, PhotoStore, upright
 
 MAX_UPLOAD = 30_000_000
 STATUS_CODES = {
@@ -258,6 +258,9 @@ def create_app(booth: Booth) -> FastAPI:
         out = io.BytesIO()
         with Image.open(io.BytesIO(data) if data else original) as image:
             image.draft("RGB", (480, 480))  # decodes at reduced size, which is much faster
+            photo = booth.store.get(str(id))
+            if photo and not data:
+                image = upright(image, photo.orientation)
             image.thumbnail((480, 480))
             image.convert("RGB").save(out, "JPEG", quality=80)
         return Response(out.getvalue(), media_type="image/jpeg")
@@ -267,6 +270,9 @@ def create_app(booth: Booth) -> FastAPI:
         path = booth.store.original_path(str(id))
         if not path.exists():
             return problem(404, "not_found", NOT_FOUND)
+        photo = booth.store.get(str(id))
+        if photo and photo.orientation != "landscape":
+            return Response(booth.store.original(str(id)), media_type="image/jpeg")
         return FileResponse(path, media_type="image/jpeg")
 
     @app.get("/photos/{id}/filtered")

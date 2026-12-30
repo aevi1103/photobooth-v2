@@ -2,7 +2,9 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import ts from "typescript";
-import { filteredPhoto, mine, test } from "./booth";
+import { filteredPhoto, mine, ready, test } from "./booth";
+
+test.beforeEach(({ request }) => ready(request));
 
 /** Serves the real renderer to a blank page, so no test page ships with the app. */
 async function openRenderer(page: Page) {

@@ -20,7 +20,7 @@ type Props = {
 export function ThemePanel({ theme, title, details, onChange }: Props) {
   const change = (part: Partial<Theme>) => onChange({ ...theme, ...part });
   return (
-    <div className="grid grid-cols-2 items-start gap-6 p-1">
+    <div className="grid grid-cols-[3fr_2fr] items-start gap-6 p-1">
       <div className="grid gap-4">
         <ToggleChoice
           name="Mode"

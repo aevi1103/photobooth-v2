@@ -21,13 +21,14 @@ from PIL import Image
 
 from .compress import CompressError, compress_jpeg
 from .db import Database
+from .settings import Orientation
 
 log = logging.getLogger(__name__)
 
 # In the order of the Photo fields.
 UPSERT = """
-INSERT INTO photos (id, created_at, state, kind, width, height, filter, event_id, cloud)
-    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+INSERT INTO photos (id, created_at, state, kind, width, height, filter, event_id, cloud, orientation)
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 ON CONFLICT (id) DO UPDATE SET
     state = excluded.state, width = excluded.width, height = excluded.height, filter = excluded.filter,
     event_id = excluded.event_id, cloud = excluded.cloud
@@ -45,6 +46,7 @@ class Photo:
     filter: str | None = None
     event_id: str | None = None
     cloud: Literal["upload", "leave-out"] | None = None  # what staff chose by hand, see sharing.py
+    orientation: Orientation = "landscape"  # set at the press, so a new setting never changes older photos
 
 
 def write_durably(path: Path, data: bytes) -> None:
@@ -76,6 +78,25 @@ def jpeg_size(data: bytes) -> tuple[int, int]:
         raise ValueError("not a complete JPEG") from error
 
 
+def upright(image: Image.Image, orientation: Orientation) -> Image.Image:
+    match orientation:
+        case "portrait":
+            width = round(image.height * 2 / 3)
+            left = (image.width - width) // 2
+            return image.crop((left, 0, left + width, image.height))
+        case "portrait-left":
+            return image.transpose(Image.Transpose.ROTATE_90)  # counterclockwise
+        case "portrait-right":
+            return image.transpose(Image.Transpose.ROTATE_270)
+    return image
+
+
+def upright_size(width: int, height: int, orientation: Orientation) -> tuple[int, int]:
+    if orientation == "landscape":
+        return width, height
+    return (round(height * 2 / 3), height) if orientation == "portrait" else (height, width)
+
+
 def is_photo_id(id: str) -> bool:
     try:
         return str(uuid.UUID(id)) == id
@@ -90,6 +111,7 @@ class PhotoStore:
         self.min_free_bytes = min_free_bytes
         self.database_ok = True
         self.event_id: str | None = None  # new photos belong to this event
+        self.orientation: Orientation = "landscape"  # of new photos
         self._folder = self.root / "photos"
         self._folder.mkdir(parents=True, exist_ok=True)
         self._photos: dict[str, Photo] = {}
@@ -103,7 +125,8 @@ class PhotoStore:
         known = [
             Photo(**{**row, "created_at": row["created_at"].isoformat()})
             for row in self.db.run(
-                "SELECT id::text, created_at, state, kind, width, height, filter, event_id::text, cloud FROM photos"
+                "SELECT id::text, created_at, state, kind, width, height, filter, event_id::text, cloud,"
+                " orientation FROM photos"
             )
         ]
         ids = {photo.id for photo in known}
@@ -180,10 +203,11 @@ class PhotoStore:
     def begin(self, id: str, kind: str) -> Photo:
         self._path(id, "").mkdir(exist_ok=True)
         sync_folder(self._folder)
-        return self._record(Photo(id, datetime.now(UTC).isoformat(), "pending", kind, event_id=self.event_id))
+        created = datetime.now(UTC).isoformat()
+        return self._record(Photo(id, created, "pending", kind, event_id=self.event_id, orientation=self.orientation))
 
     def save_original(self, id: str, data: bytes) -> Photo:
-        width, height = jpeg_size(data)
+        width, height = upright_size(*jpeg_size(data), self._photos[id].orientation)
         write_durably(self.original_path(id), data)
         photo = self._record(replace(self._photos[id], state="saved", width=width, height=height))
         self._uncompressed.add(id)
@@ -234,7 +258,7 @@ class PhotoStore:
         filtered = self.filtered_path(id)
         with self._filtered_file:
             version = filtered.stat().st_ino if filtered.exists() else None
-            data = (filtered if version else self.original_path(id)).read_bytes()
+            data = filtered.read_bytes() if version else self.original(id)
         self.db.run(
             "INSERT INTO images (photo_id, jpeg) VALUES (%s, %s) ON CONFLICT (photo_id) DO UPDATE SET jpeg = excluded.jpeg",
             (id, compress_jpeg(data)),
@@ -242,6 +266,17 @@ class PhotoStore:
         with self._filtered_file:
             if version and filtered.exists() and filtered.stat().st_ino == version:
                 filtered.unlink()
+
+    def original(self, id: str) -> bytes:
+        """As guests see it, without the filter. The file on disk stays as the camera made it."""
+        photo = self._photos[id]
+        if photo.orientation == "landscape":
+            return self.original_path(id).read_bytes()
+        out = io.BytesIO()
+        with Image.open(self.original_path(id)) as image:
+            # Without the EXIF data: a camera on its side may write there how to turn the picture.
+            upright(image, photo.orientation).save(out, "JPEG", quality=95, icc_profile=image.info.get("icc_profile"))
+        return out.getvalue()
 
     def image(self, id: str) -> bytes | None:
         """The photo as the guest left it: the waiting file, or else the copy in the database."""

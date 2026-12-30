@@ -37,6 +37,7 @@ class Booth:
         self.camera.exposure = self.settings.exposure
         self._keep_old_event()
         self.store.event_id = self.settings.event.id
+        self.store.orientation = self.settings.orientation
         self._capturing = threading.Lock()  # one photo at a time; a second press is refused
         self._usb = threading.Lock()  # held for every camera call; a press waits for it
         self._stopping = threading.Event()
@@ -155,6 +156,7 @@ class Booth:
             changed = new.exposure != self.settings.exposure
             self._settings_store.save(new)
             self.settings = new
+            self.store.orientation = new.orientation
             log.info("settings saved")
             if changed:
                 with self._usb:

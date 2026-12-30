@@ -1,4 +1,5 @@
 import { loadPhoto } from "@/lib/load-photo";
+import { isUpright, type Orientation } from "@/lib/orientation";
 import { PAPER } from "../constants/collage";
 import { type Box, drawCover, type Picture } from "./collage";
 import { type FrameBox, findBoxes } from "./frame-boxes";
@@ -9,7 +10,6 @@ const SCAN_HEIGHT = 1200;
 const EDGE_ROUNDING = 5;
 const EDGE_START = 30;
 const EDGE_SHARPNESS = 4;
-const CAMERA_SHAPE = 3 / 2;
 const isTransparent = (data: Uint8ClampedArray, i: number) => data[i + 3] < 128;
 const isWhite = (data: Uint8ClampedArray, i: number) =>
   Math.min(data[i], data[i + 1], data[i + 2]) >= 250;
@@ -96,13 +96,11 @@ export async function loadFrame(id: string): Promise<LoadedFrame> {
   return { image, boxes };
 }
 
-export const photoWidth = ({ boxes }: LoadedFrame) =>
-  Math.min(
-    3600,
-    Math.ceil(
-      Math.max(...boxes.map(({ width, height }) => Math.max(width, height * CAMERA_SHAPE))),
-    ),
-  );
+export function photoWidth({ boxes }: { boxes: Box[] }, orientation: Orientation) {
+  const shape = isUpright(orientation) ? 2 / 3 : 3 / 2;
+  const widest = Math.max(...boxes.map(({ width, height }) => Math.max(width, height * shape)));
+  return Math.min(3600, Math.ceil(widest));
+}
 
 export function drawFramed(
   context: CanvasRenderingContext2D,

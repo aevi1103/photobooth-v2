@@ -4,7 +4,6 @@ import { withBrightness } from "@/features/filters/lib/look";
 import type { BoothSettings, Choices } from "../types/staff";
 import { Stepper } from "./stepper";
 
-const COUNTDOWN_SECONDS = [3, 4, 5, 6, 7, 8, 9, 10];
 const BRIGHTNESS = Array.from({ length: 21 }, (_, i) => (i - 10) * 10);
 const [ORIGINAL] = FILTERS;
 
@@ -22,13 +21,13 @@ type Props = {
 };
 
 export function CameraPanel({ settings, choices, photoId, onChange }: Props) {
-  const { exposure, brightness, countdown } = settings;
+  const { exposure, brightness } = settings;
   const steps = darkToBright(choices);
   const expose = (part: Partial<BoothSettings["exposure"]>) =>
     onChange({ exposure: { ...exposure, ...part } });
 
   return (
-    <div className="grid grid-cols-2 items-start gap-6">
+    <div className="grid grid-cols-2 items-start gap-6 p-1">
       <div className="grid gap-5">
         <Stepper
           name="Aperture"
@@ -58,15 +57,6 @@ export function CameraPanel({ settings, choices, photoId, onChange }: Props) {
           steps={BRIGHTNESS}
           format={(value) => (value > 0 ? `+${value}` : String(value))}
           onChange={(value) => onChange({ brightness: value })}
-        />
-        <Stepper
-          name="Countdown"
-          hint="Seconds, with beeps"
-          value={countdown}
-          steps={COUNTDOWN_SECONDS}
-          less="shorter"
-          more="longer"
-          onChange={(value) => onChange({ countdown: value })}
         />
       </div>
       <div className="grid gap-3">

@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS event_images (
 );
 ALTER TABLE photos ADD COLUMN IF NOT EXISTS event_id uuid REFERENCES events (id);
 ALTER TABLE photos ADD COLUMN IF NOT EXISTS cloud text CHECK (cloud IN ('upload', 'leave-out'));
+ALTER TABLE photos ADD COLUMN IF NOT EXISTS orientation text NOT NULL DEFAULT 'landscape';
 -- Set again at every start, because older databases have it without 'collage'.
 ALTER TABLE photos DROP CONSTRAINT IF EXISTS photos_kind_check;
 ALTER TABLE photos ADD CONSTRAINT photos_kind_check CHECK (kind IN ('guest', 'staff', 'recovered', 'collage'));

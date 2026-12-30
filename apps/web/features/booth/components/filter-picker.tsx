@@ -1,16 +1,18 @@
 "use client";
 
+import { cn } from "cn";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { LookThumbnail } from "@/features/filters/components/look-thumbnail";
 import { findFilter, guestFilters, withBrightness } from "@/features/filters/lib/look";
 import { loadPhotoPicture } from "@/features/filters/lib/photo-picture";
-import type { BoothLook } from "@/features/filters/types/look";
 import { useResource } from "@/hooks/use-resource";
+import { isUpright } from "@/lib/orientation";
+import type { GuestSettings } from "../types/guest-settings";
 
 type Props = {
   labelledBy: string;
   photoId: string;
-  settings: BoothLook;
+  settings: GuestSettings;
   filter: string;
   disabled: boolean;
   onPick: (filter: string) => void;
@@ -48,7 +50,10 @@ export function FilterPicker(props: Props) {
             <LookThumbnail
               picture={sample}
               look={withBrightness(findFilter(id, settings.filters), settings.brightness)}
-              className="aspect-3/2 h-auto w-full"
+              className={cn(
+                "h-auto w-full",
+                isUpright(settings.orientation) ? "aspect-square" : "aspect-3/2",
+              )}
             />
             <span className="grid min-h-12 max-w-full grow place-items-center text-balance break-words">
               {name}

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
+import { PAGE_GROUPS } from "../features/staff/constants/pages";
 import {
   button,
   enter,
@@ -9,7 +10,9 @@ import {
   livePicture,
   middle,
   mine,
+  newestPhoto,
   openBooth,
+  openPage,
   photos,
   picture,
   printedPaper,
@@ -20,7 +23,6 @@ import {
   signIn,
   simulate,
   status,
-  tab,
   test,
   watchPrinting,
 } from "./booth";
@@ -133,6 +135,7 @@ test("wrong PINs are refused, then the pad locks", async ({ page }) => {
 
 test("shows the booth's state and takes a test shot", async ({ page, request }) => {
   await signIn(page);
+  await openPage(page, "Status");
   const { photo_count: before } = await status(request);
   const value = (name: string) =>
     page.getByText(name, { exact: true }).and(page.locator("dt")).locator("+ dd");
@@ -143,7 +146,8 @@ test("shows the booth's state and takes a test shot", async ({ page, request }) 
   await expect(value("Photos")).toHaveText(String(before));
   await button(page, "Test shot").click();
   await expect(value("Photos")).toHaveText(String(before + 1), { timeout: 10_000 });
-  const newest = page.getByRole("listitem").first();
+  await openPage(page, "Photos");
+  const newest = newestPhoto(page);
   await expect(newest.getByText("Staff")).toBeVisible();
   const picture = newest.getByRole("img");
   await expect
@@ -163,7 +167,7 @@ test("a photo opens as the guest left it, to print or download", async ({ page, 
   const [{ id }] = await photos(request);
 
   await signIn(page);
-  const tile = page.getByRole("listitem").first();
+  const tile = newestPhoto(page);
   const zoom = () => tile.getByRole("img").evaluate((image) => getComputedStyle(image).scale);
   expect(await zoom()).toBe("none");
   await tile.hover();
@@ -199,10 +203,15 @@ test("a photo opens as the guest left it, to print or download", async ({ page, 
 
 test("shows the last error, and Reconnect brings the camera back", async ({ page, request }) => {
   await signIn(page);
+  await expect(button(page, "Booth")).toBeVisible();
+  await openPage(page, "Status");
   await simulate(request, "offline");
   await button(page, "Reconnect camera").click();
   await expect(page.getByText("Not connected", { exact: true })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText("The camera is not connected.").first()).toBeVisible();
+  await openPage(page, "Exposure");
+  await expect(button(page, "Booth has a problem")).toBeVisible();
+  await openPage(page, "Status");
   await simulate(request, "ok");
   await button(page, "Reconnect camera").click();
   await expect(page.getByText("Connected", { exact: true })).toBeVisible({ timeout: 4_000 });
@@ -211,7 +220,7 @@ test("shows the last error, and Reconnect brings the camera back", async ({ page
 test("the Logs tab tells what the camera service did", async ({ page, request }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await signIn(page);
-  await tab(page, "Logs").click();
+  await openPage(page, "Logs");
   await expect(page.getByText(/^Running since /)).toBeVisible();
   await simulate(request, "offline");
   await button(page, "Reconnect camera").click();
@@ -222,9 +231,11 @@ test("the Logs tab tells what the camera service did", async ({ page, request })
   await page.screenshot({ path: "test-results/screens/logs.png" });
 
   await page.route("**/api/staff/{status,logs}", (route) => route.fulfill({ status: 503 }));
+  await expect(button(page, "Status has a problem")).toBeVisible({ timeout: 10_000 });
+  await expect(newest).toContainText("The camera is not connected."); // the last known log stays
+  await openPage(page, "Status");
   const service = page.getByText("Camera service", { exact: true }).locator("+ dd");
   await expect(service).toHaveText("Not answering", { timeout: 10_000 });
-  await expect(newest).toContainText("The camera is not connected."); // the last known log stays
 });
 
 test("returns to the booth after a minute without a touch", async ({ page }) => {
@@ -249,7 +260,7 @@ const slide = (page: Page, name: string, times: number, key = "ArrowRight") =>
 
 test("changes the camera settings, and Undo drops unsaved ones", async ({ page, request }) => {
   await signIn(page);
-  await tab(page, "Camera").click();
+  await openPage(page, "Exposure");
   await button(page, "ISO: brighter").click();
   await button(page, "Undo").click();
   await expect(page.getByRole("group", { name: "ISO" }).getByRole("status")).toHaveText("200");
@@ -263,6 +274,7 @@ test("changes the camera settings, and Undo drops unsaved ones", async ({ page, 
     exposure: { shutter: "1/100", aperture: "f/6.4", iso: "250" },
     brightness: 10,
     countdown: 3,
+    orientation: "landscape",
     collage: {
       enabled: false,
       photos: 3,
@@ -279,6 +291,35 @@ test("changes the camera settings, and Undo drops unsaved ones", async ({ page, 
     event: { id: null, title: "", details: "", image: null },
     theme: PLAIN,
   });
+});
+
+test("the live picture follows the orientation before it is saved", async ({ page, request }) => {
+  await signIn(page);
+  await openPage(page, "Orientation");
+  const shape = async () => {
+    const box = (await livePicture(page).boundingBox())!;
+    return box.width / box.height;
+  };
+  for (const [width, height] of [
+    [1280, 800],
+    [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await button(page, "Portrait").click();
+    await button(page, "On its right side").click();
+    await expect.poll(shape).toBeCloseTo(2 / 3, 1);
+    await page.waitForTimeout(1_000);
+    await expectFits(page);
+    await page.screenshot({ path: `test-results/screens/orientation-${width}.png` });
+    await button(page, "Landscape").click();
+    await expect.poll(shape).toBeCloseTo(3 / 2, 1);
+    expect((await settings(request)).orientation).toBe("landscape");
+  }
+  await button(page, "Portrait").click();
+  await button(page, "On its right side").click();
+  await button(page, "Save").click();
+  await expect(button(page, "Undo")).toHaveCount(0);
+  expect((await settings(request)).orientation).toBe("portrait-right");
 });
 
 const slider = (page: Page, name: string) => page.getByRole("slider", { name, exact: true });
@@ -301,7 +342,7 @@ async function pick(page: Page, name: string, option: string) {
 
 test("copies a whole Fujifilm recipe", async ({ page, request }) => {
   await signIn(page);
-  await tab(page, "Filters").click();
+  await openPage(page, "Filters");
   await button(page, "Add filter").click();
   await page.getByLabel("Name", { exact: true }).fill("Classic Kodak");
   await pick(page, "Film Simulation", "Classic Chrome");
@@ -362,7 +403,7 @@ test("copies a whole Fujifilm recipe", async ({ page, request }) => {
 
 test("a typed value that is not valid is explained and never used", async ({ page }) => {
   await signIn(page);
-  await tab(page, "Filters").click();
+  await openPage(page, "Filters");
   await button(page, "Add filter").click();
   await box(page, "WB Red").fill("3");
   await box(page, "WB Red").fill("12");
@@ -380,7 +421,7 @@ test.describe("on a touchscreen", () => {
 
   test("a double tap or double click sets a slider back to 0", async ({ page }) => {
     await signIn(page);
-    await tab(page, "Filters").click();
+    await openPage(page, "Filters");
     await button(page, "Add filter").click();
     const track = page.locator("[data-slot=slider]").first();
     const { x, y, width, height } = (await track.boundingBox())!;
@@ -404,7 +445,7 @@ test.describe("on a touchscreen", () => {
 
 test("says so when settings cannot be saved", async ({ page }) => {
   await signIn(page);
-  await tab(page, "Camera").click();
+  await openPage(page, "Exposure");
   await button(page, "ISO: brighter").click();
   await page.route("**/api/staff/settings", (route) =>
     route.fulfill({
@@ -419,7 +460,7 @@ test("says so when settings cannot be saved", async ({ page }) => {
 
 test("a new filter and the brightness reach the guest's saved photo", async ({ page, request }) => {
   await signIn(page);
-  await tab(page, "Filters").click();
+  await openPage(page, "Filters");
   await button(page, "Add filter").click();
   await page.getByLabel("Name", { exact: true }).fill("");
   await expect(button(page, "Save")).toBeDisabled();
@@ -432,7 +473,7 @@ test("a new filter and the brightness reach the guest's saved photo", async ({ p
   expect((await settings(request)).filters).toMatchObject([
     { name: "Party", red: 2, green: 0, blue: -4, glare: 10 },
   ]);
-  await tab(page, "Camera").click();
+  await openPage(page, "Exposure");
   for (let i = 0; i < 4; i++) await button(page, "Brightness: brighter").click();
   await button(page, "Save").click();
   await expect(button(page, "Undo")).toHaveCount(0);
@@ -453,7 +494,7 @@ test("a new filter and the brightness reach the guest's saved photo", async ({ p
 
   // Deleting it takes it away from guests.
   await signIn(page);
-  await tab(page, "Filters").click();
+  await openPage(page, "Filters");
   await row(page, "Party").click();
   await button(page, "Delete Party").click();
   await button(page, "Save").click();
@@ -462,7 +503,7 @@ test("a new filter and the brightness reach the guest's saved photo", async ({ p
 
 test("staff choose which filters guests get at this event", async ({ page, request }) => {
   await signIn(page);
-  await tab(page, "Filters").click();
+  await openPage(page, "Filters");
   await button(page, "Add filter").click();
   await page.getByLabel("Name", { exact: true }).fill("Party");
   await saveFilter(page);
@@ -495,7 +536,7 @@ test("staff choose which filters guests get at this event", async ({ page, reque
 
 test("guests start with the event's default filter", async ({ page, request }) => {
   await signIn(page);
-  await tab(page, "Filters").click();
+  await openPage(page, "Filters");
   await button(page, "Add filter").click();
   await page.getByLabel("Name", { exact: true }).fill("Party");
   await saveFilter(page);
@@ -527,7 +568,7 @@ test("guests start with the event's default filter", async ({ page, request }) =
 
 test("a row's menu sets the default filter", async ({ page, request }) => {
   await signIn(page);
-  await tab(page, "Filters").click();
+  await openPage(page, "Filters");
   const choice = page.getByRole("combobox", { name: "Default filter" });
   const item = page.getByRole("menuitem", { name: "Set as default" });
   await row(page, "Original").click({ button: "right" });
@@ -567,11 +608,11 @@ test("a default filter at the end of the list is in view", async ({ page, reques
 test("every filter has a preview, and a row opens it", async ({ page, request }) => {
   await signIn(page);
   await button(page, "Test shot").click();
-  await expect(page.getByRole("listitem").first().getByRole("img")).toBeVisible({
+  await expect(newestPhoto(page).getByRole("img")).toBeVisible({
     timeout: 10_000,
   });
   await expect(button(page, "Test shot")).toBeEnabled(); // a photo that comes later loads the table again
-  await tab(page, "Filters").click();
+  await openPage(page, "Filters");
   const color = (name: string) =>
     row(page, name)
       .locator("canvas")
@@ -611,7 +652,7 @@ test("every filter has a preview, and a row opens it", async ({ page, request })
 
 test("Cancel in the dialog drops what was changed there", async ({ page }) => {
   await signIn(page);
-  await tab(page, "Filters").click();
+  await openPage(page, "Filters");
   await shown(page, "Vivid").click();
   await button(page, "Add filter").click();
   await page.getByLabel("Name", { exact: true }).fill("Party");
@@ -627,7 +668,7 @@ test("Cancel in the dialog drops what was changed there", async ({ page }) => {
 
 test("the start screen shows the event in its theme", async ({ page, request }) => {
   await signIn(page);
-  await tab(page, "Event").click();
+  await openPage(page, "Events");
   await button(page, "Add event").click();
   await page.getByLabel("Name", { exact: true }).fill("Ana & Ben");
   await page.getByLabel("Date", { exact: true }).fill("2027-06-05");
@@ -648,7 +689,7 @@ test("the start screen shows the event in its theme", async ({ page, request }) 
   await button(page, "Use this event").first().click();
   await expect(page.getByText("Current", { exact: true })).toBeVisible();
 
-  await tab(page, "Theme").click();
+  await openPage(page, "Theme");
   await button(page, "Rose").click();
   await button(page, "Light").click();
   const html = page.locator("html");
@@ -669,13 +710,13 @@ test("the start screen shows the event in its theme", async ({ page, request }) 
   await page.screenshot({ path: "test-results/screens/event-text.png" });
 
   await signIn(page);
-  await tab(page, "Event").click();
+  await openPage(page, "Events");
   await button(page, "Edit Ana & Ben").first().click();
   await upload.setInputFiles({ name: "couple.png", mimeType: "image/png", buffer });
   await expect(page.getByRole("img", { name: "Event image" })).toBeVisible();
   await button(page, "Save").click();
   await expect(dialog(page)).toHaveCount(0);
-  await tab(page, "Theme").click();
+  await openPage(page, "Theme");
   await button(page, "Rose").click();
   await button(page, "Save").click();
   await expect(button(page, "Undo")).toHaveCount(0);
@@ -708,7 +749,7 @@ test("the start screen shows the event in its theme", async ({ page, request }) 
 
 test("staff can pick any color", async ({ page, request }) => {
   await signIn(page);
-  await tab(page, "Theme").click();
+  await openPage(page, "Theme");
   const primary = () =>
     page.evaluate(() => document.documentElement.style.getPropertyValue("--primary"));
   const code = page.getByLabel("Color code", { exact: true });
@@ -761,7 +802,7 @@ test("staff set the countdown, and guests hear it", async ({ page, request }) =>
     };
   });
   await signIn(page);
-  await tab(page, "Camera").click();
+  await openPage(page, "Countdown");
   await expect(button(page, "Countdown: shorter")).toBeDisabled(); // 3 is the least
   await button(page, "Countdown: longer").click();
   await button(page, "Countdown: longer").click();
@@ -802,7 +843,7 @@ test("fonts, corners and text size reach the guests", async ({ page, request }) 
     (sent) => !/^(blob:|data:|http:\/\/localhost)/.test(sent.url()) && online.push(sent.url()),
   );
   await signIn(page);
-  await tab(page, "Theme").click();
+  await openPage(page, "Theme");
   await pick(page, "Heading font", "Great Vibes");
   await pick(page, "Text font", "Lora");
   await pick(page, "Corners", "None");
@@ -886,12 +927,12 @@ for (const [heading_font, body_font] of [
     });
     await shot("done");
     await signIn(page);
-    for (const name of ["Camera", "Filters", "Event", "Theme", "Capture mode"]) {
-      await tab(page, name).click();
-      if (name === "Camera") await button(page, "Brightness: brighter").click(); // shows Undo and Save
+    for (const name of ["Exposure", "Filters", "Events", "Theme", "Capture mode"] as const) {
+      await openPage(page, name);
+      if (name === "Exposure") await button(page, "Brightness: brighter").click(); // shows Undo and Save
       await shot(name.toLowerCase());
     }
-    await tab(page, "Filters").click();
+    await openPage(page, "Filters");
     await button(page, "Add filter").click();
     await expect(dialog(page).getByRole("button", { name: "Save", exact: true })).toBeInViewport({
       ratio: 1,
@@ -930,7 +971,7 @@ test("the longest event text still leaves room for the button", async ({ page, r
 test("typing keeps the staff screen open", async ({ page }) => {
   await page.clock.install();
   await signIn(page);
-  await tab(page, "Event").click();
+  await openPage(page, "Events");
   await button(page, "Add event").click();
   await page.getByLabel("Name", { exact: true }).focus();
   await page.clock.runFor(50_000);
@@ -958,18 +999,18 @@ for (const [width, height] of [
     await page.screenshot({ path: `test-results/screens/pin-${width}.png` });
     await enter(page, "2468");
     await button(page, "Test shot").click();
-    await expect(page.getByRole("listitem").first().getByRole("img")).toBeVisible({
+    await expect(newestPhoto(page).getByRole("img")).toBeVisible({
       timeout: 10_000,
     });
     await page.waitForTimeout(800);
     await expectFits(page);
     await page.screenshot({ path: `test-results/screens/staff-${width}.png` });
-    await tab(page, "Camera").click();
+    await openPage(page, "Exposure");
     await button(page, "Brightness: brighter").click();
     await page.waitForTimeout(1_000);
     await expectFits(page);
     await page.screenshot({ path: `test-results/screens/camera-${width}.png` });
-    await tab(page, "Filters").click();
+    await openPage(page, "Filters");
     await page.waitForTimeout(1_000);
     await expectFits(page);
     await page.screenshot({ path: `test-results/screens/filters-${width}.png` });
@@ -989,13 +1030,13 @@ for (const [width, height] of [
     await page.screenshot({ path: `test-results/screens/filter-scrolled-${width}.png` });
     await saveFilter(page);
     await expect(button(page, "Add filter")).toHaveCount(0); // 20 is the limit
-    for (const name of ["Event", "Theme"]) {
-      await tab(page, name).click();
+    for (const name of ["Events", "Theme"] as const) {
+      await openPage(page, name);
       await page.waitForTimeout(500);
       await expectFits(page);
       await page.screenshot({ path: `test-results/screens/${name.toLowerCase()}-${width}.png` });
     }
-    await tab(page, "Event").click();
+    await openPage(page, "Events");
     await button(page, "Add event").click();
     await page.waitForTimeout(500);
     await expectFits(page);
@@ -1020,3 +1061,53 @@ for (const [width, height] of [
     await page.screenshot({ path: `test-results/screens/review-last-${width}.png` });
   });
 }
+
+const ALL_PAGES = PAGE_GROUPS.flatMap(({ pages }) => [...pages]);
+
+for (const [width, height] of [
+  [1280, 800],
+  [1920, 1080],
+]) {
+  for (const compact of [false, true]) {
+    test(`every staff page fits ${width}x${height}${compact ? ", compact" : ""}`, async ({
+      page,
+      request,
+    }) => {
+      const collage = { enabled: true, photos: 3 };
+      const data = { ...(await settings(request)), collage, orientation: "portrait" };
+      expect((await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
+      await page.setViewportSize({ width, height });
+      await signIn(page);
+      await button(page, "Test shot").click();
+      await expect(newestPhoto(page).getByRole("img")).toBeVisible({ timeout: 10_000 });
+      if (compact) await page.getByRole("checkbox", { name: "Compact" }).click();
+      await openPage(page, "Countdown");
+      await button(page, "Countdown: longer").click();
+      for (const name of ALL_PAGES) {
+        await openPage(page, name);
+        await page.waitForTimeout(700);
+        await expectFits(page, compact ? 48 : 64);
+        await expect(button(page, "Save")).toBeVisible();
+        const file = `page-${name.toLowerCase()}-${width}${compact ? "-compact" : ""}.png`;
+        await page.screenshot({ path: `test-results/screens/${file}` });
+        const cut = await page
+          .getByRole("region", { name, exact: true })
+          .evaluate((region) => region.scrollWidth - region.clientWidth);
+        expect(cut).toBeLessThanOrEqual(0);
+      }
+    });
+  }
+}
+
+test("the booth remembers compact mode, and only the staff screen is smaller", async ({ page }) => {
+  const rootSize = () => page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
+  await signIn(page);
+  await page.getByRole("checkbox", { name: "Compact" }).click();
+  expect(await rootSize()).toBe("12.8px");
+  await button(page, "Back to booth").click();
+  await expect(button(page, "Touch to start")).toBeVisible();
+  expect(await rootSize()).toBe("16px");
+  await signIn(page);
+  await expect(page.getByRole("checkbox", { name: "Compact" })).toBeChecked();
+  expect(await rootSize()).toBe("12.8px");
+});

@@ -76,6 +76,9 @@ class CustomFilter(BaseModel):
     glare: Amount = 0
 
 
+# How a photo is made upright. "portrait" is the middle of a level camera's picture. The others are the whole picture of
+# a camera mounted on its left or right side, seen from behind.
+Orientation = Literal["landscape", "portrait", "portrait-left", "portrait-right"]
 ImageId = Annotated[str, StringConstraints(pattern="^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")]
 
 
@@ -133,6 +136,7 @@ class Settings(BaseModel):
     exposure: Exposure = Field(default_factory=Exposure)
     brightness: Signed = 0
     countdown: Annotated[int, Field(ge=3, le=10)] = 3  # seconds before the photo
+    orientation: Orientation = "landscape"  # of new photos
     collage: Collage = Field(default_factory=Collage)
     filters: Annotated[list[CustomFilter], Field(max_length=20)] = []
     # Filters that guests do not get. The unfiltered photo ("none") cannot be hidden.

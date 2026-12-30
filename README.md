@@ -41,8 +41,8 @@ docker compose -f compose.yaml -f compose.mac-usb.yaml up --build
 - Connection mode: USB Tether Shooting Auto
 - Mechanical shutter, manual exposure, JPEG Fine. RAW is refused
 - Flash on **manual** power. TTL gave uneven brightness
-- While connected, the camera ignores its dials. Set shutter, aperture and ISO on the staff screen, **Camera** tab. The values in `.env` are used only until you save there
-- At the venue, set the flash power on the flash, then use **Test shot** and the **Camera** tab
+- While connected, the camera ignores its dials. Set shutter, aperture and ISO on the staff screen, under **Camera > Exposure**. The values in `.env` are used only until you save there
+- At the venue, set the flash power on the flash, then use **Test shot** and **Camera > Exposure**
 - Keep the battery full or use external power: a photo not yet downloaded is lost if the camera loses power
 
 ## Start on a Raspberry Pi
@@ -51,26 +51,34 @@ The Pi is the booth computer for events. Follow [docs/pi-setup.md](docs/pi-setup
 
 ## Staff screen
 
-Hold the top right corner of the start screen for 3 seconds, or press Ctrl/Cmd + Shift + L on any booth screen, then enter `STAFF_PIN` by touch or with the number keys. It shows the camera, battery, storage and newest photos, and has **Test shot** and **Reconnect camera**.
+Hold the top right corner of the start screen for 3 seconds, or press Ctrl/Cmd + Shift + L on any booth screen, then enter `STAFF_PIN` by touch or with the number keys. **Test shot** and **Reconnect camera** are always at the top.
 
-- **Camera** tab: aperture, ISO, shutter (up to 1/250, the fastest that works with flash) and brightness. Brightness is added by the app to what guests see and save, never to the original. The countdown before each photo (3 to 10 seconds) is here too; it beeps once a second through the computer's speakers
-- **Filters** tab: every filter with a preview on the newest photo. The checkbox decides whether guests can pick it at this event; Original is always on. **Default filter** is the one guests start with, and the one saved if they pick nothing; if it is turned off or deleted, they start with Original. Touch a row to open its preview and settings. Hover over it with a mouse for a larger preview. Right-click or long-press it for **Set as default**, which also turns the filter on
+The menu on the left has four groups: **Booth**, **Camera**, **Guests** and **Event**. Touch a group to see its pages. A warning sign on **Booth** means that **Status** shows a problem, such as a disconnected camera. **Compact**, at the bottom of the menu, makes the staff screen denser; its buttons are then smaller to touch. The booth computer remembers it.
+
+- **Booth > Status**: the live picture, camera, battery, storage, warnings and the last error
+- **Camera > Exposure**: aperture, ISO, shutter (up to 1/250, the fastest that works with flash) and brightness. Brightness is added by the app to what guests see and save, never to the original.
+- **Camera > Orientation**: landscape or portrait photos. It applies to new photos after **Save**; older ones stay as they are, and the originals in `data/photos/` are never cropped or turned
+  - **Level**: portrait photos are the upright middle of the picture, about 44% of it. That is still enough for a sharp 4x6 inch print
+  - **On its left side** or **On its right side**, seen from behind the camera: the whole picture is turned upright. The live picture beside it shows at once whether the side is right
+  - Collage strips and frames fill their boxes with the middle of each photo, so a strip cuts off the top and bottom of portrait photos
+- **Guests > Countdown**: 3 to 10 seconds before each photo. It beeps once a second through the computer's speakers
+- **Guests > Filters**: every filter with a preview on the newest photo. The checkbox decides whether guests can pick it at this event; Original is always on. **Default filter** is the one guests start with, and the one saved if they pick nothing; if it is turned off or deleted, they start with Original. Touch a row to open its preview and settings. Hover over it with a mouse for a larger preview. Right-click or long-press it for **Set as default**, which also turns the filter on
   - Up to 20 custom filters with Fujifilm recipe settings (Film Simulation, Dynamic Range, Grain Effect, Color Chrome Effect, WB, Highlight, Shadow, Color, Sharpness, Noise Reduction, Exposure Compensation). **Glare** adds the orange light leak of a disposable camera on the right side. Guests see them after the built-in ones and swipe up for more, and each filter shows a preview of their photo
   - Double-tap a slider to set it to 0, or type a value in its box. **Reset all** clears every setting of that filter
   - The looks are the app's own estimates, applied to the finished JPEG. They are not Fujifilm's processing. Keep the camera itself on Provia/Standard and Auto WB, or its look is added twice
 
-- **Event** tab: all your events. Add them ahead of time with a name, date, details and an image (JPEG, PNG or WebP) for the start screen
+- **Event > Events**: all your events. Add them ahead of time with a name, date, details and an image (JPEG, PNG or WebP) for the start screen
   - Press **Use this event** before each event: guests see its text and image, and new photos belong to it. **Stop using** goes back to no event
   - With an image, the event covers the live picture until a guest touches the screen. Without one, the text goes over the live picture. The image is also on the thank you screen, which counts down 5 seconds to the next guest
   - Only an event without photos can be deleted, and not while it is in use or shared
-- **Theme** tab: dark or light, any main color (color picker, quick colors or a code like `#c70036`), corners, and for the guest screens the heading font, text font (Google Fonts) and text size. The fonts are downloaded when the app is built, so the booth needs no internet for them. Text on the main color turns black or white by itself, whichever is easier to read
-- **Capture mode** tab: guests get one photo, a collage, or a frame. With one photo, the collage settings are disabled. A **Collage** is 2 to 4 photos taken one after another with one touch. Choose the frame design (plain, rounded photos, inner line, film strip), border (0 to 8 mm), and a color or your own photo as the background
+- **Event > Theme**: dark or light, any main color (color picker, quick colors or a code like `#c70036`), corners, and for the guest screens the heading font, text font (Google Fonts) and text size. The fonts are downloaded when the app is built, so the booth needs no internet for them. Text on the main color turns black or white by itself, whichever is easier to read
+- **Guests > Capture mode**: guests get one photo, a collage, or a frame. With one photo, the collage settings are disabled. A **Collage** is 2 to 4 photos taken one after another with one touch. Choose the frame design (plain, rounded photos, inner line, film strip), border (0 to 8 mm), and a color or your own photo as the background
   - The result is one 4x6 inch print at 600 dpi with the same strip twice; cut it down the middle. The event title goes below the photos in the theme's heading font
   - **Frame** takes a finished 4x6 inch portrait design (JPEG, PNG or WebP) and puts the guests' photos in its boxes, up to 12. The boxes are the transparent areas; if there are none, large white areas enclosed by the design are made transparent. The number of photos is set to the number of boxes; if you lower it, the photos repeat, down the left column first. The event title is not added
   - For full-size strips choose 4x6 paper and borderless in the print window
-- **Photos** tab: touch a photo or collage to see it large, print it on 4x6 inch paper or download it. A photo has the guest's filter; the untouched original stays in `data/photos/`
+- **Booth > Photos**: touch a photo or collage to see it large, print it on 4x6 inch paper or download it. A photo has the guest's filter; the untouched original stays in `data/photos/`
 
-- **Logs** tab: what the camera service did, newest first: connections, photos, refused camera settings and errors. It keeps the last 200 lines and starts over when the service restarts. **Camera service** next to it shows whether the service answers; **Camera** shows whether it reaches the camera
+- **Booth > Logs**: what the camera service did, newest first: connections, photos, refused camera settings and errors. It keeps the last 200 lines and starts over when the service restarts. **Camera service** on the **Status** page shows whether the service answers; **Camera** shows whether it reaches the camera
 
 **Gallery**, at the top of the staff screen or at `/gallery`, shows every photo by event. See [Gallery and sharing](#gallery-and-sharing).
 
