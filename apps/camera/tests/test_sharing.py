@@ -480,3 +480,15 @@ def test_a_database_outage_does_not_stop_sharing_for_good(client, booth, event, 
         assert gallery.photos == set()
     booth.sharing.sync()
     assert gallery.photos == {FIRST}
+
+
+def test_the_links_are_read_once_for_all_photos(client, booth, event, monkeypatch):
+    for id in (FIRST, SECOND, THIRD):
+        take(client, id)
+    client.post(f"/events/{event}/share", json={"days": 7})
+    booth.sharing.sync()
+    reads = []
+    read = booth.sharing._working_links
+    monkeypatch.setattr(booth.sharing, "_working_links", lambda: reads.append(1) or read())
+    assert booth.sharing._photo_states() == dict.fromkeys((FIRST, SECOND, THIRD), "uploaded")
+    assert len(reads) == 1

@@ -1,5 +1,6 @@
 """What staff can change from the app: exposure, brightness, filters, the event and the theme. Kept in the database."""
 
+import json
 import logging
 import os
 from pathlib import Path
@@ -7,7 +8,7 @@ from typing import Annotated, Literal
 
 import psycopg
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, field_validator, model_validator
 
 from .db import Database
 
@@ -185,6 +186,18 @@ class Settings(BaseModel):
         return hidden
 
 
+def usable(saved: dict) -> Settings:
+    """One value that this version cannot use must not cost staff their filters and event."""
+    kept = {}
+    for name, value in saved.items():
+        try:
+            Settings.model_validate({name: value})
+            kept[name] = value
+        except ValidationError as error:
+            log.error("using the default %s, the saved one cannot be used: %s", name, error)
+    return Settings.model_validate(kept)
+
+
 class SettingsStore:
     def __init__(self, root: Path, db: Database):
         self._old_file = Path(root) / "settings.json"  # used before there was a database
@@ -194,23 +207,23 @@ class SettingsStore:
         rows = self._db.run("SELECT value FROM settings")
         try:
             if rows:
-                return Settings.model_validate(rows[0]["value"])
+                return usable(rows[0]["value"])
             if self._old_file.exists():
-                settings = Settings.model_validate_json(self._old_file.read_bytes())
+                settings = usable(json.loads(self._old_file.read_bytes()))
                 self.save(settings)
                 return settings
-        except (OSError, ValueError, psycopg.Error) as error:
+        except (OSError, ValueError, AttributeError, psycopg.Error) as error:
             log.error("using the default settings, the saved ones cannot be read: %s", error)
         return Settings()
 
-    def save(self, settings: Settings) -> None:
-        """Also removes pictures that are no longer used, in the same statement."""
+    def save(self, settings: Settings, remove_unused_pictures: bool = False) -> None:
+        """Remove them only when staff save: a picture that they just added is not in the settings until then."""
         frame = settings.collage.frame
         used = [id for id in (settings.event.image, settings.collage.background, frame and frame.image) if id]
         self._db.run(
-            "WITH unused AS (DELETE FROM event_images WHERE id <> ALL(%s::uuid[])"
+            "WITH unused AS (DELETE FROM event_images WHERE %s AND id <> ALL(%s::uuid[])"
             " AND NOT EXISTS (SELECT FROM events WHERE events.image = event_images.id))"
             " INSERT INTO settings (value) VALUES (%s)"
             " ON CONFLICT (id) DO UPDATE SET value = excluded.value, updated_at = now()",
-            (used, Jsonb(settings.model_dump())),
+            (remove_unused_pictures, used, Jsonb(settings.model_dump())),
         )

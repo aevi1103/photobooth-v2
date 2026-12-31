@@ -5,11 +5,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
+from psycopg.types.json import Jsonb
 
 from booth.api import create_app, from_env
 from booth.camera import SimulatedCamera
 from booth.service import Booth
-from booth.settings import Exposure, Settings, SettingsStore
+from booth.settings import Exposure, Settings, SettingsStore, Theme
 
 ID = "0b0e8c5a-6a39-4a52-9d9d-0a7c2f6f1a11"
 SOFT = {
@@ -284,9 +285,18 @@ def test_saving_removes_event_images_that_are_no_longer_used(client):
     first, second = upload(client, picture()), upload(client, picture())
     id = event_with(client, first)
     assert client.get(f"/event-images/{first}").status_code == 200
+    client.put("/settings", json=current(client))
     assert client.get(f"/event-images/{second}").status_code == 404
     assert client.put(f"/events/{id}", json={"title": "Ana & Ben", "date": "2027-01-10"}).status_code == 200
+    client.put("/settings", json=current(client))
     assert client.get(f"/event-images/{first}").status_code == 404
+
+
+def test_a_frame_that_is_not_saved_yet_survives_a_switch_of_events(client):
+    draft = {**current(client), "collage": {"frame": {"image": upload(client, picture()), "boxes": 1, "photos": 1}}}
+    event_with(client, None)
+    frame = client.put("/settings", json=draft).json()["collage"]["frame"]
+    assert client.get(f"/event-images/{frame['image']}").status_code == 200
 
 
 def test_the_event_image_and_the_collage_background_are_both_kept(client):
@@ -327,3 +337,11 @@ def test_refuses_an_event_image_it_cannot_use(client, data):
 def test_refuses_an_event_image_that_is_too_large(client, monkeypatch):
     monkeypatch.setattr("booth.api.MAX_UPLOAD", 100)
     assert client.post("/event-images", content=picture()).status_code == 413
+
+
+def test_one_unusable_value_does_not_reset_the_other_settings(store):
+    saved = Settings(countdown=7).model_dump()
+    saved["theme"]["heading_font"] = "from-a-newer-version"
+    store.db.run("INSERT INTO settings (value) VALUES (%s)", (Jsonb(saved),))
+    loaded = SettingsStore(store.root, store.db).load()
+    assert (loaded.countdown, loaded.theme) == (7, Theme())

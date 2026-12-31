@@ -4,7 +4,7 @@ import uuid
 import pytest
 from PIL import Image
 
-from booth.store import PhotoStore
+from booth.store import PhotoStore, write_durably
 
 ID = "0b0e8c5a-6a39-4a52-9d9d-0a7c2f6f1a11"
 
@@ -99,3 +99,23 @@ def test_power_loss_between_photo_and_record_keeps_the_photo(store):
     store.original_path(ID).write_bytes(small_jpeg())
     photo = PhotoStore(store.root, store.db).get(ID)
     assert (photo.state, photo.width) == ("saved", 60)
+
+
+def test_a_change_by_staff_while_the_filter_is_saved_is_kept(store, monkeypatch):
+    store.begin(ID, "guest")
+    store.save_original(ID, small_jpeg())
+
+    def write_while_staff_change_it(path, data):
+        store.change([ID], cloud="leave-out")
+        write_durably(path, data)
+
+    monkeypatch.setattr("booth.store.write_durably", write_while_staff_change_it)
+    photo = store.save_filtered(ID, small_jpeg(), "mono")
+    assert (photo.filter, photo.cloud) == ("mono", "leave-out")
+
+
+def test_sending_a_collage_again_changes_nothing(store):
+    first = store.save_collage(ID, small_jpeg(), "mono")
+    store.change([ID], cloud="leave-out")
+    again = store.save_collage(ID, small_jpeg(), "mono")
+    assert (again.created_at, again.cloud) == (first.created_at, "leave-out")

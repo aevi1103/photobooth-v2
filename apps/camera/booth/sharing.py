@@ -14,6 +14,7 @@ import threading
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import NamedTuple
 
 import psycopg
 from PIL import Image
@@ -29,6 +30,14 @@ CHECK_PHOTOS_SECONDS = 600  # the list of online photos is long, so it is not re
 PHOTO_LINK_DAYS = 7
 GUEST_LINK_HOURS = 24  # once it is opened, see startClock in apps/gallery
 THUMBNAIL = 640
+
+
+class Linked(NamedTuple):
+    """What the working links show, by id."""
+
+    events: set[str]
+    by_staff: set[str]
+    by_guests: set[str]
 
 
 class SharingError(Exception):
@@ -159,9 +168,12 @@ class Sharing:
             with self._lock:
                 self._read_cloud()
                 self._save_names()
+            linked = self._linked()
             for photo in self.store.recent():
                 if stopping and stopping.is_set():
                     return
+                if photo.id not in self._refused and self._wanted(photo, linked) == self._online_photos.get(photo.id):
+                    continue
                 with self._lock:
                     self._sync_or_skip(photo)
         except CloudError as error:
@@ -230,12 +242,21 @@ class Sharing:
 
     # --- what should be online ---
 
-    def _wanted(self, photo: Photo) -> dict | None:
+    def _linked(self) -> Linked:
+        """Read once for many photos: each guest has a link, so reading them for every photo gets slow."""
         links = self._working_links()
+        return Linked(
+            events={link["event_id"] for link in links if link["event_id"]},
+            by_staff={link["photo_id"] for link in links if not link.get("open_hours")},
+            by_guests={link["photo_id"] for link in links if link.get("open_hours")},
+        )
+
+    def _wanted(self, photo: Photo, linked: Linked | None = None) -> dict | None:
+        linked = linked or self._linked()
         in_gallery = self._belongs_in_gallery(photo)
-        event_is_shared = any(link["event_id"] == photo.event_id for link in links if link["event_id"])
+        event_is_shared = photo.event_id in linked.events
         taken_out = photo.cloud == "leave-out"  # also ends a guest's link, but not one that staff made
-        has_link = any(link["photo_id"] == photo.id and not (taken_out and link.get("open_hours")) for link in links)
+        has_link = photo.id in linked.by_staff or (photo.id in linked.by_guests and not taken_out)
         by_hand = photo.cloud == "upload"
         if not (has_link or by_hand or (in_gallery and event_is_shared)):
             return None
@@ -259,8 +280,9 @@ class Sharing:
 
     def _photo_states(self) -> dict[str, str]:
         states = {}
+        linked = self._linked()
         for photo in self.store.recent():
-            wanted, there = self._wanted(photo), self._online_photos.get(photo.id)
+            wanted, there = self._wanted(photo, linked), self._online_photos.get(photo.id)
             if wanted:
                 states[photo.id] = "uploaded" if wanted == there else "waiting"
             elif there:

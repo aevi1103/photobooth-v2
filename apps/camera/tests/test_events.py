@@ -122,6 +122,16 @@ def test_only_an_unused_event_can_be_deleted(client):
     assert {event["id"] for event in client.get("/events").json()} == {used, current}
 
 
+def test_an_event_with_only_a_failed_photo_can_be_deleted(client, booth):
+    id = add(client)
+    use(client, id)
+    booth.camera.mode = "not_fired"
+    assert client.post("/capture", json={"id": ID}).status_code == 502
+    client.delete(f"/events/{id}/current")
+    assert client.get("/events").json()[0]["photos"] == 0
+    assert client.delete(f"/events/{id}").status_code == 204
+
+
 def test_every_event_keeps_its_image(client):
     first, second = picture(client), picture(client)
     id = add(client, image=first)

@@ -116,6 +116,7 @@ class PhotoStore:
         self._folder.mkdir(parents=True, exist_ok=True)
         self._photos: dict[str, Photo] = {}
         self._unsaved: set[str] = set()  # records that the database does not have yet
+        self._changing = threading.Lock()  # held while a record is read and replaced
         self._syncing = threading.Lock()
         self._uncompressed: set[str] = set()  # photos whose newest version is not in the database yet
         self._filtered_file = threading.Lock()  # held while filtered.jpg is replaced or removed
@@ -173,11 +174,21 @@ class PhotoStore:
     def _record(self, photo: Photo) -> Photo:
         """Never fails: during a database outage the record waits here, and the photo itself is safe on disk."""
         self._photos[photo.id] = photo
+        self._send(photo.id)
+        return photo
+
+    def _update(self, id: str, **changes) -> Photo:
+        """Changes only these fields: staff may change others while a guest's photo is being written."""
+        with self._changing:
+            photo = self._photos[id] = replace(self._photos[id], **changes)
+        self._send(id)
+        return photo
+
+    def _send(self, id: str) -> None:
         waiting = bool(self._unsaved)
-        self._unsaved.add(photo.id)
+        self._unsaved.add(id)
         if not waiting:  # otherwise the next sync() tries, so a guest does not wait for a broken database
             self.sync()
-        return photo
 
     def sync(self) -> None:
         """Send waiting records to the database, and notice whether it answers."""
@@ -209,18 +220,17 @@ class PhotoStore:
     def save_original(self, id: str, data: bytes) -> Photo:
         width, height = upright_size(*jpeg_size(data), self._photos[id].orientation)
         write_durably(self.original_path(id), data)
-        photo = self._record(replace(self._photos[id], state="saved", width=width, height=height))
+        photo = self._update(id, state="saved", width=width, height=height)
         self._uncompressed.add(id)
         return photo
 
     def save_filtered(self, id: str, data: bytes, filter: str) -> Photo:
-        photo = self._photos[id]
-        if photo.state != "saved":
+        if self._photos[id].state != "saved":
             raise KeyError(id)
         jpeg_size(data)
         with self._filtered_file:
             write_durably(self.filtered_path(id), data)
-        photo = self._record(replace(photo, filter=filter))
+        photo = self._update(id, filter=filter)
         self._uncompressed.add(id)
         return photo
 
@@ -233,10 +243,11 @@ class PhotoStore:
         self._path(id, "").mkdir(exist_ok=True)
         sync_folder(self._folder)
         write_durably(self.original_path(id), data)
-        event_id = known.event_id if known else self.event_id
-        photo = self._record(
-            Photo(id, datetime.now(UTC).isoformat(), "saved", "collage", width, height, filter, event_id)
-        )
+        if known:
+            photo = self._update(id, width=width, height=height, filter=filter)
+        else:
+            created = datetime.now(UTC).isoformat()
+            photo = self._record(Photo(id, created, "saved", "collage", width, height, filter, self.event_id))
         self._uncompressed.add(id)
         return photo
 
@@ -287,7 +298,7 @@ class PhotoStore:
             return bytes(rows[0]["jpeg"]) if rows else None
 
     def mark_lost(self, id: str) -> None:
-        self._record(replace(self._photos[id], state="lost"))
+        self._update(id, state="lost")
 
     def get(self, id: str) -> Photo | None:
         return self._photos.get(id)
@@ -301,11 +312,14 @@ class PhotoStore:
     def change(self, ids: list[str], **changes) -> None:
         """KeyError if there is no such photo; then none is changed."""
         for photo in [self._photos[id] for id in ids]:
-            self._record(replace(photo, **changes))
+            self._update(photo.id, **changes)
 
     def photos_per_event(self) -> Counter[str | None]:
-        """Counts every record, also of a photo that was lost: it still needs its event."""
-        return Counter(photo.event_id for photo in list(self._photos.values()))
+        return Counter(photo.event_id for photo in self._saved())
+
+    def forget_event(self, event_id: str) -> None:
+        """Records of photos that were never saved do not show in the gallery, so staff cannot move them."""
+        self.change([photo.id for photo in list(self._photos.values()) if photo.event_id == event_id], event_id=None)
 
     def original_path(self, id: str) -> Path:
         return self._path(id, "original.jpg")

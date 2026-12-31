@@ -154,7 +154,7 @@ class Booth:
         try:
             new = new.model_copy(update={"event": self.settings.event})
             changed = new.exposure != self.settings.exposure
-            self._settings_store.save(new)
+            self._settings_store.save(new, remove_unused_pictures=True)
             self.settings = new
             self.store.orientation = new.orientation
             log.info("settings saved")
@@ -210,6 +210,7 @@ class Booth:
             raise BoothError("event_in_use", "This event has photos. Move them to another event first.")
         if self.sharing.is_shared(id):
             raise BoothError("event_in_use", "This event is shared. Turn off sharing in the gallery first.")
+        self.store.forget_event(id)
         events.delete(self.store.db, id)
 
     def move_photos(self, ids: list[str], event_id: str | None) -> None:
