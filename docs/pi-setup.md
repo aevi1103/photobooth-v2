@@ -109,6 +109,12 @@ The first build downloads a lot and takes a while. The second command should pri
 - `"ready":false`: the camera is not connected, or less than 2 GB is free. See [Problems](#problems)
 - `"simulated":true`: the `COMPOSE_FILE` line is missing from `.env`
 
+To add the custom filters saved in `scripts/filters.json`, run this while the booth is running. It also sets which filters are on and the default one:
+
+```bash
+scripts/install-filters.sh
+```
+
 ## 6. Open the booth full screen at startup
 
 Run this once. It waits for the booth, then opens it in Chromium:
