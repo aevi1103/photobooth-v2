@@ -46,7 +46,7 @@ export async function loadSampleParts(
     loadThumbnail(photoId),
     loadFonts("Aő", collageFonts(collage, font)),
     loadBackground(printOf(collage).background),
-    chosen && loadFrame(chosen.image),
+    chosen && loadFrame(chosen),
   ]);
   return { photo, fonts, background, frame };
 }

@@ -12,9 +12,13 @@ vi.mock("@/features/collage/components/collage-sample", () => ({ CollageSample: 
 const prepareFrame = vi.hoisted(() => vi.fn());
 vi.mock("@/features/collage/lib/frame", () => ({ prepareFrame }));
 
+const loadPhoto = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/load-photo", () => ({ loadPhoto }));
+
 const COLLAGE: Collage = { ...DEFAULT_COLLAGE, enabled: true };
 const ID = "0b0e8c5a-6a39-4a52-9d9d-0a7c2f6f1a11";
 const onChange = vi.fn();
+const onPage = vi.fn();
 
 function Panel({ background, enabled = true }: { background: string | null; enabled?: boolean }) {
   const [collage, setCollage] = useState<Collage>({ ...COLLAGE, background, enabled });
@@ -25,6 +29,7 @@ function Panel({ background, enabled = true }: { background: string | null; enab
       font="inter"
       photoId={undefined}
       orientation="landscape"
+      onPage={onPage}
       onChange={(next) => {
         onChange(next);
         setCollage(next);
@@ -133,6 +138,7 @@ test("a frame replaces the strip settings, and its boxes set the number of photo
   const fetch = vi.fn(async () => Response.json({ id: ID }));
   vi.stubGlobal("fetch", fetch);
   prepareFrame.mockResolvedValue({ picture: new Blob(["x"], { type: "image/png" }), boxes: 6 });
+  loadPhoto.mockRejectedValue(new Error("offline"));
   render(<Panel background={null} />);
   await userEvent.click(screen.getByRole("button", { name: "Frame" }));
   expect(screen.queryByRole("combobox", { name: "Background" })).toBeNull();
@@ -140,7 +146,7 @@ test("a frame replaces the strip settings, and its boxes set the number of photo
   expect(await screen.findByText("6 photo boxes found")).toBeVisible();
   expect(fetch).toHaveBeenCalledWith("/api/staff/event-image?large=true", expect.anything());
   const framed = { ...DEFAULT_COLLAGE, enabled: true, framed: true };
-  const frame = { image: ID, boxes: 6, photos: 6 };
+  const frame = { image: ID, boxes: 6, photos: 6, orientation: "auto" };
   expect(onChange).toHaveBeenLastCalledWith({ ...framed, frame });
 
   const photos = screen.getByRole("textbox", { name: "Photos value" });
@@ -155,6 +161,34 @@ test("a frame replaces the strip settings, and its boxes set the number of photo
     frame: { ...frame, photos: 3 },
   });
   expect(screen.getByRole("combobox", { name: "Background" })).toBeVisible();
+});
+
+test("the page of a frame is detected, staff can pick another, and the camera hears of it", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ id: ID })),
+  );
+  prepareFrame.mockResolvedValue({ picture: new Blob(["x"]), boxes: 3, landscape: true });
+  loadPhoto.mockResolvedValue({ width: 1800, height: 1200, close: vi.fn() });
+  const orientation = () => onChange.mock.lastCall?.[0].frame.orientation;
+  render(<Panel background={null} />);
+  await userEvent.click(screen.getByRole("button", { name: "Frame" }));
+  expect(screen.queryByRole("button", { name: "Portrait" })).toBeNull();
+  await choose();
+  const auto = await screen.findByRole("button", { name: "Auto (Landscape)" });
+  expect(auto).toHaveAttribute("aria-pressed", "true");
+  expect(orientation()).toBe("auto");
+  expect(onPage).toHaveBeenLastCalledWith(true);
+
+  await userEvent.click(screen.getByRole("button", { name: "Portrait" }));
+  expect(orientation()).toBe("portrait");
+  expect(onPage).toHaveBeenLastCalledWith(false);
+  await userEvent.click(auto);
+  expect(orientation()).toBe("auto");
+  expect(onPage).toHaveBeenLastCalledWith(true);
+  await userEvent.click(screen.getByRole("button", { name: "Landscape" }));
+  expect(orientation()).toBe("landscape");
+  expect(onPage).toHaveBeenCalledTimes(4);
 });
 
 test.each([

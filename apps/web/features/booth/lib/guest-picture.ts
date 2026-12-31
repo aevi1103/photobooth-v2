@@ -33,7 +33,7 @@ async function loadCollage(
 ): Promise<LookPicture> {
   const collage = printOf(saved);
   const chosen = activeFrame(collage);
-  const frame = chosen && (await loadFrame(chosen.image));
+  const frame = chosen && (await loadFrame(chosen));
   const texts = collageTexts(collage, event.title, theme.heading_font);
   const layout = collageLayout(collage, texts, orientation);
   const resizeWidth = photoWidth(frame ?? { boxes: layout.photos }, orientation);
@@ -54,7 +54,7 @@ async function loadCollage(
   ]);
   const filtered = document.createElement("canvas");
   const renderer = createRenderer(filtered);
-  const canvas = Object.assign(document.createElement("canvas"), PAPER);
+  const canvas = Object.assign(document.createElement("canvas"), frame?.paper ?? PAPER);
   canvas.className = "size-full object-contain";
   const context = canvas.getContext("2d")!;
   return {

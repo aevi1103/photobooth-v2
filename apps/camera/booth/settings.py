@@ -97,6 +97,7 @@ class Frame(BaseModel):
     image: ImageId
     boxes: Annotated[int, Field(ge=1, le=12)]
     photos: Annotated[int, Field(ge=1, le=12)]
+    orientation: Literal["auto", "portrait", "landscape"] = "auto"  # of the print; auto follows the image
 
     @model_validator(mode="after")
     def every_photo_has_a_box(self):

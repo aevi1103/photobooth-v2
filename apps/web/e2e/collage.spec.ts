@@ -446,8 +446,10 @@ for (const white of [false, true]) {
     await page.screenshot({ path: `test-results/screens/collage-frame-${white}.png` });
     await button(page, "Save").click();
     await expect(button(page, "Undo")).toHaveCount(0);
-    const { frame } = (await settings(request)).collage;
-    expect(frame).toMatchObject({ boxes: 6, photos: 3 });
+    const { collage: saved, orientation } = await settings(request);
+    const { frame } = saved;
+    expect(frame).toMatchObject({ boxes: 6, photos: 3, orientation: "auto" });
+    expect(orientation).toBe("portrait");
     expect(await opacities(page, frame.image, [140, 160])).toEqual([255, 0]);
 
     await openBooth(page);
@@ -477,3 +479,96 @@ for (const white of [false, true]) {
       expect(near(inside[row], inside[row + 1]), `row ${row / 2}`).toBe(true);
   });
 }
+
+const wideFrame = (page: Page) =>
+  page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(1200, 800);
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#00a040";
+    context.fillRect(0, 0, 1200, 800);
+    context.fillStyle = "#c70036";
+    context.fillRect(0, 0, 40, 800);
+    context.fillRect(1160, 0, 40, 800);
+    for (const x of [60, 450, 840]) context.clearRect(x, 400, 300, 300);
+    return [
+      ...new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer()),
+    ];
+  });
+
+test("a landscape frame gives a whole landscape print, and turns the camera", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await watchPrinting(page);
+  const upright = { ...(await settings(request)), orientation: "portrait" };
+  expect((await request.put(`${mine().camera}/settings`, { data: upright })).status()).toBe(200);
+  await signIn(page);
+  await openPage(page, "Capture mode");
+  await button(page, "Frame").click();
+  await page.getByLabel("Choose image", { exact: true }).setInputFiles({
+    name: "frame.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(await wideFrame(page)),
+  });
+  await expect(button(page, "Auto (Landscape)")).toBeVisible();
+  const sample = page.getByRole("img", { name: "Sample" });
+  await expect(sample).toHaveAttribute("width", "1200");
+  for (const [width, height] of [
+    [1280, 800],
+    [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(500);
+    await expectFits(page);
+    await page.screenshot({ path: `test-results/screens/frame-landscape-${width}.png` });
+  }
+  await button(page, "Save").click();
+  await expect(button(page, "Undo")).toHaveCount(0);
+  expect((await settings(request)).orientation).toBe("landscape");
+
+  await button(page, "Portrait").click();
+  await expect(sample).toHaveAttribute("width", "800");
+  await button(page, "Save").click();
+  await expect(button(page, "Undo")).toHaveCount(0);
+  const turned = await settings(request);
+  expect(turned.orientation).toBe("portrait");
+  expect(turned.collage.frame.orientation).toBe("portrait");
+  await button(page, "Auto (Landscape)").click();
+  await button(page, "Save").click();
+  await expect(button(page, "Undo")).toHaveCount(0);
+
+  await openBooth(page);
+  await button(page, "Touch to start").click();
+  await expect(page.getByText("Photo 3 of 3")).toBeVisible({ timeout: 15_000 });
+  await reviewing(page);
+  await page.waitForTimeout(1_000);
+  await page.screenshot({ path: "test-results/screens/frame-landscape-review.png" });
+  await button(page, "Done").click();
+  await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({ timeout: 15_000 });
+  const [collage] = await photos(request);
+  expect(collage).toMatchObject({ kind: "collage", width: 3600, height: 2400 });
+  const [left, right, between, ...inside] = await pixels(page, collage.id, [
+    [0.01, 0.5],
+    [0.99, 0.5],
+    [0.5, 0.2],
+    [0.15, 0.65],
+    [0.5, 0.65],
+    [0.85, 0.65],
+  ]);
+  for (const color of [left, right]) expect(near(color, [199, 0, 54]), `${color}`).toBe(true);
+  expect(near(between, [0, 160, 64]), `${between}`).toBe(true);
+  for (const color of inside) {
+    expect(near(color, [0, 160, 64]), `${color}`).toBe(false);
+    expect(near(color, [255, 255, 255]), `${color}`).toBe(false);
+  }
+
+  await signIn(page);
+  await page
+    .getByRole("button", { name: /^Collage taken at/ })
+    .first()
+    .click();
+  await button(page, "Print").click();
+  expect(await printedPaper(page)).toEqual([432, 288]);
+});

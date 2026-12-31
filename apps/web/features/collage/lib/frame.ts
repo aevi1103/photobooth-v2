@@ -1,10 +1,18 @@
 import { loadPhoto } from "@/lib/load-photo";
-import { isUpright, type Orientation } from "@/lib/orientation";
+import { isLandscape, isUpright, type Orientation } from "@/lib/orientation";
 import { PAPER } from "../constants/collage";
+import type { Frame, FrameOrientation } from "../types/collage";
 import { type Box, drawCover, type Picture } from "./collage";
 import { type FrameBox, findBoxes } from "./frame-boxes";
 
-export type LoadedFrame = { image: ImageBitmap; boxes: Box[] };
+type Size = { width: number; height: number };
+
+export type LoadedFrame = { image: ImageBitmap; boxes: Box[]; paper: Size };
+
+export function paperOf(orientation: FrameOrientation, image: Size): Size {
+  const landscape = orientation === "auto" ? isLandscape(image) : orientation === "landscape";
+  return landscape ? { width: PAPER.height, height: PAPER.width } : PAPER;
+}
 
 const SCAN_HEIGHT = 1200;
 const EDGE_ROUNDING = 5;
@@ -65,7 +73,9 @@ function cutOut(context: CanvasRenderingContext2D, boxes: FrameBox[]) {
   context.drawImage(mask.canvas, 0, 0);
 }
 
-export async function prepareFrame(file: File): Promise<{ picture: Blob; boxes: number }> {
+type PreparedFrame = { picture: Blob; boxes: number; landscape: boolean };
+
+export async function prepareFrame(file: File): Promise<PreparedFrame> {
   const image = await createImageBitmap(file);
   const { canvas, context } = toCanvas(image, PAPER.height);
   image.close();
@@ -76,16 +86,17 @@ export async function prepareFrame(file: File): Promise<{ picture: Blob; boxes: 
   const picture = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("no PNG"))), "image/png");
   });
-  return { picture, boxes: boxes.length };
+  return { picture, boxes: boxes.length, landscape: isLandscape(canvas) };
 }
 
-export async function loadFrame(id: string): Promise<LoadedFrame> {
+export async function loadFrame(frame: Frame): Promise<LoadedFrame> {
   const init = { signal: AbortSignal.timeout(15_000) };
-  const image = await loadPhoto(`/api/event-image/${id}`, undefined, init);
+  const image = await loadPhoto(`/api/event-image/${frame.image}`, undefined, init);
   const { canvas, context } = toCanvas(image, SCAN_HEIGHT);
-  const scale = Math.max(PAPER.width / canvas.width, PAPER.height / canvas.height);
-  const left = (PAPER.width - canvas.width * scale) / 2;
-  const top = (PAPER.height - canvas.height * scale) / 2;
+  const paper = paperOf(frame.orientation, image);
+  const scale = Math.max(paper.width / canvas.width, paper.height / canvas.height);
+  const left = (paper.width - canvas.width * scale) / 2;
+  const top = (paper.height - canvas.height * scale) / 2;
   const found = boxesWhere(context.getImageData(0, 0, canvas.width, canvas.height), isTransparent);
   const boxes = found.map(({ x, y, width, height }) => ({
     x: left + (x - 1) * scale,
@@ -93,7 +104,7 @@ export async function loadFrame(id: string): Promise<LoadedFrame> {
     width: (width + 2) * scale,
     height: (height + 2) * scale,
   }));
-  return { image, boxes };
+  return { image, boxes, paper };
 }
 
 export function photoWidth({ boxes }: { boxes: Box[] }, orientation: Orientation) {
@@ -105,15 +116,15 @@ export function photoWidth({ boxes }: { boxes: Box[] }, orientation: Orientation
 export function drawFramed(
   context: CanvasRenderingContext2D,
   photo: (index: number) => Picture,
-  { image, boxes }: LoadedFrame,
+  { image, boxes, paper }: LoadedFrame,
   count: number,
 ) {
   const { canvas } = context;
-  context.setTransform(canvas.width / PAPER.width, 0, 0, canvas.height / PAPER.height, 0, 0);
+  context.setTransform(canvas.width / paper.width, 0, 0, canvas.height / paper.height, 0, 0);
   context.imageSmoothingQuality = "high";
   context.fillStyle = "#ffffff";
-  context.fillRect(0, 0, PAPER.width, PAPER.height);
+  context.fillRect(0, 0, paper.width, paper.height);
   for (const [i, box] of boxes.entries()) drawCover(context, photo(i % count), box);
-  drawCover(context, image, { x: 0, y: 0, ...PAPER });
+  drawCover(context, image, { x: 0, y: 0, ...paper });
   context.resetTransform();
 }

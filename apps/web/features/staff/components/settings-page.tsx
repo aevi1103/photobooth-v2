@@ -1,6 +1,7 @@
 import { CollagePanel } from "@/features/collage/components/collage-panel";
 import { EventPanel } from "@/features/event/components/event-panel";
 import { ThemePanel } from "@/features/theme/components/theme-panel";
+import { cameraFor } from "@/lib/orientation";
 import type { StaffPageName } from "../constants/pages";
 import { useDashboardStore } from "../stores/dashboard-store";
 import { useSettingsStore } from "../stores/settings-store";
@@ -43,6 +44,7 @@ export function SettingsPage({ page, draft, choices }: Props) {
           photoId={photoId}
           orientation={orientation}
           onChange={(next) => edit({ collage: next })}
+          onPage={(landscape) => edit({ orientation: cameraFor(landscape, orientation) })}
         />
       );
     case "Countdown":

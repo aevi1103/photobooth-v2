@@ -2,10 +2,11 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { DEFAULT_COLLAGE, DESIGNS, PAPER, STRIP } from "@/features/collage/constants/collage";
 import { fitText, isCollage, printOf, shotCount, titleLines } from "@/features/collage/lib/collage";
-import { photoWidth } from "@/features/collage/lib/frame";
+import { paperOf, photoWidth } from "@/features/collage/lib/frame";
 import { collageLayout, photoIn, suggestedColumns } from "@/features/collage/lib/layout";
 import { collageTexts } from "@/features/collage/lib/texts";
 import type { Collage, Texts } from "@/features/collage/types/collage";
+import { cameraFor } from "@/lib/orientation";
 
 test("the app and the camera service know the same designs", () => {
   const python = readFileSync("../camera/booth/settings.py", "utf8").match(
@@ -169,7 +170,7 @@ test("larger text gets more room, and the photos always keep some", () => {
 });
 
 test("a frame decides how many photos a guest takes, and one photo in it is still a collage", () => {
-  const frame = { image: "", boxes: 6, photos: 6 };
+  const frame = { image: "", boxes: 6, photos: 6, orientation: "auto" } as const;
   const collage = { ...DEFAULT_COLLAGE, enabled: true };
   const framed = { ...collage, framed: true, frame };
   expect(shotCount(DEFAULT_COLLAGE)).toBe(1);
@@ -238,4 +239,24 @@ test("a photo for a frame is opened just large enough for its shape", () => {
   expect(photoWidth({ boxes: tall }, "portrait-left")).toBe(800);
   const page = [{ x: 0, y: 0, width: 2400, height: 3600 }];
   expect(photoWidth({ boxes: page }, "landscape")).toBe(3600);
+});
+
+test("the paper of a frame follows its picture, unless staff pick another", () => {
+  const turned = { width: PAPER.height, height: PAPER.width };
+  const [wide, tall, square] = [
+    { width: 1800, height: 1200 },
+    { width: 1200, height: 1800 },
+    { width: 900, height: 900 },
+  ];
+  expect(paperOf("auto", wide)).toEqual(turned);
+  expect(paperOf("auto", tall)).toEqual(PAPER);
+  expect(paperOf("auto", square)).toEqual(PAPER);
+  expect(paperOf("portrait", wide)).toEqual(PAPER);
+  expect(paperOf("landscape", tall)).toEqual(turned);
+});
+
+test("the camera follows the page, and an upright one keeps its mount", () => {
+  expect(cameraFor(true, "portrait-left")).toBe("landscape");
+  expect(cameraFor(false, "landscape")).toBe("portrait");
+  expect(cameraFor(false, "portrait-right")).toBe("portrait-right");
 });

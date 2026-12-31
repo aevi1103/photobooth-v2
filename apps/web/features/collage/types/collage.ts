@@ -7,7 +7,14 @@ export type TextLine = { text: string; font: Font; largest: number; scale: numbe
 
 export type Texts = { above: TextLine[]; below: TextLine[] };
 
-export type Frame = { image: string; boxes: number; photos: number };
+export type FrameOrientation = "auto" | "portrait" | "landscape";
+
+export type Frame = {
+  image: string;
+  boxes: number;
+  photos: number;
+  orientation: FrameOrientation;
+};
 
 export type Mode = "photo" | "collage" | "frame";
 

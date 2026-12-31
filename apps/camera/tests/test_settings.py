@@ -165,6 +165,7 @@ def test_exposure_cannot_change_during_a_photo(client, booth):
         {"collage": {"frame": {"image": ID, "boxes": 6, "photos": 7}}},
         {"collage": {"frame": {"image": ID, "boxes": 6, "photos": 0}}},
         {"collage": {"frame": {"image": ID, "boxes": 13, "photos": 6}}},
+        {"collage": {"frame": {"image": ID, "boxes": 6, "photos": 6, "orientation": "upside-down"}}},
         {"countdown": 11},
         {"countdown": 3.5},
         {"theme": {"color": "beige"}},
@@ -319,7 +320,7 @@ def test_the_event_image_and_the_collage_background_are_both_kept(client):
 def test_a_collage_frame_is_kept_until_it_is_no_longer_used(client):
     frame = {"image": upload(client, picture((400, 600), "RGBA", "PNG")), "boxes": 6, "photos": 3}
     saved = client.put("/settings", json={**current(client), "collage": {"framed": True, "frame": frame}})
-    assert saved.json()["collage"]["frame"] == frame
+    assert saved.json()["collage"]["frame"] == {**frame, "orientation": "auto"}
     assert client.get(f"/event-images/{frame['image']}").status_code == 200
     assert client.put("/settings", json={**current(client), "collage": {"frame": None}}).status_code == 200
     assert client.get(f"/event-images/{frame['image']}").status_code == 404

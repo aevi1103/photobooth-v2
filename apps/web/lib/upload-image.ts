@@ -1,4 +1,5 @@
-export type UploadResult = { id: string; boxes?: number } | { error: string } | "signed-out";
+export type UploadResult =
+  { id: string; boxes?: number; landscape?: boolean } | { error: string } | "signed-out";
 
 export async function uploadImage(file: File, large = false): Promise<UploadResult> {
   const response = await fetch(`/api/staff/event-image${large ? "?large=true" : ""}`, {

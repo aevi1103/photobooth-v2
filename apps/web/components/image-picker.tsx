@@ -11,7 +11,7 @@ type Props = {
   image: string | null;
   large?: boolean;
   upload?: (file: File) => Promise<UploadResult>;
-  onChange: (image: string | null, boxes?: number) => void;
+  onChange: (image: string | null, boxes?: number, landscape?: boolean) => void;
 };
 
 export function ImagePicker({
@@ -31,7 +31,7 @@ export function ImagePicker({
     setUploading(false);
     if (result === "signed-out") return markSignedOut();
     if ("error" in result) return setError(result.error);
-    onChange(result.id, result.boxes);
+    onChange(result.id, result.boxes, result.landscape);
   }
 
   return (

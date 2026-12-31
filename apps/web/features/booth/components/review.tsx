@@ -5,7 +5,7 @@ import { Waves } from "@/components/waves";
 import { isCollage } from "@/features/collage/lib/collage";
 import { defaultFilter, findFilter, withBrightness } from "@/features/filters/lib/look";
 import { useResource } from "@/hooks/use-resource";
-import { isUpright } from "@/lib/orientation";
+import { isLandscape, isUpright } from "@/lib/orientation";
 import type { State } from "../lib/booth-machine";
 import { loadGuestPicture } from "../lib/guest-picture";
 import { useBoothStore } from "../stores/booth-store";
@@ -39,7 +39,9 @@ export function Review({ screen }: Props) {
           <FilterCarousel
             picture={picture.preview}
             filter={filter}
-            upright={onPrint || isUpright(settings.orientation)}
+            upright={
+              onPrint ? !isLandscape(picture.preview.canvas) : isUpright(settings.orientation)
+            }
             disabled={saving}
             onPick={(picked) => dispatch({ type: "PICK", filter: picked })}
           />
