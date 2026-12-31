@@ -1,10 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
+import { StoreProvider } from "@/components/store-provider";
 import type { ListedEvent } from "@/features/event/types/event";
 import { GalleryScreen } from "@/features/gallery/components/gallery-screen";
+import { createGalleryStore, GalleryStoreContext } from "@/features/gallery/stores/gallery-store";
 import type { Photo } from "@/features/gallery/types/photo";
 import type { Sharing } from "@/features/gallery/types/sharing";
+import { useSessionStore } from "@/stores/session-store";
 
 const wedding: ListedEvent = {
   id: "wedding",
@@ -46,14 +49,17 @@ async function open(sharing: Partial<Sharing> = {}, answer?: (path: string) => R
       : (answer?.(path) ?? new Response(null, { status: 204 })),
   );
   vi.stubGlobal("fetch", fetch);
-  const onSignedOut = vi.fn();
-  render(<GalleryScreen onSignedOut={onSignedOut} onLeave={vi.fn()} />);
+  render(
+    <StoreProvider context={GalleryStoreContext} create={createGalleryStore}>
+      <GalleryScreen onLeave={vi.fn()} />
+    </StoreProvider>,
+  );
   await waitFor(() => expect(tile("a")).not.toBeNull());
   const sent = () =>
     fetch.mock.calls
       .filter(([, init]) => init?.method !== "GET")
       .map(([path, init]) => [init?.method, path, init?.body && JSON.parse(String(init.body))]);
-  return { sent, onSignedOut };
+  return { sent };
 }
 
 const press = (name: string | RegExp) => userEvent.click(screen.getByRole("button", { name }));
@@ -167,8 +173,8 @@ test("without the sharing settings the gallery still shows photos", async () => 
 });
 
 test("a finished session asks for the PIN", async () => {
-  const { onSignedOut } = await open({}, () => new Response(null, { status: 401 }));
+  await open({}, () => new Response(null, { status: 401 }));
   await press("Share event");
   await press("Make link");
-  expect(onSignedOut).toHaveBeenCalledOnce();
+  expect(useSessionStore.getState().access).toBe("signed-out");
 });

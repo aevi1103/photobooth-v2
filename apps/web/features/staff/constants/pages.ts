@@ -1,5 +1,5 @@
 export const PAGE_GROUPS = [
-  { name: "Booth", pages: ["Photos", "Status", "Logs"] },
+  { name: "Booth", pages: ["Photos", "Status", "Logs", "Audit log", "Staff PIN"] },
   { name: "Camera", pages: ["Exposure", "Orientation"] },
   { name: "Guests", pages: ["Capture mode", "Countdown", "Filters"] },
   { name: "Event", pages: ["Events", "Theme"] },

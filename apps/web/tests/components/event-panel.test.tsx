@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { EventPanel } from "@/features/event/components/event-panel";
 import type { ListedEvent } from "@/features/event/types/event";
+import { useSessionStore } from "@/stores/session-store";
 
 const wedding: ListedEvent = {
   id: "wedding",
@@ -21,10 +22,9 @@ async function open(events: ListedEvent[], answer?: (init: RequestInit) => Respo
   );
   vi.stubGlobal("fetch", fetch);
   const onCurrent = vi.fn();
-  const onSignedOut = vi.fn();
-  render(<EventPanel onCurrent={onCurrent} onSignedOut={onSignedOut} />);
+  render(<EventPanel onCurrent={onCurrent} />);
   await screen.findByText(events.length ? events[0].title : "No events yet");
-  return { fetch, onCurrent, onSignedOut };
+  return { fetch, onCurrent };
 }
 
 const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
@@ -84,7 +84,7 @@ test("a refused change is explained and keeps what was typed", async () => {
 });
 
 test("a finished session asks for the PIN again", async () => {
-  const { onSignedOut } = await open([wedding], () => new Response(null, { status: 401 }));
+  await open([wedding], () => new Response(null, { status: 401 }));
   await press("Use this event");
-  expect(onSignedOut).toHaveBeenCalledOnce();
+  expect(useSessionStore.getState().access).toBe("signed-out");
 });

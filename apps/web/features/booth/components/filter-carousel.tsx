@@ -2,12 +2,11 @@ import { DepthCarousel } from "@/components/ui/depth-carousel";
 import { guestFilters } from "@/features/filters/lib/look";
 import type { LookPicture } from "@/features/filters/lib/photo-picture";
 import { isNearCard } from "../lib/near-card";
-import type { GuestSettings } from "../types/guest-settings";
+import { useBoothStore } from "../stores/booth-store";
 import { FilterCard } from "./filter-card";
 
 type Props = {
   picture: LookPicture;
-  settings: GuestSettings;
   filter: string;
   upright: boolean;
   disabled: boolean;
@@ -15,13 +14,14 @@ type Props = {
 };
 
 export function FilterCarousel(props: Props) {
-  const { picture, settings, filter, upright, disabled, onPick } = props;
+  const { picture, filter, upright, disabled, onPick } = props;
+  const settings = useBoothStore((state) => state.settings);
   const filters = guestFilters(settings);
   const current = filters.findIndex(({ id }) => id === filter);
   const items = filters.map(({ id }, index) => ({
     id,
     content: isNearCard(index, current, filters.length) && (
-      <FilterCard filter={id} picture={picture} settings={settings} />
+      <FilterCard filter={id} picture={picture} />
     ),
   }));
 

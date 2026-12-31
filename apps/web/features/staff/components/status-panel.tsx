@@ -1,7 +1,8 @@
 import { ErrorAlert } from "@/components/error-alert";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import type { Orientation } from "@/lib/orientation";
 import { formatTime } from "../lib/format-time";
+import { useDashboardStore } from "../stores/dashboard-store";
+import { useSettingsStore } from "../stores/settings-store";
 import type { Status } from "../types/staff";
 import { Fact } from "./fact";
 import { LiveFrame } from "./live-frame";
@@ -31,17 +32,11 @@ function StatusFacts({ status, connected }: { status: Status; connected: boolean
   );
 }
 
-export function StatusPanel({
-  status,
-  orientation,
-  eventTitle,
-  unreachable,
-}: {
-  status: Status | null;
-  orientation: Orientation;
-  eventTitle: string | undefined;
-  unreachable: boolean;
-}) {
+export function StatusPanel() {
+  const status = useDashboardStore((state) => state.status);
+  const unreachable = useDashboardStore((state) => state.unreachable);
+  const orientation = useSettingsStore((state) => state.draft?.orientation ?? "landscape");
+  const eventTitle = useSettingsStore((state) => state.draft?.event.title);
   return (
     <div className="grid h-full grid-cols-[3fr_2fr] grid-rows-[minmax(0,1fr)] gap-6">
       <LiveFrame orientation={orientation} />

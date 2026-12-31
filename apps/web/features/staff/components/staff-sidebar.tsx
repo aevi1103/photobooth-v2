@@ -1,16 +1,15 @@
 import { Checkbox } from "@/components/ui/checkbox";
-import { PAGE_GROUPS, type StaffPageName } from "../constants/pages";
+import { PAGE_GROUPS } from "../constants/pages";
+import { hasProblem } from "../lib/has-problem";
+import { useDashboardStore } from "../stores/dashboard-store";
 import { SidebarGroup } from "./sidebar-group";
 
-type Props = {
-  page: StaffPageName;
-  problem: boolean;
-  compact: boolean;
-  onOpen: (page: StaffPageName) => void;
-  onCompact: (compact: boolean) => void;
-};
-
-export function StaffSidebar({ page, problem, compact, onOpen, onCompact }: Props) {
+export function StaffSidebar() {
+  const page = useDashboardStore((state) => state.page);
+  const problem = useDashboardStore((state) => hasProblem(state.status, state.unreachable));
+  const compact = useDashboardStore((state) => state.compact);
+  const openPage = useDashboardStore((state) => state.openPage);
+  const changeCompact = useDashboardStore((state) => state.changeCompact);
   return (
     <nav
       aria-label="Staff pages"
@@ -23,7 +22,7 @@ export function StaffSidebar({ page, problem, compact, onOpen, onCompact }: Prop
             group={group}
             page={page}
             problem={problem}
-            onOpen={onOpen}
+            onOpen={openPage}
           />
         ))}
       </ul>
@@ -32,7 +31,7 @@ export function StaffSidebar({ page, problem, compact, onOpen, onCompact }: Prop
         <Checkbox
           className="size-8 [&_svg]:size-6!"
           checked={compact}
-          onCheckedChange={onCompact}
+          onCheckedChange={changeCompact}
         />
       </label>
     </nav>

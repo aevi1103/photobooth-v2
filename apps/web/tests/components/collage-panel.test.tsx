@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { CollagePanel } from "@/features/collage/components/collage-panel";
 import { DEFAULT_COLLAGE } from "@/features/collage/constants/collage";
 import type { Collage } from "@/features/collage/types/collage";
+import { useSessionStore } from "@/stores/session-store";
 
 vi.mock("@/features/collage/components/collage-sample", () => ({ CollageSample: () => null }));
 
@@ -14,7 +15,6 @@ vi.mock("@/features/collage/lib/frame", () => ({ prepareFrame }));
 const COLLAGE: Collage = { ...DEFAULT_COLLAGE, enabled: true };
 const ID = "0b0e8c5a-6a39-4a52-9d9d-0a7c2f6f1a11";
 const onChange = vi.fn();
-const onSignedOut = vi.fn();
 
 function Panel({ background, enabled = true }: { background: string | null; enabled?: boolean }) {
   const [collage, setCollage] = useState<Collage>({ ...COLLAGE, background, enabled });
@@ -29,7 +29,6 @@ function Panel({ background, enabled = true }: { background: string | null; enab
         onChange(next);
         setCollage(next);
       }}
-      onSignedOut={onSignedOut}
     />
   );
 }
@@ -117,7 +116,7 @@ test("an expired sign-in while adding a background asks for the PIN", async () =
   render(<Panel background={null} />);
   await pick("Photo");
   await choose();
-  expect(onSignedOut).toHaveBeenCalledOnce();
+  expect(useSessionStore.getState().access).toBe("signed-out");
   expect(onChange).not.toHaveBeenCalled();
 });
 
@@ -173,7 +172,7 @@ test("an expired sign-in while adding a frame asks for the PIN", async () => {
   render(<Panel background={null} />);
   await userEvent.click(screen.getByRole("button", { name: "Frame" }));
   await choose();
-  await vi.waitFor(() => expect(onSignedOut).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(useSessionStore.getState().access).toBe("signed-out"));
   expect(onChange).toHaveBeenCalledOnce();
 });
 

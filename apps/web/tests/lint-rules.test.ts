@@ -45,6 +45,8 @@ test.each([
   "features/collage/types/collage.ts",
   "features/collage/constants/collage.ts",
   "features/collage/hooks/use-sample.ts",
+  "features/collage/stores/collage-store.ts",
+  "stores/session-store.ts",
   "components/choice.tsx",
   "components/ui/button.tsx",
   "hooks/use-idle.ts",
@@ -67,6 +69,8 @@ test.each([
   ["features/collage/lib/use-sample.ts", "hooks/"],
   ["hooks/idle.ts", "use-"],
   ["lib/use-idle.ts", "hooks/"],
+  ["stores/session.ts", "-store"],
+  ["features/collage/stores/collage.ts", "-store"],
   ["components/staff/choice.tsx", "features/"],
   ["utils/color.ts", "Put code in"],
 ])("%s is a wrong place", (file, message) => {
@@ -78,6 +82,7 @@ test.each([
   ["hooks/use-idle.ts", "@/features/theme/lib/theme"],
   ["lib/color.ts", "../features/theme/lib/theme"],
   ["lib/color.ts", "@/app/fonts"],
+  ["stores/session-store.ts", "@/features/staff/types/staff"],
   ["features/theme/lib/theme.ts", "@/features/event/types/event"],
   ["features/theme/lib/theme.ts", "../../event/types/event"],
   ["features/booth/lib/picture.ts", "@/features/staff/lib/staff-auth"],
@@ -119,6 +124,7 @@ test("only the shared hook may use useEffect", () => {
 test.each([
   ["features/booth/components/booth.tsx", "// Waits.\nexport const Booth = () => null;\n"],
   ["components/choice.tsx", "export const Choice = () => <p>{/* Waits. */}</p>;\n"],
+  ["stores/session-store.ts", "// Waits.\nexport const value = 1;\n"],
   ["hooks/use-idle.ts", "export const useIdle = () => null; // Waits.\n"],
 ])("a comment is refused in %s", (file, source) => {
   expect(problems(file, source)).toEqual([expect.stringContaining("comment")]);
@@ -138,6 +144,7 @@ test("use client needs a reason", () => {
   for (const reason of [
     'import { useState } from "react";\nexport const Title = () => useState("Hi")[0];\n',
     "export const Title = () => <button type='button' onClick={() => print()}>Hi</button>;\n",
+    'import { StoreProvider } from "@/components/store-provider";\nexport const Title = () => <StoreProvider />;\n',
     "export const Title = () => <canvas ref={(canvas) => canvas?.getContext('2d')} />;\n",
   ]) {
     expect(problems(file, `"use client";\n${reason}`)).toEqual([]);

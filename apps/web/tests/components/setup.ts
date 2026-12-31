@@ -1,9 +1,11 @@
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
+import { forgetSession } from "@/stores/session-store";
 
 afterEach(() => {
   cleanup();
+  forgetSession();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();

@@ -2,11 +2,11 @@ import { cn } from "cn";
 import { ArrowLeft, Camera, Images, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
-import type { Command } from "../services/staff-api";
+import { useDashboardStore } from "../stores/dashboard-store";
 
-type Props = { working: boolean; onCommand: (command: Command) => void; onLeave: () => void };
-
-export function StaffHeader({ working, onCommand, onLeave }: Props) {
+export function StaffHeader({ onLeave }: { onLeave: () => void }) {
+  const working = useDashboardStore((state) => state.working);
+  const command = useDashboardStore((state) => state.command);
   return (
     <header className="flex items-center gap-4">
       <h1 className="mr-auto font-heading text-4xl font-bold">Staff</h1>
@@ -22,7 +22,7 @@ export function StaffHeader({ working, onCommand, onLeave }: Props) {
         size="touch"
         className="h-16 text-xl"
         disabled={working}
-        onClick={() => onCommand("reconnect")}
+        onClick={() => command("reconnect")}
       >
         <RefreshCw aria-hidden />
         Reconnect camera
@@ -31,7 +31,7 @@ export function StaffHeader({ working, onCommand, onLeave }: Props) {
         size="touch"
         className="h-16 text-xl"
         disabled={working}
-        onClick={() => onCommand("test-shot")}
+        onClick={() => command("test-shot")}
       >
         <Camera aria-hidden />
         Test shot

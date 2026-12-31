@@ -10,7 +10,7 @@ Paths are relative to `apps/web`. `apps/gallery` has the same structure and lint
 | Code | Place |
 |---|---|
 | Belongs to one feature | `features/<feature-name>/` |
-| Used by several features | `components/`, `hooks/`, `lib/` |
+| Used by several features | `components/`, `hooks/`, `lib/`, `stores/` |
 | shadcn/ui | `components/ui/` |
 | Used by both web apps (gallery, button, dialog) | `packages/photos` |
 | Routes, pages, layout | `app/` |
@@ -25,6 +25,7 @@ A feature has only these folders, and only the ones it needs:
 | `components/` | `.tsx` components |
 | `hooks/` | `use-*.ts` |
 | `services/` | Calls to an API or the camera service |
+| `stores/` | `*-store.ts`: Zustand state that several components of the feature use |
 | `lib/` | Logic without React |
 | `types/` | Types that several files use |
 | `constants/` | Fixed values and choices |
@@ -47,6 +48,13 @@ A feature has only these folders, and only the ones it needs:
 - No comments. Use a name that says it.
 - Declarative: a component describes what is on the screen. Logic goes to `lib/`, `services/` or a hook.
 - At most 80 lines per component or hook. Split longer ones by what the parts mean.
+
+# State
+
+- One component uses it: `useState`.
+- Several components of one feature use it: a store in `features/<feature-name>/stores/`. Export `create…Store`, its context and its hook, and show the components inside `<StoreProvider context create>`. The store then starts over with each screen, and requests on the server never share it.
+- Several features use it: a global store in `stores/`. Change it only in the browser, never while rendering on the server.
+- Select one value per hook call. A selector that builds a new array or object renders forever: select the parts and combine them while rendering.
 
 # All code
 

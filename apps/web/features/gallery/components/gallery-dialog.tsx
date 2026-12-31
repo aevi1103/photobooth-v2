@@ -1,25 +1,22 @@
 import { isRefused } from "@/lib/staff-request";
-import type { Gallery } from "../hooks/use-gallery";
-import type { Selection } from "../hooks/use-selection";
+import { useShownPhotos } from "../hooks/use-shown-photos";
 import { eventOptions, likelyEvent, NO_EVENT } from "../lib/event-choice";
 import { type GalleryData, movePhotos, shareEvent, uploadPhotos } from "../services/gallery-api";
+import { type GalleryDialogName, useGalleryStore } from "../stores/gallery-store";
 import { ChooseEventDialog } from "./choose-event-dialog";
 import { ShareDialog } from "./share-dialog";
 
-export type GalleryDialogName = "share" | "upload" | "move";
+type Props = { name: GalleryDialogName; data: GalleryData };
 
-type Props = {
-  name: GalleryDialogName;
-  gallery: Gallery;
-  data: GalleryData;
-  choice: string;
-  selection: Selection;
-  onClose: () => void;
-};
-
-export function GalleryDialog({ name, gallery, data, choice, selection, onClose }: Props) {
+export function GalleryDialog({ name, data }: Props) {
   const { events, sharing } = data;
-  const { working, error, change } = gallery;
+  const { selected } = useShownPhotos();
+  const choice = useGalleryStore((state) => state.choice);
+  const working = useGalleryStore((state) => state.working);
+  const error = useGalleryStore((state) => state.error);
+  const change = useGalleryStore((state) => state.change);
+  const select = useGalleryStore((state) => state.select);
+  const close = useGalleryStore((state) => state.closeDialog);
   const isShared = (event: string) => sharing.shares.some((share) => share.event_id === event);
 
   if (name === "share") {
@@ -30,12 +27,12 @@ export function GalleryDialog({ name, gallery, data, choice, selection, onClose 
         working={working}
         error={error}
         onShare={async (days) => (await change(() => shareEvent(choice, days)))?.answer.url ?? null}
-        onClose={onClose}
+        onClose={close}
       />
     );
   }
 
-  const ids = selection.photos.map((photo) => photo.id);
+  const ids = selected.map((photo) => photo.id);
   const count = `${ids.length} ${ids.length === 1 ? "photo" : "photos"}`;
   const uploads = name === "upload";
   const explainUpload = (event: string) => {
@@ -55,15 +52,15 @@ export function GalleryDialog({ name, gallery, data, choice, selection, onClose 
       confirm={uploads ? "Upload" : "Move"}
       explain={uploads ? explainUpload : () => "They leave their old event and its customer link."}
       options={eventOptions(events)}
-      first={likelyEvent(selection.photos, events)}
+      first={likelyEvent(selected, events)}
       working={working}
       error={error}
       onConfirm={async (event) => {
         if (!(await change(() => moveAndUpload(event)))) return;
-        selection.clear();
-        onClose();
+        select([]);
+        close();
       }}
-      onClose={onClose}
+      onClose={close}
     />
   );
 }

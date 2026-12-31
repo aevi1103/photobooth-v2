@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import event_image, events
+from .audit import SIGN_INS, AuditLog, changes, settings_changes
 from .camera import SimulatedCamera
 from .cloud import Cloud
 from .compress import require_ffmpeg
@@ -26,6 +27,7 @@ from .logs import RecentLogs
 from .service import Booth, BoothError
 from .settings import CHOICES, FILTER_ID, Settings
 from .sharing import Sharing, SharingError
+from .staff_pin import StaffPin
 from .store import Photo, PhotoStore, upright
 
 MAX_UPLOAD = 30_000_000
@@ -50,6 +52,18 @@ class CaptureRequest(BaseModel):
 
 class SimulateRequest(BaseModel):
     mode: Literal[SimulatedCamera.MODES]
+
+
+class PinGuess(BaseModel):
+    pin: Annotated[str, Field(max_length=100)]
+
+
+class SignIn(BaseModel):
+    result: Literal[tuple(SIGN_INS)]
+
+
+class NewPin(BaseModel):
+    pin: Annotated[str, Field(pattern="^[0-9]{4,12}$")]
 
 
 class MoveRequest(BaseModel):
@@ -86,6 +100,15 @@ async def read_limited(request: Request) -> bytes | None:
 
 def create_app(booth: Booth) -> FastAPI:
     logs = RecentLogs()
+    staff_pin = StaffPin(booth.store.db)
+    audit = AuditLog(booth.store.db)
+
+    def event_title(id: str | None) -> str:
+        """For the audit log, so a title that cannot be read must not fail what staff did."""
+        try:
+            return events.get(booth.store.db, id)["title"] if id else "no event"
+        except (events.NoSuchEvent, psycopg.Error):
+            return str(id)
 
     @asynccontextmanager
     async def lifespan(_):
@@ -152,7 +175,30 @@ def create_app(booth: Booth) -> FastAPI:
 
     @app.put("/settings")
     def update_settings(new: Settings) -> Settings:
-        return booth.update_settings(new)
+        old = booth.settings
+        saved = booth.update_settings(new)
+        if details := settings_changes(old.model_dump(), saved.model_dump()):
+            audit.record("Settings changed", details)
+        return saved
+
+    @app.post("/staff-pin/check")
+    def check_pin(guess: PinGuess) -> dict:
+        return staff_pin.check(guess.pin)
+
+    @app.put("/staff-pin", status_code=204)
+    def change_pin(new: NewPin) -> Response:
+        staff_pin.change(new.pin)
+        audit.record("Staff PIN changed")
+        return Response(status_code=204)
+
+    @app.get("/audit")
+    def audit_entries() -> list[dict]:
+        return audit.newest()
+
+    @app.post("/audit/sign-ins", status_code=204)
+    def record_sign_in(sign_in: SignIn) -> Response:
+        audit.record(SIGN_INS[sign_in.result])
+        return Response(status_code=204)
 
     @app.get("/photos")
     def photos(limit: Annotated[int | None, Query(ge=1)] = None, event: UUID | None = None) -> list[Photo]:
@@ -162,10 +208,12 @@ def create_app(booth: Booth) -> FastAPI:
 
     @app.put("/photos/event", status_code=204)
     def move_photos(request: MoveRequest) -> Response:
+        event = request.event_id and str(request.event_id)
         try:
-            booth.move_photos([str(id) for id in request.ids], request.event_id and str(request.event_id))
+            booth.move_photos([str(id) for id in request.ids], event)
         except KeyError:
             return problem(404, "not_found", "There is no such photo.")
+        audit.record("Photos moved", [f"photos: {len(request.ids)}", f"to: {event_title(event)}"])
         return Response(status_code=204)
 
     @app.put("/photos/cloud", status_code=204)
@@ -174,6 +222,8 @@ def create_app(booth: Booth) -> FastAPI:
             booth.choose_for_cloud([str(id) for id in request.ids], request.cloud)
         except KeyError:
             return problem(404, "not_found", "There is no such photo.")
+        action = "Photos uploaded by hand" if request.cloud == "upload" else "Photos removed from the cloud"
+        audit.record(action, [f"photos: {len(request.ids)}"])
         return Response(status_code=204)
 
     @app.exception_handler(SharingError)
@@ -186,19 +236,24 @@ def create_app(booth: Booth) -> FastAPI:
 
     @app.post("/events/{id}/share")
     def share_event(id: UUID, request: ShareRequest) -> dict:
-        return {"url": booth.sharing.share_event(str(id), request.days)}
+        url = booth.sharing.share_event(str(id), request.days)
+        audit.record("Event shared", [f"event: {event_title(str(id))}", f"days: {request.days}"])
+        return {"url": url}
 
     @app.delete("/events/{id}/share", status_code=204)
     def stop_sharing(id: UUID) -> Response:
         booth.sharing.stop_sharing(str(id))
+        audit.record("Event sharing turned off", [f"event: {event_title(str(id))}"])
         return Response(status_code=204)
 
     @app.post("/photos/{id}/share")
     def share_photo(id: UUID):
         try:
-            return {"url": booth.sharing.share_photo(str(id))}
+            url = booth.sharing.share_photo(str(id))
         except KeyError:
             return problem(404, "not_found", NOT_FOUND)
+        audit.record("QR code made for a photo", [f"photo: {id}"])
+        return {"url": url}
 
     @app.post("/photos/{id}/guest-link")
     def guest_link(id: UUID) -> dict:
@@ -220,26 +275,38 @@ def create_app(booth: Booth) -> FastAPI:
 
     @app.post("/events")
     def add_event(details: events.EventDetails) -> dict:
-        return one_event(events.add(booth.store.db, details))
+        event = one_event(events.add(booth.store.db, details))
+        audit.record("Event added", [f"event: {event['title']}", f"date: {event['date']}"])
+        return event
 
     @app.put("/events/{id}")
     def change_event(id: UUID, details: events.EventDetails) -> dict:
+        old = events.get(booth.store.db, str(id))
         booth.change_event(str(id), details)
-        return one_event(str(id))
+        event = one_event(str(id))
+        if found := changes(old, {name: event[name] for name in old}):
+            audit.record("Event changed", [f"event: {event['title']}", *found])
+        return event
 
     @app.put("/events/{id}/current")
     def use_event(id: UUID) -> dict:
         booth.use_event(str(id))
-        return one_event(str(id))
+        event = one_event(str(id))
+        audit.record("Event in use", [f"event: {event['title']}"])
+        return event
 
     @app.delete("/events/{id}/current")
     def stop_event(id: UUID) -> dict:
         booth.stop_event(str(id))
-        return one_event(str(id))
+        event = one_event(str(id))
+        audit.record("Event no longer in use", [f"event: {event['title']}"])
+        return event
 
     @app.delete("/events/{id}", status_code=204)
     def delete_event(id: UUID) -> Response:
+        title = event_title(str(id))
         booth.delete_event(str(id))
+        audit.record("Event deleted", [f"event: {title}"])
         return Response(status_code=204)
 
     @app.exception_handler(psycopg.OperationalError)

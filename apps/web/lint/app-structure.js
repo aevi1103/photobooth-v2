@@ -1,14 +1,24 @@
 import { ast, defineRule, registerDiagnostic } from "@biomejs/runtime/plugin";
 
-const TOP_FOLDERS = ["app", "components", "hooks", "lib", "features", "tests", "e2e", "lint"];
-const FEATURE_FOLDERS = ["components", "services", "types", "constants", "lib", "hooks"];
+const TOP_FOLDERS = [
+  "app",
+  "components",
+  "hooks",
+  "lib",
+  "stores",
+  "features",
+  "tests",
+  "e2e",
+  "lint",
+];
+const FEATURE_FOLDERS = ["components", "services", "types", "constants", "lib", "hooks", "stores"];
 const FEATURE_IMPORTS = {
   collage: ["theme"],
   booth: ["collage", "event", "filters", "theme"],
   gallery: ["event"],
   staff: ["booth", "collage", "event", "filters", "gallery", "theme"],
 };
-const SHARED_FOLDERS = ["components", "hooks", "lib"];
+const SHARED_FOLDERS = ["components", "hooks", "lib", "stores"];
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 const placeInApp = (filePath) =>
@@ -23,13 +33,14 @@ function wrongName(kind, file) {
   if (!KEBAB.test(name)) return "Use a kebab-case file name.";
   if (kind === "hooks" && !name.startsWith("use-")) return "A hook's file name starts with use-.";
   if (kind !== "hooks" && name.startsWith("use-")) return "Put hooks in a hooks/ folder.";
+  if (kind === "stores" && !name.endsWith("-store")) return "A store's file name ends with -store.";
   if (kind === "components" && !file.endsWith(".tsx")) return "Components are .tsx files.";
 }
 
 function wrongPlace([top, ...rest]) {
   if (!rest.length) return;
   if (!TOP_FOLDERS.includes(top)) {
-    return "Put code in features/<feature-name>/, or in components/, hooks/ or lib/ if features share it.";
+    return "Put code in features/<feature-name>/, or in components/, hooks/, lib/ or stores/ if features share it.";
   }
   if (top === "features") {
     const [feature, kind, file, ...deeper] = rest;

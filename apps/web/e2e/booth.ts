@@ -45,6 +45,11 @@ export async function showEvent(request: APIRequestContext, event: EventText) {
   return id as string;
 }
 
+export const PIN = "2468";
+
+const savePin = async (request: APIRequestContext, pin: string) =>
+  expect((await request.put(`${mine().camera}/staff-pin`, { data: { pin } })).status()).toBe(204);
+
 async function stopEvent(request: APIRequestContext) {
   const { event } = await settings(request);
   if (event.id) await request.delete(`${mine().camera}/events/${event.id}/current`);
@@ -76,6 +81,7 @@ export async function ready(request: APIRequestContext) {
   await expect.poll(async () => (await status(request)).connected, { timeout: 10_000 }).toBe(true);
   await resetSettings(request);
   await stopEvent(request);
+  await savePin(request, PIN);
 }
 
 export async function openBooth(page: Page) {
@@ -129,8 +135,9 @@ export async function expectFits(page: Page, minimum = 64) {
   expect(problems).toEqual([]);
 }
 
+/** Long enough for the countdowns of a collage. */
 export const reviewing = (page: Page) =>
-  expect(page.getByRole("heading", { name: "Pick a filter" })).toBeVisible({ timeout: 15_000 });
+  expect(page.getByRole("heading", { name: "Pick a filter" })).toBeVisible({ timeout: 30_000 });
 
 export async function enter(page: Page, pin: string) {
   for (const digit of pin) await button(page, digit).click();
@@ -139,7 +146,7 @@ export async function enter(page: Page, pin: string) {
 
 export async function signIn(page: Page) {
   await page.goto("/staff");
-  await enter(page, "2468");
+  await enter(page, PIN);
   await expect(page.getByRole("heading", { name: "Staff", exact: true })).toBeVisible();
 }
 

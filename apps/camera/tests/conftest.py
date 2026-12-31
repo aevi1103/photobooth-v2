@@ -26,7 +26,7 @@ def database():
 
 @pytest.fixture
 def db(database) -> Database:
-    database.run("TRUNCATE photos, images, settings, event_images, events")
+    database.run("TRUNCATE photos, images, settings, event_images, events, staff_pin, audit_log")
     return database
 
 

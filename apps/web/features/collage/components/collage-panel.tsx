@@ -24,10 +24,9 @@ type Props = {
   photoId: string | undefined;
   orientation: Orientation;
   onChange: (collage: Collage) => void;
-  onSignedOut: () => void;
 };
 
-export function CollagePanel({ collage, onChange, onSignedOut, ...sample }: Props) {
+export function CollagePanel({ collage, onChange, ...sample }: Props) {
   const mode = modeOf(collage);
   const notes = {
     photo: POLAROID_NOTE,
@@ -46,11 +45,7 @@ export function CollagePanel({ collage, onChange, onSignedOut, ...sample }: Prop
           onChange={(next) => change({ enabled: next !== "photo", framed: next === "frame" })}
         />
         {mode === "frame" ? (
-          <CollageFrame
-            frame={collage.frame}
-            onChange={(frame) => change({ frame })}
-            onSignedOut={onSignedOut}
-          />
+          <CollageFrame frame={collage.frame} onChange={(frame) => change({ frame })} />
         ) : (
           <CollageSettings
             collage={collage}
@@ -58,7 +53,6 @@ export function CollagePanel({ collage, onChange, onSignedOut, ...sample }: Prop
             font={sample.font}
             orientation={sample.orientation}
             onChange={change}
-            onSignedOut={onSignedOut}
           />
         )}
       </div>

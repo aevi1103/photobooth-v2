@@ -9,17 +9,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatDate } from "../lib/event-date";
+import { useEventStore } from "../stores/event-store";
 import type { ListedEvent } from "../types/event";
 
-type Props = {
-  events: ListedEvent[];
-  working: boolean;
-  onUse: (id: string) => void;
-  onStop: (id: string) => void;
-  onEdit: (event: ListedEvent) => void;
-};
-
-export function EventTable({ events, working, onUse, onStop, onEdit }: Props) {
+export function EventTable({ events }: { events: ListedEvent[] }) {
   if (!events.length) {
     return (
       <p className="grid h-48 place-items-center text-xl text-muted-foreground">No events yet</p>
@@ -41,14 +34,7 @@ export function EventTable({ events, working, onUse, onStop, onEdit }: Props) {
         </TableHeader>
         <TableBody>
           {events.map((event) => (
-            <EventRow
-              key={event.id}
-              event={event}
-              working={working}
-              onUse={() => onUse(event.id)}
-              onStop={() => onStop(event.id)}
-              onEdit={() => onEdit(event)}
-            />
+            <EventRow key={event.id} event={event} />
           ))}
         </TableBody>
       </Table>
@@ -56,15 +42,11 @@ export function EventTable({ events, working, onUse, onStop, onEdit }: Props) {
   );
 }
 
-type RowProps = {
-  event: ListedEvent;
-  working: boolean;
-  onUse: () => void;
-  onStop: () => void;
-  onEdit: () => void;
-};
-
-function EventRow({ event, working, onUse, onStop, onEdit }: RowProps) {
+function EventRow({ event }: { event: ListedEvent }) {
+  const working = useEventStore((state) => state.working);
+  const makeCurrent = useEventStore((state) => state.makeCurrent);
+  const stopCurrent = useEventStore((state) => state.stopCurrent);
+  const open = useEventStore((state) => state.open);
   return (
     <TableRow>
       <TableCell className="w-full max-w-0 truncate py-2 font-medium">{event.title}</TableCell>
@@ -79,13 +61,17 @@ function EventRow({ event, working, onUse, onStop, onEdit }: RowProps) {
                 variant="outline"
                 className="h-16 px-6 text-xl"
                 disabled={working}
-                onClick={onStop}
+                onClick={() => stopCurrent(event.id)}
               >
                 Stop using
               </Button>
             </>
           ) : (
-            <Button className="h-16 px-6 text-xl" disabled={working} onClick={onUse}>
+            <Button
+              className="h-16 px-6 text-xl"
+              disabled={working}
+              onClick={() => makeCurrent(event.id)}
+            >
               Use this event
             </Button>
           )}
@@ -93,7 +79,7 @@ function EventRow({ event, working, onUse, onStop, onEdit }: RowProps) {
             variant="outline"
             className="h-16 px-6 text-xl"
             aria-label={`Edit ${event.title}`}
-            onClick={onEdit}
+            onClick={() => open(event)}
           >
             Edit
           </Button>

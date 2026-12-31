@@ -7,10 +7,9 @@ type Props = {
   collage: Collage;
   onPhoto: boolean;
   onChange: (part: Partial<Collage>) => void;
-  onSignedOut: () => void;
 };
 
-export function CollageBackground({ collage, onPhoto, onChange, onSignedOut }: Props) {
+export function CollageBackground({ collage, onPhoto, onChange }: Props) {
   if (!onPhoto) {
     return (
       <ColorField
@@ -26,7 +25,6 @@ export function CollageBackground({ collage, onPhoto, onChange, onSignedOut }: P
         image={collage.background}
         large
         onChange={(background) => onChange({ background })}
-        onSignedOut={onSignedOut}
       />
       <p className="text-base text-muted-foreground">
         {collage.full

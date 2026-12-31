@@ -6,29 +6,27 @@ import { isCollage } from "@/features/collage/lib/collage";
 import { defaultFilter, findFilter, withBrightness } from "@/features/filters/lib/look";
 import { useResource } from "@/hooks/use-resource";
 import { isUpright } from "@/lib/orientation";
-import type { Event, State } from "../lib/booth-machine";
+import type { State } from "../lib/booth-machine";
 import { loadGuestPicture } from "../lib/guest-picture";
-import type { GuestSettings } from "../types/guest-settings";
+import { useBoothStore } from "../stores/booth-store";
 import { FilterCarousel } from "./filter-carousel";
 import { ReviewActions } from "./review-actions";
 import { SavePicture } from "./save-picture";
 
-type Props = {
-  state: Extract<State, { name: "review" | "saving" }>;
-  settings: GuestSettings;
-  dispatch: (event: Event) => void;
-};
+type Props = { screen: Extract<State, { name: "review" | "saving" }> };
 
-export function Review({ state, settings, dispatch }: Props) {
-  const { ids } = state;
-  const filter = state.filter ?? defaultFilter(settings);
+export function Review({ screen }: Props) {
+  const { ids } = screen;
+  const settings = useBoothStore((state) => state.settings);
+  const dispatch = useBoothStore((state) => state.dispatch);
+  const filter = screen.filter ?? defaultFilter(settings);
   const { status, value: picture } = useResource(
     () => loadGuestPicture(ids, settings),
     (loaded) => loaded.destroy(),
   );
   const look = withBrightness(findFilter(filter, settings.filters), settings.brightness);
   const onPrint = isCollage(ids, settings.collage);
-  const saving = state.name === "saving";
+  const saving = screen.name === "saving";
 
   return (
     <div className="absolute inset-0 grid grid-rows-[auto_minmax(0,1fr)_auto] gap-4 bg-background p-6">
@@ -40,7 +38,6 @@ export function Review({ state, settings, dispatch }: Props) {
         {picture && (
           <FilterCarousel
             picture={picture.preview}
-            settings={settings}
             filter={filter}
             upright={onPrint || isUpright(settings.orientation)}
             disabled={saving}
@@ -71,7 +68,7 @@ export function Review({ state, settings, dispatch }: Props) {
       )}
       <div className="relative mx-auto w-full max-w-2xl">
         <ReviewActions
-          canRetake={state.name === "review" && !state.retakeUsed}
+          canRetake={screen.name === "review" && !screen.retakeUsed}
           saving={saving}
           onRetake={() => dispatch({ type: "RETAKE", id: crypto.randomUUID() })}
           onDone={() => dispatch({ type: "DONE" })}

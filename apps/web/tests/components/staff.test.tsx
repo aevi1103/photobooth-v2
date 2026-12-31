@@ -2,6 +2,9 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { PinPad } from "@/features/staff/components/pin-pad";
+import { useSessionStore } from "@/stores/session-store";
+
+const access = () => useSessionStore.getState().access;
 
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 async function enter(pin: string) {
@@ -11,15 +14,13 @@ async function enter(pin: string) {
 
 function openPad(answer: () => Promise<Response>) {
   vi.stubGlobal("fetch", vi.fn(answer));
-  const onSignedIn = vi.fn();
-  render(<PinPad onSignedIn={onSignedIn} onLeave={() => {}} />);
-  return onSignedIn;
+  render(<PinPad onLeave={() => {}} />);
 }
 
 test("the right PIN opens the staff screen", async () => {
-  const onSignedIn = openPad(async () => new Response(null, { status: 204 }));
+  openPad(async () => new Response(null, { status: 204 }));
   await enter("2468");
-  expect(onSignedIn).toHaveBeenCalledOnce();
+  expect(access()).toBe("signed-in");
   expect(fetch).toHaveBeenCalledWith("/api/staff/login", {
     method: "POST",
     body: JSON.stringify({ pin: "2468" }),
@@ -27,11 +28,11 @@ test("the right PIN opens the staff screen", async () => {
 });
 
 test("a wrong PIN is explained and cleared", async () => {
-  const onSignedIn = openPad(async () => Response.json({ retryAfter: 0 }, { status: 401 }));
+  openPad(async () => Response.json({ retryAfter: 0 }, { status: 401 }));
   await enter("1111");
   expect(screen.getByRole("alert")).toHaveTextContent("Wrong PIN");
   expect(screen.getByLabelText("0 digits entered")).toBeInTheDocument();
-  expect(onSignedIn).not.toHaveBeenCalled();
+  expect(access()).toBe("unknown");
 });
 
 test("a locked pad counts down and then works again", async () => {
@@ -56,11 +57,11 @@ test("says so when the booth does not answer", async () => {
 });
 
 test("the PIN can be typed on a keyboard or number pad", async () => {
-  const onSignedIn = openPad(async () => new Response(null, { status: 204 }));
+  openPad(async () => new Response(null, { status: 204 }));
   press("2");
   screen.getByRole("button", { name: "2" }).focus();
   await userEvent.keyboard("469{Backspace}8{Enter}");
-  expect(onSignedIn).toHaveBeenCalledOnce();
+  expect(access()).toBe("signed-in");
   expect(fetch).toHaveBeenCalledWith("/api/staff/login", {
     method: "POST",
     body: JSON.stringify({ pin: "2468" }),
@@ -78,7 +79,7 @@ test("keys do nothing while the pad is locked", async () => {
 test("Enter on Back to booth leaves instead of sending the PIN", async () => {
   vi.stubGlobal("fetch", vi.fn());
   const onLeave = vi.fn();
-  render(<PinPad onSignedIn={() => {}} onLeave={onLeave} />);
+  render(<PinPad onLeave={onLeave} />);
   await userEvent.keyboard("12");
   screen.getByRole("button", { name: "Back to booth" }).focus();
   await userEvent.keyboard("{Enter}");

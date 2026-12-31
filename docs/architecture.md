@@ -69,6 +69,8 @@ One Python process owns the camera, the photo files and the booth database. The 
 | `live.py` | Live picture, taken only while someone watches |
 | `store.py` | Originals on disk, photo records, compressed copies |
 | `db.py`, `settings.py`, `events.py`, `event_image.py` | Schema, connection, and staff-managed data |
+| `staff_pin.py` | Saves and checks the staff PIN; its hash never leaves the service |
+| `audit.py` | Records sign-ins and staff changes |
 | `sharing.py`, `cloud.py` | Keeps the online copy equal to what staff share |
 
 Four background threads run beside the request handlers:
@@ -89,6 +91,7 @@ The browser talks only to Next.js, whose `/api` routes check each request and st
 - **Guest flow:** a pure reducer in `features/booth/lib/booth-machine.ts` holds the screen state. Events that do not fit the current screen change nothing, so a double tap is harmless.
 - **Filters and collages:** rendered in the browser with a WebGL shader and canvas, then uploaded as a JPEG. The server never applies a filter.
 - **Staff screens:** `/staff` and `/gallery`, behind a PIN.
+- **State:** Zustand. `stores/session-store.ts` is global and knows whether staff are signed in. Every other store belongs to a feature, in `features/<name>/stores/`, and is made by a `StoreProvider` when its screen opens. Leaving a screen therefore drops unsaved changes, and requests on the server never share a store. State that only one component uses stays in `useState`.
 - **Code layout:** one folder per feature under `features/`. Custom Biome rules in `lint/` enforce the structure.
 
 ### Customer gallery (`apps/gallery`)
@@ -206,6 +209,8 @@ The original on disk is the source of truth for a photo. The booth database hold
 | `images` | `photo_id`, `jpeg` | Compressed copy, up to 3600 px on the long side, with the guest's filter |
 | `events` | `id`, `title`, `date`, `details`, `image` | Events that staff prepare |
 | `settings` | `value` (JSON, one row) | Exposure, orientation, countdown, collage, filters, current event, theme |
+| `staff_pin` | `hash` (one row) | Salted scrypt hash of the PIN that staff chose; empty until then |
+| `audit_log` | `at`, `action`, `details` | Sign-ins and staff changes. Kept for good; the app has no way to change or delete entries |
 | `event_images` | `id`, `webp` | Start screen, collage background and frame pictures |
 
 Photo values that drive behavior:
@@ -232,7 +237,7 @@ There is no migration tool. Both schemas are repeatable SQL: the booth runs its 
 | Boundary | Protection |
 | --- | --- |
 | Browser to booth web app | Published on `127.0.0.1` only; checks the `Host` header, and `Origin` on every request that is not a GET |
-| Staff routes | PIN of 4 or more digits; 5 wrong tries lock it for 60 s; signed, HTTP-only cookie for 10 minutes |
+| Staff routes | PIN of 4 to 12 digits; the one from `.env` only allows choosing a new one; 5 wrong tries lock it for 60 s; signed, HTTP-only cookie that ends 10 minutes after the last request |
 | Web app to camera service | Not published by Docker; refuses any request with an `Origin` header and unknown hosts |
 | Booth to gallery | `BOOTH_KEY` bearer token, compared in constant time; never sent to the file store |
 | Customer to gallery | 32-byte random link; only its SHA-256 hash is stored; an event link stays with the first browser that opens it; a guest's link ends 24 hours after it is opened |
@@ -271,7 +276,7 @@ The booth runs in Docker Compose, except the camera service on a Mac: Docker Des
 
 | Variable | Used by | Purpose |
 | --- | --- | --- |
-| `STAFF_PIN` | Web | Staff access; the web app does not start without a valid one |
+| `STAFF_PIN` | Web | First staff PIN, until staff choose their own; the web app does not start without a valid one |
 | `CAMERA_URL` | Web | Address of the camera service |
 | `BOOTH_CAMERA` | Camera | `fake` or `gphoto` |
 | `BOOTH_DATA`, `DATABASE_URL`, `POSTGRES_PASSWORD` | Camera | Photo folder and booth database |

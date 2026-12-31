@@ -1,8 +1,13 @@
 import { Button } from "@/components/ui/button";
-import type { Settings } from "../hooks/use-settings";
+import { useDashboardStore } from "../stores/dashboard-store";
+import { isNameless, useSettingsStore } from "../stores/settings-store";
 
-export function SaveActions({ settings, onSaved }: { settings: Settings; onSaved: () => void }) {
-  const { saving, nameless, undo, save } = settings;
+export function SaveActions() {
+  const saving = useSettingsStore((state) => state.saving);
+  const nameless = useSettingsStore(isNameless);
+  const undo = useSettingsStore((state) => state.undo);
+  const save = useSettingsStore((state) => state.save);
+  const refresh = useDashboardStore((state) => state.refresh);
   return (
     <>
       <Button
@@ -18,7 +23,7 @@ export function SaveActions({ settings, onSaved }: { settings: Settings; onSaved
         size="touch"
         className="h-16 px-5 text-xl 2xl:px-10"
         disabled={saving || nameless}
-        onClick={() => save().then(onSaved)}
+        onClick={() => save().then(refresh)}
       >
         {saving ? "Saving…" : "Save"}
       </Button>

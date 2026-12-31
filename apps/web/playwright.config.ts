@@ -28,7 +28,7 @@ export default defineConfig({
       {
         command: `pnpm exec next start -p ${new URL(web).port}`,
         url: web,
-        env: { CAMERA_URL: camera, STAFF_PIN: "2468" },
+        env: { CAMERA_URL: camera, STAFF_PIN: "1357" },
       },
     ],
   ),

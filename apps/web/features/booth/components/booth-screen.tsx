@@ -2,8 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { shotCount } from "@/features/collage/lib/collage";
-import type { Event, State } from "../lib/booth-machine";
-import type { GuestSettings } from "../types/guest-settings";
+import { useBoothStore } from "../stores/booth-store";
 import { Capturing } from "./capturing";
 import { Countdown } from "./countdown";
 import { DoneScreen } from "./done-screen";
@@ -11,46 +10,42 @@ import { MessageScreen } from "./message-screen";
 import { Review } from "./review";
 import { StartScreen } from "./start-screen";
 
-type Props = {
-  state: State;
-  settings: GuestSettings;
-  onStartShown: () => void;
-  dispatch: (event: Event) => void;
-};
-
-export function BoothScreen({ state, settings, onStartShown, dispatch }: Props) {
-  const { collage, countdown, event } = settings;
+export function BoothScreen() {
+  const screen = useBoothStore((state) => state.screen);
+  const { collage, countdown, event } = useBoothStore((state) => state.settings);
+  const refreshSettings = useBoothStore((state) => state.refreshSettings);
+  const dispatch = useBoothStore((state) => state.dispatch);
   const newId = () => crypto.randomUUID();
 
-  switch (state.name) {
+  switch (screen.name) {
     case "start":
       return (
         <StartScreen
           event={event}
-          onShown={onStartShown}
+          onShown={refreshSettings}
           onStart={() => dispatch({ type: "START", id: newId(), shots: shotCount(collage) })}
         />
       );
     case "countdown":
       return (
         <Countdown
-          key={state.id}
+          key={screen.id}
           from={countdown}
-          label={state.shots > 1 ? `Photo ${state.taken.length + 1} of ${state.shots}` : undefined}
+          label={
+            screen.shots > 1 ? `Photo ${screen.taken.length + 1} of ${screen.shots}` : undefined
+          }
           onDone={() => dispatch({ type: "COUNTDOWN_DONE" })}
         />
       );
     case "capturing":
-      return <Capturing key={state.id} id={state.id} dispatch={dispatch} />;
+      return <Capturing key={screen.id} id={screen.id} />;
     case "review":
     case "saving":
-      return (
-        <Review key={state.ids.join()} state={state} settings={settings} dispatch={dispatch} />
-      );
+      return <Review key={screen.ids.join()} screen={screen} />;
     case "done":
       return (
         <DoneScreen
-          id={state.id}
+          id={screen.id}
           image={event.image}
           onDone={() => dispatch({ type: "DONE_TIMEOUT" })}
         />

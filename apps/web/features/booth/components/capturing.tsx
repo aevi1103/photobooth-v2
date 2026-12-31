@@ -3,10 +3,11 @@
 import { useRef } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { useMountEffect } from "@/hooks/use-mount-effect";
-import type { Event } from "../lib/booth-machine";
 import { capturePhoto } from "../services/booth-api";
+import { useBoothStore } from "../stores/booth-store";
 
-export function Capturing({ id, dispatch }: { id: string; dispatch: (event: Event) => void }) {
+export function Capturing({ id }: { id: string }) {
+  const dispatch = useBoothStore((state) => state.dispatch);
   const onlyRequest = useRef<Promise<boolean>>(null);
   useMountEffect(() => {
     onlyRequest.current ??= capturePhoto(id);

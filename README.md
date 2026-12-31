@@ -51,10 +51,19 @@ The Pi is the booth computer for events. Follow [docs/pi-setup.md](docs/pi-setup
 
 ## Staff screen
 
-Hold the top right corner of the start screen for 3 seconds, or press Ctrl/Cmd + Shift + L on any booth screen, then enter `STAFF_PIN` by touch or with the number keys. **Test shot** and **Reconnect camera** are always at the top.
+Hold the top right corner of the start screen for 3 seconds, or press Ctrl/Cmd + Shift + L on any booth screen, then enter the staff PIN by touch or with the number keys. **Test shot** and **Reconnect camera** are always at the top.
 
 The menu on the left has four groups: **Booth**, **Camera**, **Guests** and **Event**. Touch a group to see its pages. A warning sign on **Booth** means that **Status** shows a problem, such as a disconnected camera. **Compact**, at the bottom of the menu, makes the staff screen denser; its buttons are then smaller to touch. The booth computer remembers it.
 
+The first time, enter `STAFF_PIN` from `.env`. The booth then asks for a new PIN of 4 to 12 digits, and does not open the staff screen or the gallery without it. The new PIN is kept in the database as a salted hash, and `STAFF_PIN` no longer works. If the PIN is forgotten, run this and start again with `STAFF_PIN`:
+
+```bash
+docker compose exec db psql -U booth -c 'DELETE FROM staff_pin'
+docker compose restart camera    # on a Mac with the X-T3: restart pnpm camera:mac
+```
+
+- **Booth > Audit log**: every sign-in, wrong PIN and change that staff made, newest first, with the old and new values: settings, filters, events, the PIN, and photos moved, uploaded or shared. It stays in the database and shows the last 200 entries. Everybody uses the same PIN, so it tells what happened and when, not who did it. Test shots are not in it
+- **Booth > Staff PIN**: change the PIN. It needs the current one
 - **Booth > Status**: the live picture, camera, battery, storage, warnings and the last error
 - **Camera > Exposure**: aperture, ISO, shutter (up to 1/250, the fastest that works with flash) and brightness. Brightness is added by the app to what guests see and save, never to the original.
 - **Camera > Orientation**: landscape or portrait photos. It applies to new photos after **Save**; older ones stay as they are, and the originals in `data/photos/` are never cropped or turned
@@ -86,7 +95,7 @@ The menu on the left has four groups: **Booth**, **Camera**, **Guests** and **Ev
 
 **Gallery**, at the top of the staff screen or at `/gallery`, shows every photo by event. See [Gallery and sharing](#gallery-and-sharing).
 
-The staff screen closes after a minute without a touch or a key, and unsaved changes are dropped. Changes reach guests after **Save**. They are kept in the database.
+The staff screen closes after a minute without a touch or a key, and unsaved changes are dropped. While you work, you stay signed in. Changes reach guests after **Save**. They are kept in the database.
 
 ## Gallery and sharing
 
@@ -162,6 +171,6 @@ pnpm smoke    # the Docker setup; needs port 3000 free
 
 The customer gallery runs on port 3001 in development and needs its own `.env`, see `apps/gallery/.env.example`.
 
-The web app keeps each feature in `apps/web/features/<feature-name>/` and shared code in `components/`, `hooks/` and `lib/`. The rules are in [the feature-structure skill](.claude/skills/feature-structure/SKILL.md), and `pnpm lint` checks them. `apps/gallery` follows the same rules.
+The web app keeps each feature in `apps/web/features/<feature-name>/` and shared code in `components/`, `hooks/`, `lib/` and `stores/`. State that several components use is in Zustand stores. The rules are in [the feature-structure skill](.claude/skills/feature-structure/SKILL.md), and `pnpm lint` checks them. `apps/gallery` follows the same rules.
 
 The browser tests need Chromium once: `pnpm --filter web exec playwright install chromium`.

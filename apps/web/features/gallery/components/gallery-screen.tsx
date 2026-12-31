@@ -1,16 +1,16 @@
 "use client";
 
 import { ErrorAlert } from "@/components/error-alert";
-import { useGallery } from "../hooks/use-gallery";
+import { useMountEffect } from "@/hooks/use-mount-effect";
 import { currentEvent } from "../lib/event-choice";
+import { useGalleryStore } from "../stores/gallery-store";
 import { GalleryContent } from "./gallery-content";
 import { GalleryHeader } from "./gallery-header";
 
-type Props = { onSignedOut: () => void; onLeave: () => void };
-
-export function GalleryScreen({ onSignedOut, onLeave }: Props) {
-  const gallery = useGallery(onSignedOut);
-  const { data, unreachable } = gallery;
+export function GalleryScreen({ onLeave }: { onLeave: () => void }) {
+  const data = useGalleryStore((state) => state.data);
+  const unreachable = useGalleryStore((state) => state.unreachable);
+  useMountEffect(useGalleryStore((state) => state.watch));
   return (
     <main className="flex h-dvh flex-col gap-4 overflow-hidden p-6 select-none">
       <GalleryHeader
@@ -20,7 +20,7 @@ export function GalleryScreen({ onSignedOut, onLeave }: Props) {
       />
       {unreachable && <ErrorAlert>{unreachable}</ErrorAlert>}
       {data?.sharing.error && <ErrorAlert>{data.sharing.error}</ErrorAlert>}
-      {data && <GalleryContent gallery={gallery} data={data} onSignedOut={onSignedOut} />}
+      {data && <GalleryContent data={data} />}
     </main>
   );
 }

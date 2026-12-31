@@ -1,56 +1,59 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { signIn } from "../services/staff-api";
-import { LockNotice } from "./lock-notice";
-import { PinKeys } from "./pin-keys";
+import { useMountEffect } from "@/hooks/use-mount-effect";
+import { markSignedIn } from "@/stores/session-store";
+import { type PinRefused, signIn } from "../services/staff-api";
+import { ChangePin } from "./change-pin";
+import { PinEntry } from "./pin-entry";
 
-const MAX_DIGITS = 12;
-
-type Props = { onSignedIn: () => void; onLeave: () => void };
-
-export function PinPad({ onSignedIn, onLeave }: Props) {
-  const [pin, setPin] = useState("");
-  const [error, setError] = useState("");
+export function PinPad({ onLeave }: { onLeave: () => void }) {
+  const shown = useRef(false);
+  const [defaultPin, setDefaultPin] = useState<string | null>(null);
+  const [refused, setRefused] = useState<PinRefused | null>(null);
   const [checking, setChecking] = useState(false);
-  const [lockedSeconds, setLockedSeconds] = useState(0);
+  useMountEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  });
 
-  async function submit() {
+  const signInIfStillHere = () => {
+    if (shown.current) markSignedIn();
+  };
+
+  async function enter(pin: string) {
     setChecking(true);
-    setError("");
+    setRefused(null);
     const result = await signIn(pin);
-    if (result.ok) return onSignedIn();
-    setLockedSeconds(result.lockedSeconds);
-    setError(result.lockedSeconds ? "" : result.error);
-    setPin("");
     setChecking(false);
+    if (!result.ok) setRefused(result);
+    else if (result.mustChange) setDefaultPin(pin);
+    else signInIfStillHere();
   }
 
   return (
-    <main className="flex h-dvh flex-col items-center justify-center gap-5 select-none">
-      <h1 className="font-heading text-4xl font-bold">Staff PIN</h1>
-      <p
-        role="img"
-        aria-label={`${pin.length} digits entered`}
-        className="h-10 text-4xl tracking-[0.4em]"
-      >
-        {"•".repeat(pin.length)}
-      </p>
-      <p role="alert" className="h-8 text-xl text-destructive">
-        {lockedSeconds ? (
-          <LockNotice seconds={lockedSeconds} onDone={() => setLockedSeconds(0)} />
-        ) : (
-          error
-        )}
-      </p>
-      <PinKeys
-        disabled={checking || lockedSeconds > 0}
-        canEnter={pin.length > 0}
-        onDigit={(digit) => setPin((current) => (current + digit).slice(0, MAX_DIGITS))}
-        onDelete={() => setPin((current) => current.slice(0, -1))}
-        onEnter={submit}
-      />
+    <main className="flex h-dvh flex-col items-center justify-center gap-4 select-none">
+      <h1 className="font-heading text-4xl font-bold">
+        {defaultPin ? "Choose a new staff PIN" : "Staff PIN"}
+      </h1>
+      {defaultPin ? (
+        <>
+          <p className="text-lg text-muted-foreground">
+            The booth still uses the PIN from its setup. Change it to open the staff screen.
+          </p>
+          <ChangePin current={defaultPin} onChanged={signInIfStillHere} />
+        </>
+      ) : (
+        <PinEntry
+          checking={checking}
+          refused={refused}
+          onUnlocked={() => setRefused(null)}
+          onEnter={enter}
+        />
+      )}
       <Button variant="outline" size="touch" onClick={onLeave}>
         Back to booth
       </Button>

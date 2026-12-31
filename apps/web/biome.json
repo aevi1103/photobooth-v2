@@ -63,6 +63,7 @@
         "components/**",
         "hooks/**",
         "lib/**",
+        "stores/**",
         "!components/ui/**",
         "!hooks/use-mount-effect.ts"
       ]

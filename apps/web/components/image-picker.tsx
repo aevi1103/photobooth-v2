@@ -5,13 +5,13 @@ import { useRef, useState } from "react";
 import { ErrorAlert } from "@/components/error-alert";
 import { Button } from "@/components/ui/button";
 import { type UploadResult, uploadImage } from "@/lib/upload-image";
+import { markSignedOut } from "@/stores/session-store";
 
 type Props = {
   image: string | null;
   large?: boolean;
   upload?: (file: File) => Promise<UploadResult>;
   onChange: (image: string | null, boxes?: number) => void;
-  onSignedOut: () => void;
 };
 
 export function ImagePicker({
@@ -19,7 +19,6 @@ export function ImagePicker({
   large,
   upload = (file) => uploadImage(file, large),
   onChange,
-  onSignedOut,
 }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -30,7 +29,7 @@ export function ImagePicker({
     setError("");
     const result = await upload(file);
     setUploading(false);
-    if (result === "signed-out") return onSignedOut();
+    if (result === "signed-out") return markSignedOut();
     if ("error" in result) return setError(result.error);
     onChange(result.id, result.boxes);
   }

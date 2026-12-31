@@ -13,6 +13,7 @@ import {
   newestPhoto,
   openBooth,
   openPage,
+  PIN,
   photos,
   pick,
   pickedFilter,
@@ -136,6 +137,25 @@ test("wrong PINs are refused, then the pad locks", async ({ page }) => {
   await expect(button(page, "1")).toBeDisabled();
 });
 
+test("staff change the PIN, and only the new one works", async ({ page }) => {
+  await signIn(page);
+  await openPage(page, "Staff PIN");
+  await expect(page.getByText("Enter the current PIN")).toBeVisible();
+  await expectFits(page);
+  await enter(page, PIN);
+  await enter(page, "9753");
+  await enter(page, "9753");
+  await expect(page.getByText("The staff PIN is changed.")).toBeVisible();
+
+  await page.goto("/staff");
+  for (const old of ["1357", PIN]) {
+    await enter(page, old);
+    await expect(page.getByText("Wrong PIN")).toBeVisible();
+  }
+  await enter(page, "9753");
+  await expect(button(page, "Test shot")).toBeVisible();
+});
+
 test("shows the booth's state and takes a test shot", async ({ page, request }) => {
   await signIn(page);
   await openPage(page, "Status");
@@ -239,6 +259,26 @@ test("the Logs tab tells what the camera service did", async ({ page, request })
   await openPage(page, "Status");
   const service = page.getByText("Camera service", { exact: true }).locator("+ dd");
   await expect(service).toHaveText("Not answering", { timeout: 10_000 });
+});
+
+test("the audit log keeps sign-ins and what staff changed", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/staff");
+  await enter(page, "1111");
+  await expect(page.getByText("Wrong PIN")).toBeVisible();
+  await signIn(page);
+  await openPage(page, "Countdown");
+  await button(page, "Countdown: longer").click();
+  await button(page, "Save").click();
+  await expect(button(page, "Undo")).toHaveCount(0);
+  await openPage(page, "Audit log");
+  const entry = page.getByRole("log").getByRole("listitem");
+  await expect(entry.nth(0)).toContainText("Settings changed");
+  await expect(entry.nth(0)).toContainText("countdown: 3 → 4");
+  await expect(entry.nth(1)).toContainText("Signed in");
+  await expect(entry.nth(2)).toContainText("Wrong PIN");
+  await expectFits(page);
+  await page.screenshot({ path: "test-results/screens/audit.png" });
 });
 
 test("returns to the booth after a minute without a touch", async ({ page }) => {
@@ -1072,6 +1112,9 @@ for (const [width, height] of [
     await page.waitForTimeout(800);
     await expectFits(page);
     await page.screenshot({ path: `test-results/screens/staff-${width}.png` });
+    await openPage(page, "Staff PIN");
+    await expectFits(page);
+    await page.screenshot({ path: `test-results/screens/staff-pin-${width}.png` });
     await openPage(page, "Exposure");
     await button(page, "Brightness: brighter").click();
     await page.waitForTimeout(1_000);

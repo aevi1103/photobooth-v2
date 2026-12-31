@@ -1,28 +1,29 @@
 import { CollagePanel } from "@/features/collage/components/collage-panel";
 import { EventPanel } from "@/features/event/components/event-panel";
-import { FiltersPanel } from "@/features/filters/components/filters-panel";
 import { ThemePanel } from "@/features/theme/components/theme-panel";
 import type { StaffPageName } from "../constants/pages";
-import type { Settings } from "../hooks/use-settings";
+import { useDashboardStore } from "../stores/dashboard-store";
+import { useSettingsStore } from "../stores/settings-store";
 import type { BoothSettings, Choices } from "../types/staff";
 import { CameraPanel } from "./camera-panel";
 import { CountdownPanel } from "./countdown-panel";
+import { FilterSettings } from "./filter-settings";
 import { OrientationPanel } from "./orientation-panel";
 
-export type SettingsPageName = Exclude<StaffPageName, "Photos" | "Status" | "Logs">;
+export type SettingsPageName = Exclude<
+  StaffPageName,
+  "Photos" | "Status" | "Logs" | "Audit log" | "Staff PIN"
+>;
 
-type Props = {
-  page: SettingsPageName;
-  draft: BoothSettings;
-  choices: Choices;
-  settings: Settings;
-  photoId: string | undefined;
-  onSignedOut: () => void;
-};
+type Props = { page: SettingsPageName; draft: BoothSettings; choices: Choices };
 
-export function SettingsPage({ page, draft, choices, settings, photoId, onSignedOut }: Props) {
+export function SettingsPage({ page, draft, choices }: Props) {
   const { event, theme, collage, countdown, orientation } = draft;
-  const { edit, showEvent, save, saving, error } = settings;
+  const edit = useSettingsStore((state) => state.edit);
+  const showEvent = useSettingsStore((state) => state.showEvent);
+  const photoId = useDashboardStore(
+    ({ photos }) => photos.find((photo) => photo.kind !== "collage")?.id,
+  );
   switch (page) {
     case "Exposure":
       return <CameraPanel settings={draft} choices={choices} photoId={photoId} onChange={edit} />;
@@ -42,7 +43,6 @@ export function SettingsPage({ page, draft, choices, settings, photoId, onSigned
           photoId={photoId}
           orientation={orientation}
           onChange={(next) => edit({ collage: next })}
-          onSignedOut={onSignedOut}
         />
       );
     case "Countdown":
@@ -50,18 +50,9 @@ export function SettingsPage({ page, draft, choices, settings, photoId, onSigned
         <CountdownPanel countdown={countdown} onChange={(next) => edit({ countdown: next })} />
       );
     case "Filters":
-      return (
-        <FiltersPanel
-          look={draft}
-          photoId={photoId}
-          saving={saving}
-          error={error}
-          onChange={edit}
-          onSave={save}
-        />
-      );
+      return <FilterSettings look={draft} photoId={photoId} />;
     case "Events":
-      return <EventPanel onCurrent={showEvent} onSignedOut={onSignedOut} />;
+      return <EventPanel onCurrent={showEvent} />;
     case "Theme":
       return (
         <ThemePanel

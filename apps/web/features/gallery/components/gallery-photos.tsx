@@ -2,22 +2,18 @@ import { ContextMenuItem } from "@photobooth/photos/context-menu";
 import { PhotoGallery } from "@photobooth/photos/photo-gallery";
 import { QrCode } from "lucide-react";
 import { usePhotoCode } from "../hooks/use-photo-code";
-import type { Selection } from "../hooks/use-selection";
+import { useShownPhotos } from "../hooks/use-shown-photos";
 import { galleryPhoto } from "../lib/gallery-photo";
-import type { Photo } from "../types/photo";
+import { useGalleryStore } from "../stores/gallery-store";
 import type { Sharing } from "../types/sharing";
 import { PhotoCodeDialog } from "./photo-code-dialog";
 import { PhotoOverlay } from "./photo-overlay";
 
-type Props = {
-  photos: Photo[];
-  sharing: Sharing;
-  selection: Selection;
-  onSignedOut: () => void;
-};
-
-export function GalleryPhotos({ photos, sharing, selection, onSignedOut }: Props) {
-  const { code, show, close } = usePhotoCode(onSignedOut);
+export function GalleryPhotos({ sharing }: { sharing: Sharing }) {
+  const { photos } = useShownPhotos();
+  const selectedIds = useGalleryStore((state) => state.selectedIds);
+  const toggle = useGalleryStore((state) => state.toggle);
+  const { code, show, close } = usePhotoCode();
   const shown = photos.map(galleryPhoto);
   const labels = new Map(shown.map((photo) => [photo.id, photo.label]));
 
@@ -31,9 +27,9 @@ export function GalleryPhotos({ photos, sharing, selection, onSignedOut }: Props
         overlay={(id) => (
           <PhotoOverlay
             label={labels.get(id) ?? ""}
-            selected={selection.has(id)}
+            selected={selectedIds.has(id)}
             state={sharing.photos[id]}
-            onToggle={() => selection.toggle(id)}
+            onToggle={() => toggle(id)}
           />
         )}
         extraItems={({ id }) =>

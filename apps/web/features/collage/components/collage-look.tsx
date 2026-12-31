@@ -17,11 +17,10 @@ type Props = {
   font: Font;
   orientation: Orientation;
   onChange: (part: Partial<Collage>) => void;
-  onSignedOut: () => void;
 };
 
 export function CollageLook(props: Props) {
-  const { collage, title, font, orientation, onChange, onSignedOut } = props;
+  const { collage, title, font, orientation, onChange } = props;
   const [choosingPhoto, setChoosingPhoto] = useState(false);
   const onPhoto = choosingPhoto || collage.background !== null;
   return (
@@ -53,12 +52,7 @@ export function CollageLook(props: Props) {
       </div>
       <CollageSpacing collage={collage} onChange={onChange} />
       <CollageText collage={collage} title={title} font={font} onChange={onChange} />
-      <CollageBackground
-        collage={collage}
-        onPhoto={onPhoto}
-        onChange={onChange}
-        onSignedOut={onSignedOut}
-      />
+      <CollageBackground collage={collage} onPhoto={onPhoto} onChange={onChange} />
     </>
   );
 }

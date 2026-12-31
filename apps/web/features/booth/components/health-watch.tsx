@@ -1,16 +1,12 @@
 "use client";
 
 import { useMountEffect } from "@/hooks/use-mount-effect";
-import type { Event } from "../lib/booth-machine";
 import { watchHealth } from "../services/health";
+import { useBoothStore } from "../stores/booth-store";
 
-type Props = {
-  atHost: boolean;
-  onSimulated: (simulated: boolean) => void;
-  dispatch: (event: Event) => void;
-};
-
-export function HealthWatch({ atHost, onSimulated, dispatch }: Props) {
+export function HealthWatch({ atHost }: { atHost: boolean }) {
+  const onSimulated = useBoothStore((state) => state.showSimulated);
+  const dispatch = useBoothStore((state) => state.dispatch);
   useMountEffect(() => watchHealth(atHost, { onSimulated, dispatch }));
   return null;
 }

@@ -23,7 +23,7 @@ export const noUseEffect = defineRule({
 export const noComments = defineRule({
   query: ast("JS_MODULE"),
   run(root, { filePath }) {
-    if (!/\/(components|hooks)\//.test(filePath)) return;
+    if (!/\/(components|hooks|stores)\//.test(filePath)) return;
     const visit = (element) => {
       if (element.childrenWithTokens) {
         for (const child of element.childrenWithTokens()) visit(child);
@@ -42,7 +42,8 @@ export const noComments = defineRule({
   },
 });
 
-const BROWSER_CODE = /\buse[A-Z]\w*\s*\(|\bon[A-Z]\w*=\{|\bref=\{|\b(window|document|navigator)\./;
+const BROWSER_CODE =
+  /\buse[A-Z]\w*\s*\(|\bon[A-Z]\w*=\{|\bref=\{|<StoreProvider\b|\b(window|document|navigator)\./;
 
 export const useClientOnlyInBrowser = defineRule({
   query: ast("JS_DIRECTIVE"),

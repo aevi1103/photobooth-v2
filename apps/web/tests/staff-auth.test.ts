@@ -1,17 +1,30 @@
-import { beforeEach, expect, test } from "vitest";
-import { checkPin, isStaff, resetAttempts } from "@/features/staff/lib/staff-auth";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { checkPin, isStaff, resetAttempts, withSession } from "@/features/staff/lib/staff-auth";
 import { isValidPinSetting } from "@/lib/settings";
 
 const NOW = 1_800_000_000_000;
 const withCookie = (cookie: string) => new Request("http://localhost/", { headers: { cookie } });
 
-beforeEach(resetAttempts);
+type Saved = { set: boolean; ok?: boolean };
+const camera = vi.fn<typeof fetch>();
+const answer = (saved: Saved) => camera.mockImplementation(async () => Response.json(saved));
+const savedPin = (pin: string) =>
+  camera.mockImplementation(async (_url, init) =>
+    Response.json({ set: true, ok: JSON.parse(String(init?.body)).pin === pin }),
+  );
 
-function login(now = NOW) {
-  const result = checkPin("2468", now);
-  if (!result.ok) throw new Error("expected the PIN to work");
-  return result.cookie;
-}
+beforeEach(() => {
+  resetAttempts();
+  savedPin("9753");
+  vi.stubGlobal("fetch", camera);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const login = (now = NOW) =>
+  (withSession(new Response(), now).headers.get("set-cookie") ?? "").split(";")[0];
 
 test("the right PIN signs in for 10 minutes", () => {
   const cookie = login();
@@ -28,17 +41,49 @@ test("a changed or missing cookie fails", () => {
   }
 });
 
-test("five wrong PINs lock the pad for 60 seconds, even for the right PIN", () => {
-  for (let i = 0; i < 4; i++) expect(checkPin("0000", NOW)).toEqual({ ok: false, retryAfter: 0 });
-  expect(checkPin("0000", NOW)).toEqual({ ok: false, retryAfter: 60 });
-  expect(checkPin("2468", NOW + 30_000)).toEqual({ ok: false, retryAfter: 30 });
-  expect(checkPin("2468", NOW + 60_000).ok).toBe(true);
+test("the PIN from .env works only until staff choose their own", async () => {
+  answer({ set: false });
+  expect(await checkPin("2468", NOW)).toEqual({ answer: "default" });
+  expect(await checkPin("9753", NOW)).toEqual({ answer: "wrong", retryAfter: 0 });
+  savedPin("9753");
+  expect(await checkPin("2468", NOW)).toEqual({ answer: "wrong", retryAfter: 0 });
+  expect(await checkPin("9753", NOW)).toEqual({ answer: "right" });
 });
 
-test("a right PIN clears earlier mistakes", () => {
-  for (let i = 0; i < 4; i++) checkPin("0000", NOW);
-  login();
-  expect(checkPin("0000", NOW)).toEqual({ ok: false, retryAfter: 0 });
+test("without an answer from the booth no PIN works, and no try is counted", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  for (const down of [
+    async () => Response.json({ code: "database" }, { status: 503 }),
+    async () => new Response("not JSON"),
+    async () => {
+      throw new TypeError("fetch failed");
+    },
+  ]) {
+    camera.mockImplementation(down);
+    for (let i = 0; i < 6; i++) expect(await checkPin("2468", NOW)).toEqual({ answer: "offline" });
+  }
+  savedPin("9753");
+  expect(await checkPin("0000", NOW)).toEqual({ answer: "wrong", retryAfter: 0 });
+});
+
+test("five wrong PINs lock the pad for 60 seconds, even for the right PIN", async () => {
+  for (let i = 0; i < 4; i++)
+    expect(await checkPin("0000", NOW)).toEqual({ answer: "wrong", retryAfter: 0 });
+  expect(await checkPin("0000", NOW)).toEqual({ answer: "wrong", retryAfter: 60 });
+  expect(await checkPin("9753", NOW + 30_000)).toEqual({ answer: "wrong", retryAfter: 30 });
+  expect(await checkPin("9753", NOW + 60_000)).toEqual({ answer: "right" });
+});
+
+test("many tries at once do not get past the lock", async () => {
+  await Promise.all(Array.from({ length: 50 }, () => checkPin("0000", NOW)));
+  const checks = camera.mock.calls.filter(([url]) => String(url).endsWith("/staff-pin/check"));
+  expect(checks).toHaveLength(5);
+});
+
+test("a right PIN clears earlier mistakes", async () => {
+  for (let i = 0; i < 4; i++) await checkPin("0000", NOW);
+  await checkPin("9753", NOW);
+  expect(await checkPin("0000", NOW)).toEqual({ answer: "wrong", retryAfter: 0 });
 });
 
 test.each([

@@ -1,29 +1,29 @@
-import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
+import { StoreProvider } from "@/components/store-provider";
 import { StaffSidebar } from "@/features/staff/components/staff-sidebar";
 import type { StaffPageName } from "@/features/staff/constants/pages";
-import { useCompact } from "@/features/staff/hooks/use-compact";
 import { hasProblem } from "@/features/staff/lib/has-problem";
+import {
+  createDashboardStore,
+  DashboardStoreContext,
+} from "@/features/staff/stores/dashboard-store";
 import type { Status } from "@/features/staff/types/staff";
 
 beforeEach(() => localStorage.clear());
 
 function open(page: StaffPageName, problem = false) {
-  const onOpen = vi.fn();
-  const onCompact = vi.fn();
+  const store = createDashboardStore();
+  store.setState({ page, unreachable: problem });
   render(
-    <StaffSidebar
-      page={page}
-      problem={problem}
-      compact={false}
-      onOpen={onOpen}
-      onCompact={onCompact}
-    />,
+    <StoreProvider context={DashboardStoreContext} create={() => store}>
+      <StaffSidebar />
+    </StoreProvider>,
   );
   const names = within(screen.getByRole("navigation"))
     .getAllByRole("button")
     .map((button) => button.textContent);
-  return { onOpen, onCompact, names };
+  return { store, names };
 }
 
 test("only the group of the current page is open", () => {
@@ -35,12 +35,13 @@ test("only the group of the current page is open", () => {
 });
 
 test("a closed group opens its first page, the open one keeps its page", () => {
-  const { onOpen } = open("Orientation");
+  const { store } = open("Orientation");
   fireEvent.click(screen.getByRole("button", { name: "Camera" }));
-  expect(onOpen).not.toHaveBeenCalled();
+  expect(store.getState().page).toBe("Orientation");
   fireEvent.click(screen.getByRole("button", { name: "Guests" }));
-  fireEvent.click(screen.getByRole("button", { name: "Exposure" }));
-  expect(onOpen.mock.calls).toEqual([["Capture mode"], ["Exposure"]]);
+  expect(store.getState().page).toBe("Capture mode");
+  fireEvent.click(screen.getByRole("button", { name: "Camera" }));
+  expect(store.getState().page).toBe("Exposure");
 });
 
 test("a problem is marked on the group and on the page that explains it", () => {
@@ -72,15 +73,12 @@ test("a problem is anything that staff should look at", () => {
 });
 
 test("the booth remembers compact mode", () => {
-  const { onCompact } = open("Photos");
-  fireEvent.click(screen.getByRole("checkbox", { name: "Compact" }));
-  expect(onCompact.mock.calls[0][0]).toBe(true);
-
-  const { result } = renderHook(() => useCompact());
-  expect(result.current.compact).toBe(false);
-  act(() => result.current.changeCompact(true));
-  expect(result.current.compact).toBe(true);
-  expect(renderHook(() => useCompact()).result.current.compact).toBe(true);
+  open("Photos");
+  const compact = screen.getByRole("checkbox", { name: "Compact" });
+  expect(compact).not.toBeChecked();
+  fireEvent.click(compact);
+  expect(compact).toBeChecked();
+  expect(createDashboardStore().getState().compact).toBe(true);
 });
 
 test("compact mode works where the browser stores nothing", () => {
@@ -89,8 +87,8 @@ test("compact mode works where the browser stores nothing", () => {
     throw new Error("denied");
   };
   vi.stubGlobal("localStorage", { getItem: refuse, setItem: refuse, clear: () => {} });
-  const { result } = renderHook(() => useCompact());
-  expect(result.current.compact).toBe(false);
-  act(() => result.current.changeCompact(true));
-  expect(result.current.compact).toBe(true);
+  const store = createDashboardStore();
+  expect(store.getState().compact).toBe(false);
+  store.getState().changeCompact(true);
+  expect(store.getState().compact).toBe(true);
 });

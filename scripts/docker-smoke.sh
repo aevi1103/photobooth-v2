@@ -24,10 +24,15 @@ compose up --build --wait --wait-timeout 120 --quiet-build
 curl -fsS "$url/api/health" | grep -q '"ready":true' || fail "the booth is not ready"
 curl -fsS -X POST "$url/api/capture" -H "Origin: $url" -H 'Content-Type: application/json' -d "{\"id\":\"$id\"}" >/dev/null
 before=$(photo_sha)
+staff() { curl -sS -o /dev/null -w '%{http_code}' -X "$1" "$url/api/staff/$2" -H "Origin: $url" -d "$3"; }
+[ "$(staff POST login '{"pin":"2468"}')" = 200 ] || fail "the PIN from .env does not ask for a new one"
+[ "$(staff PUT pin '{"current":"2468","pin":"9753"}')" = 204 ] || fail "the PIN cannot be changed"
 
 compose restart
 compose up --wait --wait-timeout 60
 [ "$(photo_sha)" = "$before" ] || fail "the photo changed or disappeared after a restart"
+[ "$(staff POST login '{"pin":"9753"}')" = 204 ] || fail "the new PIN is lost after a restart"
+[ "$(staff POST login '{"pin":"2468"}')" = 401 ] || fail "the PIN from .env still works"
 file=$(find "$BOOTH_DATA_DIR" -name '*.jpg' -print -quit)
 [ -n "$file" ] || fail "no photo in the data folder"
 

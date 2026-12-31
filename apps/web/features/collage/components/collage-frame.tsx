@@ -6,17 +6,15 @@ import type { Frame } from "../types/collage";
 type Props = {
   frame: Frame | null;
   onChange: (frame: Frame | null) => void;
-  onSignedOut: () => void;
 };
 
-export function CollageFrame({ frame, onChange, onSignedOut }: Props) {
+export function CollageFrame({ frame, onChange }: Props) {
   return (
     <div className="grid gap-3">
       <ImagePicker
         image={frame?.image ?? null}
         upload={uploadFrame}
         onChange={(image, boxes = 1) => onChange(image ? { image, boxes, photos: boxes } : null)}
-        onSignedOut={onSignedOut}
       />
       {frame && (
         <p role="status" className="text-lg">

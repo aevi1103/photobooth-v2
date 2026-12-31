@@ -1,28 +1,38 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 import { expect, test, vi } from "vitest";
+import { StoreProvider } from "@/components/store-provider";
 import { Capturing } from "@/features/booth/components/capturing";
 import { Countdown } from "@/features/booth/components/countdown";
 import { DoneScreen } from "@/features/booth/components/done-screen";
+import { DEFAULT_SETTINGS } from "@/features/booth/constants/default-settings";
+import { BoothStoreContext, createBoothStore } from "@/features/booth/stores/booth-store";
+
+function capturing(strict = false) {
+  const store = createBoothStore(DEFAULT_SETTINGS);
+  store.getState().dispatch({ type: "START", id: "photo-1", shots: 1 });
+  store.getState().dispatch({ type: "COUNTDOWN_DONE" });
+  render(
+    <StoreProvider context={BoothStoreContext} create={() => store}>
+      <Capturing id="photo-1" />
+    </StoreProvider>,
+    { reactStrictMode: strict },
+  );
+  return () => store.getState().screen;
+}
 
 const second = () => act(() => vi.advanceTimersByTime(1_000));
 
 test("one photo is asked for, even if React mounts the screen twice", async () => {
   const fetch = vi.fn(async () => new Response());
   vi.stubGlobal("fetch", fetch);
-  const dispatch = vi.fn();
-  render(
-    <StrictMode>
-      <Capturing id="photo-1" dispatch={dispatch} />
-    </StrictMode>,
-  );
-  await vi.waitFor(() => expect(dispatch).toHaveBeenCalled());
+  const shown = capturing(true);
+  await vi.waitFor(() => expect(shown()).toMatchObject({ name: "review", ids: ["photo-1"] }));
   expect(fetch).toHaveBeenCalledOnce();
   expect(fetch).toHaveBeenCalledWith("/api/capture", {
     method: "POST",
     body: JSON.stringify({ id: "photo-1" }),
   });
-  expect(dispatch).toHaveBeenCalledWith({ type: "CAPTURED", nextId: expect.any(String) });
 });
 
 test("a refused photo and a lost connection both count as failed", async () => {
@@ -33,9 +43,8 @@ test("a refused photo and a lost connection both count as failed", async () => {
     },
   ]) {
     vi.stubGlobal("fetch", answer);
-    const dispatch = vi.fn();
-    render(<Capturing id="photo-1" dispatch={dispatch} />);
-    await vi.waitFor(() => expect(dispatch).toHaveBeenCalledWith({ type: "CAPTURE_FAILED" }));
+    const shown = capturing();
+    await vi.waitFor(() => expect(shown().name).toBe("failed"));
   }
 });
 

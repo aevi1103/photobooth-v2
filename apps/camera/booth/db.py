@@ -38,6 +38,18 @@ CREATE TABLE IF NOT EXISTS settings (
     value jsonb NOT NULL,
     updated_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS staff_pin (
+    id boolean PRIMARY KEY DEFAULT true CHECK (id), -- one row only, none until staff choose a PIN
+    hash bytea NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS audit_log (
+    id uuid PRIMARY KEY,
+    at timestamptz NOT NULL DEFAULT now(),
+    action text NOT NULL,
+    details text[] NOT NULL
+);
+CREATE INDEX IF NOT EXISTS audit_log_at ON audit_log (at);
 CREATE TABLE IF NOT EXISTS event_images (
     id uuid PRIMARY KEY,
     webp bytea NOT NULL

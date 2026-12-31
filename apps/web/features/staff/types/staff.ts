@@ -18,3 +18,4 @@ export type ServiceLog = {
   started_at: string;
   entries: { at: string; level: string; message: string }[];
 };
+export type AuditEntry = { id: string; at: string; action: string; details: string[] };

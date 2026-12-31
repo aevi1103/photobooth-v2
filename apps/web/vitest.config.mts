@@ -6,7 +6,7 @@ const resolve = { alias: { "@": fileURLToPath(new URL(".", import.meta.url)) } }
 export default defineConfig({
   test: {
     coverage: {
-      include: ["{app,components,features,hooks,lib}/**/*.{ts,tsx}"],
+      include: ["{app,components,features,hooks,lib,stores}/**/*.{ts,tsx}"],
       exclude: ["components/ui/**", "features/*/types/**"],
       reporter: [["text", { maxCols: 120 }], "html"],
     },

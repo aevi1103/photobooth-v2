@@ -83,7 +83,7 @@ In `.env`, set:
 
 | Setting | Value |
 |---|---|
-| `STAFF_PIN` | At least 4 digits |
+| `STAFF_PIN` | The first staff PIN, 4 to 12 digits. The booth asks for a new one at the first sign-in |
 | `POSTGRES_PASSWORD` | The output of `openssl rand -hex 16`. Choose it now: changing it here later does not change the database |
 | `GALLERY_URL`, `BOOTH_KEY` | Only for online sharing, see [Set up the customer gallery](../README.md#set-up-the-customer-gallery) |
 

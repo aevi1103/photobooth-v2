@@ -3,10 +3,9 @@ import { ImagePicker } from "@/components/image-picker";
 type Props = {
   image: string | null;
   onChange: (image: string | null) => void;
-  onSignedOut: () => void;
 };
 
-export function EventImageField({ image, onChange, onSignedOut }: Props) {
+export function EventImageField({ image, onChange }: Props) {
   return (
     <div className="grid gap-3">
       {image ? (
@@ -20,7 +19,7 @@ export function EventImageField({ image, onChange, onSignedOut }: Props) {
           <p className="text-lg text-muted-foreground">No image</p>
         </div>
       )}
-      <ImagePicker image={image} onChange={onChange} onSignedOut={onSignedOut} />
+      <ImagePicker image={image} onChange={onChange} />
       <p className="text-base text-muted-foreground">
         Landscape, portrait or square: guests see the whole image, as large as it fits.
       </p>

@@ -7,6 +7,7 @@ import * as look from "@/app/api/look/route";
 import * as filtered from "@/app/api/photos/[id]/filtered/route";
 import * as guestLink from "@/app/api/photos/[id]/guest-link/route";
 import * as original from "@/app/api/photos/[id]/original/route";
+import * as audit from "@/app/api/staff/audit/route";
 import * as addEventImage from "@/app/api/staff/event-image/route";
 import * as currentEvent from "@/app/api/staff/events/[id]/current/route";
 import * as event from "@/app/api/staff/events/[id]/route";
@@ -21,6 +22,7 @@ import * as thumbnail from "@/app/api/staff/photos/[id]/thumbnail/route";
 import * as photosCloud from "@/app/api/staff/photos/cloud/route";
 import * as photosEvent from "@/app/api/staff/photos/event/route";
 import * as photos from "@/app/api/staff/photos/route";
+import * as pin from "@/app/api/staff/pin/route";
 import * as reconnect from "@/app/api/staff/reconnect/route";
 import * as settings from "@/app/api/staff/settings/route";
 import * as sharing from "@/app/api/staff/sharing/route";
@@ -38,12 +40,24 @@ const camera = vi.fn<typeof fetch>();
 beforeEach(() => {
   resetAttempts();
   camera.mockReset();
-  camera.mockResolvedValue(
-    Response.json({ connected: true, storage_low: false, simulated: true, battery: 80 }),
+  camera.mockImplementation(async (url) =>
+    Response.json(
+      String(url).endsWith("/staff-pin/check")
+        ? { set: true, ok: true }
+        : { connected: true, storage_low: false, simulated: true, battery: 80 },
+    ),
   );
   vi.stubGlobal("fetch", camera);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const signIns = () =>
+  camera.mock.calls
+    .filter(([url]) => String(url).endsWith("/audit/sign-ins"))
+    .map(([, init]) => JSON.parse(String(init?.body)).result);
 
 const call = () => {
   const [url, init] = camera.mock.calls[0];
@@ -174,13 +188,14 @@ test("other websites are refused on every route", async () => {
     filtered.PUT(send("PUT", "x", evil), params(ID)),
     collages.PUT(send("PUT", "x", evil), params(ID)),
     login.POST(send("POST", '{"pin":"2468"}', evil)),
+    pin.PUT(send("PUT", '{"current":"2468","pin":"9753"}', evil)),
     status.GET(send("GET", undefined, evil)),
     look.GET(send("GET", undefined, evil)),
     settings.PUT(send("PUT", "{}", evil)),
     eventImage.GET(send("GET", undefined, evil), params(ID)),
     addEventImage.POST(send("POST", "x", evil)),
   ]);
-  expect(responses.map((response) => response.status)).toEqual(Array(11).fill(403));
+  expect(responses.map((response) => response.status)).toEqual(Array(12).fill(403));
   expect(camera).not.toHaveBeenCalled();
 });
 
@@ -189,6 +204,7 @@ test("staff routes need a sign-in", async () => {
     status.GET(send("GET")),
     photos.GET(send("GET")),
     logs.GET(send("GET")),
+    audit.GET(send("GET")),
     testShot.POST(send("POST")),
     reconnect.POST(send("POST")),
     thumbnail.GET(send("GET"), params(ID)),
@@ -209,8 +225,67 @@ test("staff routes need a sign-in", async () => {
     eventShare.DELETE(send("DELETE"), params(ID)),
     photoShare.POST(send("POST"), params(ID)),
   ]);
-  expect(responses.map((response) => response.status)).toEqual(Array(22).fill(401));
+  expect(responses.map((response) => response.status)).toEqual(Array(23).fill(401));
   expect(camera).not.toHaveBeenCalled();
+});
+
+test("staff stay signed in while they work", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const cookieOf = (response: Response) => (response.headers.get("set-cookie") ?? "").split(";")[0];
+  let cookie = cookieOf(await login.POST(send("POST", '{"pin":"2468"}')));
+  for (let minutes = 0; minutes < 15; minutes += 5) {
+    vi.advanceTimersByTime(5 * 60_000);
+    const answer = await status.GET(send("GET", undefined, { cookie }));
+    expect(answer.status).toBe(200);
+    cookie = cookieOf(answer);
+  }
+  vi.advanceTimersByTime(11 * 60_000);
+  expect((await status.GET(send("GET", undefined, { cookie }))).status).toBe(401);
+});
+
+test("the PIN from .env gives no session until it is changed", async () => {
+  let saved: string | null = null;
+  camera.mockImplementation(async (url, init) => {
+    if (String(url).endsWith("/audit/sign-ins")) return new Response(null, { status: 204 });
+    const { pin: sent } = JSON.parse(String(init?.body));
+    if (String(url).endsWith("/staff-pin/check"))
+      return Response.json({ set: saved !== null, ok: sent === saved });
+    saved = sent;
+    return new Response(null, { status: 204 });
+  });
+  const signIn = (code: string) => login.POST(send("POST", JSON.stringify({ pin: code })));
+  const change = (current: string, next: string) =>
+    pin.PUT(send("PUT", JSON.stringify({ current, pin: next })));
+
+  const first = await signIn("2468");
+  expect(await first.json()).toEqual({ code: "change_pin" });
+  expect(first.headers.get("set-cookie")).toBeNull();
+
+  expect((await change("1111", "2468")).status).toBe(401);
+  for (const next of ["2468", "123", "12a4", "1".repeat(13)]) {
+    const refused = await change("2468", next);
+    expect(refused.status).toBe(400);
+    expect(refused.headers.get("set-cookie")).toBeNull();
+  }
+  expect(saved).toBeNull();
+
+  const changed = await change("2468", "9753");
+  expect(changed.status).toBe(204);
+  expect(changed.headers.get("set-cookie")).toContain("staff=");
+  expect((await signIn("2468")).status).toBe(401);
+  expect((await signIn("9753")).status).toBe(204);
+  expect(signIns()).toEqual(["default-pin", "wrong-pin", "signed-in", "wrong-pin", "signed-in"]);
+});
+
+test("a PIN that was not saved signs nobody in", async () => {
+  camera.mockImplementation(async (url) =>
+    String(url).endsWith("/staff-pin/check")
+      ? Response.json({ set: false, ok: false })
+      : Response.json({ code: "database", message: "Down" }, { status: 503 }),
+  );
+  const response = await pin.PUT(send("PUT", '{"current":"2468","pin":"9753"}'));
+  expect(response.status).toBe(503);
+  expect(response.headers.get("set-cookie")).toBeNull();
 });
 
 test("staff sign in, then take a test shot", async () => {
@@ -232,11 +307,13 @@ test("staff sign in, then take a test shot", async () => {
 });
 
 test("a wrong PIN is refused and then locked", async () => {
+  camera.mockImplementation(async () => Response.json({ set: true, ok: false }));
   for (let i = 0; i < 4; i++)
     expect((await login.POST(send("POST", '{"pin":"1111"}'))).status).toBe(401);
   const locked = await login.POST(send("POST", '{"pin":"1111"}'));
   expect(locked.status).toBe(429);
   expect(await locked.json()).toMatchObject({ retryAfter: 60 });
+  expect(signIns()).toEqual([...Array(4).fill("wrong-pin"), "locked"]);
   expect((await login.POST(send("POST", "[]"))).status).toBe(400);
 });
 
