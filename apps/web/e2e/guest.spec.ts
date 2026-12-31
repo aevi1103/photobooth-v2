@@ -219,7 +219,7 @@ test("the live picture moves and fills its place without black bars", async ({ p
   await page.screenshot({ path: "test-results/screens/live-picture.png" });
 });
 
-test("the live picture is framed in the middle, over moving waves", async ({ page }) => {
+test("the live picture is framed in the middle, over still waves", async ({ page }) => {
   await openBooth(page);
   await expectLivePicture(page);
   for (const [width, height] of [
@@ -243,7 +243,7 @@ test("the live picture is framed in the middle, over moving waves", async ({ pag
   }
 });
 
-test("an event's image floats over moving waves", async ({ page, request }) => {
+test("an event's image floats over still waves", async ({ page, request }) => {
   await page.goto("/");
   const data = Buffer.from(await picture(page, 900, 600));
   const { id } = await (await request.post(`${mine().camera}/event-images`, { data })).json();
@@ -255,8 +255,12 @@ test("an event's image floats over moving waves", async ({ page, request }) => {
     .poll(() => start.locator("canvas[aria-hidden]").boundingBox())
     .toEqual({ x: 0, y: 0, ...page.viewportSize()! });
   const corner = () => page.screenshot({ clip: { x: 700, y: 980, width: 400, height: 90 } });
-  const first = await corner();
-  await expect.poll(async () => (await corner()).equals(first)).toBe(false);
+  const staysStill = async () => {
+    const first = await corner();
+    await page.waitForTimeout(1_000);
+    return (await corner()).equals(first);
+  };
+  await expect.poll(staysStill, { timeout: 15_000 }).toBe(true);
   const top = async () => (await start.locator("img").boundingBox())!.y;
   const firstTop = await top();
   await expect.poll(async () => Math.abs((await top()) - firstTop)).toBeGreaterThan(3);

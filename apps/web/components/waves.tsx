@@ -1,6 +1,6 @@
 import { PatternWaves } from "@/components/ui/pattern-waves";
 
-export function Waves({ paused = false }: { paused?: boolean }) {
+export function Waves() {
   return (
     <PatternWaves
       color="#a3a3a3"
@@ -9,7 +9,8 @@ export function Waves({ paused = false }: { paused?: boolean }) {
       shine={0.3}
       fade="none"
       interactive={false}
-      paused={paused}
+      intro={false}
+      paused
     />
   );
 }

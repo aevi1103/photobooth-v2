@@ -916,6 +916,7 @@ export const PatternWaves = ({
     };
 
     const onPointerMove = (e: PointerEvent) => {
+      if (!settingsRef.current?.interactive) return;
       const spot = locate(e);
       pointer.x = spot.x;
       pointer.y = spot.y;
@@ -925,6 +926,7 @@ export const PatternWaves = ({
     };
 
     const onPointerDown = (e: PointerEvent) => {
+      if (!settingsRef.current?.interactive) return;
       const spot = locate(e);
       if (!spot.inside) return;
       pointer.x = spot.x;

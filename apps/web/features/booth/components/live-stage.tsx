@@ -3,13 +3,13 @@ import { Preview } from "@/components/preview";
 import { Waves } from "@/components/waves";
 import type { Orientation } from "@/lib/orientation";
 
-type Props = { orientation: Orientation; posing: boolean; covered: boolean };
+type Props = { orientation: Orientation; posing: boolean };
 
-export function LiveStage({ orientation, posing, covered }: Props) {
+export function LiveStage({ orientation, posing }: Props) {
   return (
     <div className="absolute inset-0 isolate grid place-items-center">
       <div className="absolute inset-0 bg-background">
-        <Waves paused={covered} />
+        <Waves />
       </div>
       <div
         className={cn(
