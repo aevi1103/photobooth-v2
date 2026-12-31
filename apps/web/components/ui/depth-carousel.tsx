@@ -4,7 +4,7 @@
 Depth Carousel from React Bits, https://reactbits.dev/components/depth-carousel
 Copyright (c) 2026 David Haz. MIT + Commons Clause: use it in an app, do not sell or share the component by itself.
 https://github.com/DavidHDev/react-bits/blob/main/LICENSE.md
-Changed for the booth: slides hold any content, cards also fit the height, and a swipe moves one slide.
+Changed for the booth: slides hold any content, cards also fit the height, a swipe moves one slide, and it takes the focus when it appears.
 */
 
 import gsap from "gsap";
@@ -200,6 +200,9 @@ export function DepthCarousel({
     observer.observe(root);
     return () => observer.disconnect();
   }, [layout, depth, spread, tilt, visibleCards, falloff, blur, cardWidth, cardHeight, count]);
+
+  // The arrow keys work at once, without a touch or click first.
+  useEffect(() => rootRef.current?.focus({ preventScroll: true }), []);
 
   useEffect(() => {
     const el = rootRef.current;

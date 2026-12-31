@@ -142,12 +142,31 @@ test("the filters go around, and a tap during the move leaves no photo halfway",
   await swipe(page, 300); // back from the first
   await expect(pickedFilter(page)).toHaveText("Cinematic");
   await expectSettled(page);
-  await page.getByRole("group", { name: "Filters" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(pickedFilter(page)).toHaveText("Original");
   await page.mouse.click(300, 160); // next to the photo
   await expectSettled(page);
   await expect(pickedFilter(page)).toHaveText("Original");
+});
+
+test("the arrow keys pick a filter right after the photo, and after a retake", async ({ page }) => {
+  await openBooth(page);
+  await button(page, "Touch to start").click();
+  await reviewing(page);
+  const filters = page.getByRole("group", { name: "Filters" });
+  await expect(filters).toBeFocused();
+  await page.screenshot({ path: "test-results/screens/filters-focused.png" });
+  const first = await pickedFilter(page).textContent();
+  await page.keyboard.press("ArrowRight");
+  await expect(pickedFilter(page)).not.toHaveText(first!);
+  await page.keyboard.press("ArrowLeft");
+  await expect(pickedFilter(page)).toHaveText(first!);
+  await button(page, "Retake").click();
+  await expect(filters).toHaveCount(0);
+  await reviewing(page);
+  await expect(filters).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(pickedFilter(page)).not.toHaveText(first!);
 });
 
 test("one retake", async ({ page, request }) => {
