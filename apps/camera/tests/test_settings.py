@@ -49,7 +49,7 @@ def test_defaults_and_choices(client):
         "exposure": {"shutter": "1/125", "aperture": "f/5.6", "iso": "200"}, "brightness": 0, "countdown": 3,
         "orientation": "landscape",
         "collage": {"enabled": False, "polaroid": False, "polaroid_color": "#ffffff", "photos": 3, "full": False, "columns": 0, "design": "plain", "border": 3, "gap": 2, "title": "", "title_font": "theme",
-                    "title_on_top": False, "subtitle": "", "subtitle_font": "caveat", "color": "#ffffff", "background": None, "framed": False,
+                    "title_on_top": False, "subtitle": "", "subtitle_font": "caveat", "text_size": 100, "color": "#ffffff", "background": None, "framed": False,
                     "frame": None},
         "filters": [], "hidden": [], "default_filter": "none",
         "event": {"id": None, "title": "", "details": "", "image": None}, "theme": {
@@ -68,7 +68,7 @@ def test_settings_reach_the_camera_and_survive_a_restart(client, cam, store):
         "exposure": {"shutter": "1/60", "aperture": "f/8", "iso": "800"}, "brightness": 25, "countdown": 10,
         "orientation": "portrait-left",
         "collage": {"enabled": True, "polaroid": True, "polaroid_color": "#c70036", "photos": 12, "full": True, "columns": 4, "design": "polaroid", "border": 8, "gap": 0, "title": "Karla", "title_font": "great-vibes",
-                    "title_on_top": True, "subtitle": "Will you be my bridesmaid?", "subtitle_font": "lora", "color": "#000000", "background": None, "framed": False,
+                    "title_on_top": True, "subtitle": "Will you be my bridesmaid?", "subtitle_font": "lora", "text_size": 150, "color": "#000000", "background": None, "framed": False,
                     "frame": None},
         "filters": [SOFT], "hidden": ["mono"], "default_filter": SOFT["id"],
         "theme": {
@@ -152,6 +152,8 @@ def test_exposure_cannot_change_during_a_photo(client, booth):
         {"collage": {"subtitle": "x" * 81}},
         {"collage": {"title_font": "comic-sans"}},
         {"collage": {"subtitle_font": "theme"}},
+        {"collage": {"text_size": 49}},
+        {"collage": {"text_size": 151}},
         {"collage": {"photos": 13, "full": True}},
         {"collage": {"full": True, "columns": 5}},
         {"collage": {"design": "baroque"}},

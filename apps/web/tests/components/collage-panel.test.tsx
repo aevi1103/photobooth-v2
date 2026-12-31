@@ -88,6 +88,15 @@ test("staff write a title and a subtitle, and pick their fonts and place", async
   });
 });
 
+test.each([true, false])("staff change the text size, collage: %s", async (enabled) => {
+  render(<Panel background={null} enabled={enabled} />);
+  if (!enabled) await userEvent.click(screen.getByRole("button", { name: "Polaroid" }));
+  const size = screen.getByRole("textbox", { name: "Text size (%) value" });
+  await userEvent.clear(size);
+  await userEvent.type(size, "130{Enter}");
+  expect(onChange.mock.lastCall?.[0].text_size).toBe(130);
+});
+
 test("a background photo takes the place of the color, in the size for prints", async () => {
   const fetch = vi.fn(async () => Response.json({ id: ID }));
   vi.stubGlobal("fetch", fetch);

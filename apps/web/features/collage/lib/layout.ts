@@ -15,6 +15,7 @@ type Shapes = { narrowest: number; widest: number };
 const MM = 600 / 25.4;
 const FILM_EDGE = 110;
 const MIN_LINE = { strip: 220, full: 300 };
+const MOST_FOR_LARGER_TEXT = 1 / 4;
 const NEARLY_EQUAL = 0.93;
 const CAMERA_SHAPE = 3 / 2;
 const STRIP_SHAPES: Record<number, number> = { 2: 1, 3: 5 / 4 };
@@ -44,7 +45,7 @@ const shapesOf = (orientation: Orientation): Shapes =>
     : { narrowest: 1, widest: CAMERA_SHAPE };
 
 function layOut(
-  { photos: count, border, gap: between, design, full }: Collage,
+  { photos: count, border, gap: between, design, full, text_size }: Collage,
   { width: sheet, columns, texts }: Sheet,
   shapes: Shapes,
 ): Layout {
@@ -55,11 +56,13 @@ function layOut(
   const inside = sheet - 2 * x;
   const rows = Math.ceil(count / columns);
   const lines = texts.above.length + texts.below.length;
-  const roomFor = ({ length }: Texts["above"]) =>
-    length && length * MIN_LINE[full ? "full" : "strip"] + gap;
+  const textRoom = lines * MIN_LINE[full ? "full" : "strip"];
+  const places = [texts.above, texts.below].filter(({ length }) => length > 0).length;
   const free = PAPER.height - 2 * edge;
   const roomAcross = (inside - (columns - 1) * gap) / columns;
-  const roomDown = (free - (rows - 1) * gap - roomFor(texts.above) - roomFor(texts.below)) / rows;
+  const photoRoom = free - (rows - 1 + places) * gap - textRoom;
+  const largerText = textRoom * Math.max(0, text_size / 100 - 1);
+  const roomDown = (photoRoom - Math.min(largerText, photoRoom * MOST_FOR_LARGER_TEXT)) / rows;
   const width = Math.min(roomAcross, roomDown * boxShape(shapes.widest));
   const height = Math.min(roomDown, width / boxShape(shapes.narrowest));
   const all = rows * height + (rows - 1) * gap;

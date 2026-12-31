@@ -77,6 +77,7 @@ test("staff set up a collage, a guest takes it, and staff print it", async ({ pa
     title_on_top: false,
     subtitle: "",
     subtitle_font: "caveat",
+    text_size: 100,
     color: "#c70036",
     background: null,
     framed: false,
@@ -231,6 +232,9 @@ test("one photo is printed as a polaroid", async ({ page, request }) => {
   await openPage(page, "Capture mode");
   await button(page, "Polaroid").click();
   await page.getByLabel("Caption", { exact: true }).fill("Best day ever...");
+  const size = page.getByLabel("Text size (%) value", { exact: true });
+  await size.fill("60");
+  await size.press("Enter");
   await expect(page.getByLabel("Color code", { exact: true })).toHaveValue("#ffffff");
   await page.waitForTimeout(500);
   await page.screenshot({ path: "test-results/screens/polaroid-single-white.png" });
@@ -246,6 +250,7 @@ test("one photo is printed as a polaroid", async ({ page, request }) => {
     polaroid_color: "#c70036",
     color: "#ffffff",
     subtitle: "Best day ever...",
+    text_size: 60,
   });
 
   const before = (await status(request)).photo_count;

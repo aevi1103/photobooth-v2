@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { DEFAULT_COLLAGE, DESIGNS, PAPER, STRIP } from "@/features/collage/constants/collage";
-import { isCollage, printOf, shotCount, titleLines } from "@/features/collage/lib/collage";
+import { fitText, isCollage, printOf, shotCount, titleLines } from "@/features/collage/lib/collage";
 import { photoWidth } from "@/features/collage/lib/frame";
 import { collageLayout, photoIn, suggestedColumns } from "@/features/collage/lib/layout";
 import { collageTexts } from "@/features/collage/lib/texts";
@@ -17,7 +17,7 @@ test("the app and the camera service know the same designs", () => {
   expect(known).toEqual(Object.keys(DESIGNS));
 });
 
-const line = { text: "Ana & Ben", font: "inter", largest: 220 } as const;
+const line = { text: "Ana & Ben", font: "inter", largest: 220, scale: 1 } as const;
 const NO_TEXT: Texts = { above: [], below: [] };
 const TITLE: Texts = { above: [], below: [line] };
 const TEXTS: Record<string, Texts> = {
@@ -141,6 +141,31 @@ test("a long title goes over several lines of similar length", () => {
   expect(titleLines("Ana & Ben", 1)).toEqual(["Ana & Ben"]);
   expect(titleLines("The wedding of Ana and Ben", 2)).toEqual(["The wedding", "of Ana and Ben"]);
   expect(titleLines("Party", 3)).toEqual(["Party"]);
+});
+
+test("the text size changes a text, also one that was shrunk to fit, and it stays in its box", () => {
+  const widthOf = (text: string) => text.length / 2;
+  const sizeOf = (scale: number, box: { width: number; height: number }) =>
+    fitText({ ...line, scale }, box, widthOf).size;
+  const roomy = { width: 3000, height: 1000 };
+  expect([0.5, 1, 1.5].map((scale) => sizeOf(scale, roomy))).toEqual([110, 220, 330]);
+  const small = { width: 3000, height: 200 };
+  expect(sizeOf(1, small)).toBeCloseTo(144);
+  expect(sizeOf(0.5, small)).toBeCloseTo(72);
+  expect(sizeOf(1.5, small)).toBeCloseTo(144);
+});
+
+test("larger text gets more room, and the photos always keep some", () => {
+  const strip = { ...DEFAULT_COLLAGE, photos: 4 };
+  const roomFor = (text_size: number) =>
+    collageLayout({ ...strip, text_size }, TEXTS.both, "landscape").below!.height;
+  expect(roomFor(50)).toBe(roomFor(100));
+  expect(roomFor(150)).toBeGreaterThan(roomFor(100) * 1.4);
+  const tight = { ...FULL, photos: 12, columns: 1, border: 8, gap: 8, text_size: 150 };
+  const { photos, above, below } = collageLayout(tight, TEXTS.apart, "landscape");
+  expect(photos[0].height).toBeGreaterThan(0);
+  expect(above!.y + above!.height).toBeLessThan(photos[0].y);
+  expect(below!.y).toBeGreaterThan(photos[11].y + photos[11].height);
 });
 
 test("a frame decides how many photos a guest takes, and one photo in it is still a collage", () => {

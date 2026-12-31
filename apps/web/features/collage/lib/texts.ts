@@ -13,7 +13,7 @@ export function collageTexts(collage: Collage, eventTitle: string, themeFont: Fo
   const title = collage.title.trim() || eventTitle;
   const subtitle = collage.subtitle.trim();
   const written = (text: string, font: Font, largest: number) =>
-    text ? [{ text, font, largest }] : [];
+    text ? [{ text, font, largest, scale: collage.text_size / 100 }] : [];
   if (isOnePolaroid(collage)) {
     return { above: [], below: written(subtitle || title, fonts.subtitle, LARGEST.title) };
   }

@@ -110,27 +110,34 @@ function inkOn({ canvas }: CanvasRenderingContext2D, { x, y, width, height }: Bo
   return textOn(`#${rgb.map((part) => part.toString(16).padStart(2, "0")).join("")}`);
 }
 
+export function fitText(
+  { text, largest, scale }: TextLine,
+  { width, height }: Pick<Box, "width" | "height">,
+  widthOf: (line: string) => number,
+) {
+  const options = [1, 2, 3].map((count) => {
+    const lines = titleLines(text, count);
+    const widest = Math.max(...lines.map(widthOf));
+    return {
+      lines,
+      fits: Math.min((width * 0.92) / widest, (height * 0.9) / (lines.length * 1.25)),
+    };
+  });
+  const size = Math.min(largest, Math.max(...options.map(({ fits }) => fits))) * scale;
+  return options
+    .map(({ lines, fits }) => ({ lines, size: Math.min(size, fits) }))
+    .reduce((best, next) => (next.size > best.size ? next : best));
+}
+
 function drawTitle(
   context: CanvasRenderingContext2D,
-  { text, largest }: TextLine,
+  line: TextLine,
   { family, weight }: TitleFont,
   box: Box,
 ) {
   const font = (size: number) => `${weight} ${size}px ${family}`;
   context.font = font(100);
-  const options = [1, 2, 3].map((count) => {
-    const lines = titleLines(text, count);
-    const widest = Math.max(...lines.map((line) => context.measureText(line).width)) / 100;
-    return {
-      lines,
-      size: Math.min(
-        largest,
-        (box.width * 0.92) / widest,
-        (box.height * 0.9) / (lines.length * 1.25),
-      ),
-    };
-  });
-  const { lines, size } = options.reduce((best, next) => (next.size > best.size ? next : best));
+  const { lines, size } = fitText(line, box, (part) => context.measureText(part).width / 100);
   context.font = font(size);
   context.textAlign = "center";
   context.textBaseline = "middle";
@@ -158,7 +165,8 @@ function drawTexts(
     context.shadowColor = ink === "#000000" ? "#ffffff" : "#000000";
     context.shadowBlur = (40 * context.canvas.width) / PAPER.width;
   }
-  const height = lines.length > 1 ? Math.min(box.height / lines.length, LINE_HEIGHT) : box.height;
+  const lineHeight = LINE_HEIGHT * Math.max(1, ...lines.map(({ scale }) => scale));
+  const height = lines.length > 1 ? Math.min(box.height / lines.length, lineHeight) : box.height;
   const top = box.y + (box.height - height * lines.length) / 2;
   for (const [i, line] of lines.entries()) {
     const font = fonts[line.font] ?? { family: "sans-serif", weight: 700 };

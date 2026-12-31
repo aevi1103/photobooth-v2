@@ -1,6 +1,8 @@
+import { SliderRow } from "@/components/slider-row";
 import { ToggleChoice } from "@/components/toggle-choice";
 import { FONTS } from "@/features/theme/constants/theme";
 import { fontFamily } from "@/features/theme/lib/theme";
+import { DEFAULT_COLLAGE, TEXT_SIZES } from "../constants/collage";
 import { modeOf } from "../lib/collage";
 import type { Collage, Font } from "../types/collage";
 import { TextField } from "./text-field";
@@ -51,6 +53,12 @@ export function CollageText({ collage, title, font, onChange }: Props) {
         fontOf={fontFamily}
         onChange={(subtitle) => onChange({ subtitle })}
         onFont={(subtitle_font) => onChange({ subtitle_font })}
+      />
+      <SliderRow
+        name="Text size (%)"
+        value={collage.text_size}
+        {...TEXT_SIZES}
+        onChange={(size) => onChange({ text_size: size || DEFAULT_COLLAGE.text_size })}
       />
     </>
   );

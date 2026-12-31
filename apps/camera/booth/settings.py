@@ -122,6 +122,7 @@ class Collage(BaseModel):
     title_on_top: bool = False
     subtitle: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] = ""  # also a polaroid's caption
     subtitle_font: HeadingFont = "caveat"
+    text_size: Annotated[int, Field(ge=50, le=150)] = 100  # of the title and subtitle, in percent
     color: Annotated[str, StringConstraints(pattern="^#[0-9a-f]{6}$")] = "#ffffff"
     background: ImageId | None = None  # a picture in place of the color
     framed: bool = False  # the photos go into `frame`, and the collage settings above are not used

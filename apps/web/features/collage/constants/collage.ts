@@ -24,11 +24,14 @@ export const DEFAULT_COLLAGE: Collage = {
   title_on_top: false,
   subtitle: "",
   subtitle_font: "caveat",
+  text_size: 100,
   color: "#ffffff",
   background: null,
   framed: false,
   frame: null,
 };
+
+export const TEXT_SIZES = { min: 50, max: 150, step: 5, whole: true } as const;
 
 export const FRAME_COLORS = { White: "#ffffff", Black: "#000000", ...QUICK_COLORS };
 
