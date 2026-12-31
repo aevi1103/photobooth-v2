@@ -35,14 +35,17 @@ export function toLook(filter: CustomFilter): Look {
     ),
     vignette: (filter.vignette / 100) * 0.6,
     grain: (filter.grain / 100) * 0.2,
+    fineGrain: filter.grain_size === "small",
     tone: {
       highlight: filter.highlight + film.highlight,
       shadow: filter.shadow + film.shadow,
       range: { 100: 0, 200: 0.5, 400: 1 }[filter.dynamic_range],
     },
     chrome: CHROME[filter.chrome].amount,
+    chromeBlue: CHROME[filter.chrome_blue].amount,
     sharpness: filter.sharpness,
     noise: filter.noise,
+    clarity: filter.clarity,
     glare: filter.glare / 100,
   };
 }

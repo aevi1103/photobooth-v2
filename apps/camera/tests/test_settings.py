@@ -1,5 +1,6 @@
 import io
 import json
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,7 +16,7 @@ SOFT = {
     "id": "custom-0a1b2c3d", "name": "Soft", "brightness": 10, "contrast": -20, "saturation": 5,
     "warmth": 30, "red": 2, "green": 0, "blue": -4, "fade": 15, "vignette": 20, "grain": 0,
     "film": "classic-chrome", "dynamic_range": 400, "chrome": "weak", "wb": "shade", "highlight": -2, "shadow": 1,
-    "sharpness": -1, "noise": -4, "glare": 60,
+    "sharpness": -1, "noise": -4, "glare": 60, "chrome_blue": "strong", "clarity": -5, "grain_size": "small",
 }  # fmt: skip
 
 
@@ -131,6 +132,9 @@ def test_exposure_cannot_change_during_a_photo(client, booth):
         {"filters": [{**SOFT, "shadow": 5}]},
         {"filters": [{**SOFT, "sharpness": 5}]},
         {"filters": [{**SOFT, "noise": -5}]},
+        {"filters": [{**SOFT, "clarity": 6}]},
+        {"filters": [{**SOFT, "chrome_blue": "maximum"}]},
+        {"filters": [{**SOFT, "grain_size": "huge"}]},
         {"filters": [SOFT, SOFT]},
         {"hidden": ["none"]},  # the original photo is always offered
         {"hidden": ["../status"]},
@@ -191,8 +195,16 @@ def test_filters_saved_before_the_recipe_settings_still_load(store):
     [loaded] = SettingsStore(store.root, store.db).load().filters
     assert loaded.model_dump() == {
         **old, "red": 0, "green": 0, "blue": 0, "film": "as-shot", "dynamic_range": 100, "chrome": "off", "wb": "auto",
-        "highlight": 0, "shadow": 0, "sharpness": 0, "noise": 0, "glare": 0,
+        "highlight": 0, "shadow": 0, "sharpness": 0, "noise": 0, "glare": 0, "chrome_blue": "off", "clarity": 0,
+        "grain_size": "large",
     }  # fmt: skip
+
+
+def test_the_filters_to_install_have_every_setting(client):
+    """The install script checks that the booth gives back exactly what it sent."""
+    new = json.loads((Path(__file__).parents[3] / "scripts/filters.json").read_text())
+    assert client.put("/settings", json={**current(client), **new}).status_code == 200
+    assert {key: current(client)[key] for key in new} == new
 
 
 def test_settings_file_from_before_the_database_is_imported_once(store):

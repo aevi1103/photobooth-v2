@@ -34,6 +34,6 @@ settings["default_filter"] = new["default_filter"]
 
 body = json.dumps(settings).encode()
 saved = call(Request(URL, body, {"Content-Type": "application/json"}, method="PUT"))
-assert saved["filters"] == settings["filters"], "the booth did not keep the filters"
+assert saved["filters"] == settings["filters"], "the booth did not keep every filter setting: update its camera service, then run this again"
 print(f"Installed {len(ids)} filters. The booth now has {len(saved['filters'])}.")
 PYTHON

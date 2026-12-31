@@ -24,6 +24,7 @@ export const COLOR_SLIDERS: SliderSetting[] = [
 export const DETAIL_SLIDERS: SliderSetting[] = [
   { key: "sharpness", name: "Sharpness", min: -4, max: 4, step: 1, whole: true },
   { key: "noise", name: "Noise Reduction/ High ISO NR", min: -4, max: 4, step: 1, whole: true },
+  { key: "clarity", name: "Clarity", min: -5, max: 5, step: 1, whole: true },
 ];
 
 export const EFFECT_SLIDERS: SliderSetting[] = [
@@ -34,3 +35,4 @@ export const EFFECT_SLIDERS: SliderSetting[] = [
 
 export const RANGE_NAMES: Record<string, string> = { 100: "DR100", 200: "DR200", 400: "DR400" };
 export const GRAIN_NAMES: Record<string, string> = { 0: "Off", 20: "Weak", 40: "Strong" };
+export const GRAIN_SIZE_NAMES = { small: "Small", large: "Large" };

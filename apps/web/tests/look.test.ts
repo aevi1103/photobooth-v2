@@ -61,6 +61,13 @@ test("each slider does what its name says", () => {
   });
 });
 
+test("Color Chrome FX Blue, Clarity and Grain Size reach the photo, and are off in a new filter", () => {
+  expect(toLook(newFilter([]))).toMatchObject({ chromeBlue: 0, clarity: 0, fineGrain: false });
+  expect(
+    toLook({ ...newFilter([]), chrome_blue: "strong", clarity: -5, grain_size: "small" }),
+  ).toMatchObject({ chrome: 0, chromeBlue: 1, clarity: -5, fineGrain: true });
+});
+
 test("white balance shifts one color at a time, like a Fujifilm recipe", () => {
   const recipe = custom({ red: 9, blue: -9 });
   expect(recipe[0] / skin[0]).toBeCloseTo(1.18);

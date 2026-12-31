@@ -65,14 +65,17 @@ class CustomFilter(BaseModel):
     ] = "as-shot"
     dynamic_range: Literal[100, 200, 400] = 100
     chrome: Literal["off", "weak", "strong"] = "off"
+    chrome_blue: Literal["off", "weak", "strong"] = "off"
     wb: Literal["auto", "daylight", "shade", "incandescent"] = "auto"
     highlight: Tone = 0
     shadow: Tone = 0
     sharpness: Step = 0
     noise: Step = 0
+    clarity: Annotated[int, Field(ge=-5, le=5)] = 0
     fade: Amount
     vignette: Amount
     grain: Amount
+    grain_size: Literal["small", "large"] = "large"
     glare: Amount = 0
 
 

@@ -9,6 +9,7 @@ import {
   DETAIL_SLIDERS,
   EFFECT_SLIDERS,
   GRAIN_NAMES,
+  GRAIN_SIZE_NAMES,
   RANGE_NAMES,
   TONE_SLIDERS,
   WHITE_BALANCE_SLIDERS,
@@ -62,6 +63,12 @@ function FilterSections({ filter, onChange }: Props) {
           options={CHROME_NAMES}
           onChange={(chrome) => onChange({ chrome })}
         />
+        <Choice
+          name="Color Chrome FX Blue"
+          value={filter.chrome_blue}
+          options={CHROME_NAMES}
+          onChange={(chrome_blue) => onChange({ chrome_blue })}
+        />
         <FilterSliders sliders={COLOR_SLIDERS} filter={filter} onChange={onChange} />
       </FilterSection>
       <FilterSection name="Detail">
@@ -73,6 +80,12 @@ function FilterSections({ filter, onChange }: Props) {
           value={String(filter.grain)}
           options={GRAIN_NAMES}
           onChange={(grain) => onChange({ grain: Number(grain) })}
+        />
+        <Choice
+          name="Grain Size"
+          value={filter.grain_size}
+          options={GRAIN_SIZE_NAMES}
+          onChange={(grain_size) => onChange({ grain_size })}
         />
         <FilterSliders sliders={EFFECT_SLIDERS} filter={filter} onChange={onChange} />
       </FilterSection>

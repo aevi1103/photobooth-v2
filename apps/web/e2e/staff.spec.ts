@@ -355,6 +355,8 @@ test("copies a whole Fujifilm recipe", async ({ page, request }) => {
   await pick(page, "Film Simulation", "Classic Chrome");
   await pick(page, "Dynamic Range", "DR400");
   await pick(page, "Grain Effect", "Strong");
+  await pick(page, "Grain Size", "Small");
+  await pick(page, "Color Chrome FX Blue", "Weak");
   await pick(page, "WB", "Shade");
   for (const [name, value] of [
     ["WB Red", "-1"],
@@ -364,6 +366,7 @@ test("copies a whole Fujifilm recipe", async ({ page, request }) => {
     ["Color", "+4"],
     ["Sharpness", "-1"],
     ["Noise Reduction/ High ISO NR", "-4"],
+    ["Clarity", "+3"],
     ["Exposure Compensation", "0.7"],
   ]) {
     await box(page, name).fill(value);
@@ -377,7 +380,9 @@ test("copies a whole Fujifilm recipe", async ({ page, request }) => {
       film: "classic-chrome",
       dynamic_range: 400,
       grain: 40,
+      grain_size: "small",
       chrome: "off",
+      chrome_blue: "weak",
       wb: "shade",
       red: -1,
       green: 0,
@@ -387,6 +392,7 @@ test("copies a whole Fujifilm recipe", async ({ page, request }) => {
       saturation: 40,
       sharpness: -1,
       noise: -4,
+      clarity: 3,
       brightness: 35,
     },
   ]);
@@ -403,6 +409,9 @@ test("copies a whole Fujifilm recipe", async ({ page, request }) => {
       wb: "auto",
       blue: 0,
       noise: 0,
+      clarity: 0,
+      chrome_blue: "off",
+      grain_size: "large",
       brightness: 0,
     },
   ]);
