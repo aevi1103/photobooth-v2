@@ -81,6 +81,11 @@ class CustomFilter(BaseModel):
 Orientation = Literal["landscape", "portrait", "portrait-left", "portrait-right"]
 ImageId = Annotated[str, StringConstraints(pattern="^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")]
 
+HeadingFont = Literal[
+    "figtree", "inter", "montserrat", "poppins", "nunito", "oswald", "bebas-neue", "playfair-display", "lora",
+    "cormorant-garamond", "dancing-script", "great-vibes", "pacifico", "caveat",
+]  # fmt: skip
+
 
 class Frame(BaseModel):
     """A finished 4x6 inch design with transparent boxes for the photos. With fewer photos than boxes, they repeat."""
@@ -100,13 +105,29 @@ class Collage(BaseModel):
     """Several photos on one print. What each design looks like is in apps/web/features/collage/lib/collage.ts."""
 
     enabled: bool = False
-    photos: Annotated[int, Field(ge=2, le=4)] = 3
-    design: Literal["plain", "rounded", "line", "film"] = "plain"
+    polaroid: bool = False  # while not enabled: the one photo is printed as a polaroid
+    polaroid_color: Annotated[str, StringConstraints(pattern="^#[0-9a-f]{6}$")] = "#ffffff"
+    photos: Annotated[int, Field(ge=2, le=12)] = 3
+    full: bool = False  # one 4x6 inch print in place of two equal strips
+    columns: Annotated[int, Field(ge=0, le=4)] = 0  # of a full print; 0 lets the app choose
+    design: Literal["plain", "rounded", "line", "film", "polaroid"] = "plain"
     border: Annotated[int, Field(ge=0, le=8)] = 3  # millimeters
+    gap: Annotated[int, Field(ge=0, le=8)] = 2  # between the photos, in millimeters
+    title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] = ""  # empty: that of the event
+    title_font: Literal["theme", HeadingFont] = "theme"
+    title_on_top: bool = False
+    subtitle: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] = ""  # also a polaroid's caption
+    subtitle_font: HeadingFont = "caveat"
     color: Annotated[str, StringConstraints(pattern="^#[0-9a-f]{6}$")] = "#ffffff"
     background: ImageId | None = None  # a picture in place of the color
-    framed: bool = False  # the photos go into `frame`, and the strip settings above are not used
+    framed: bool = False  # the photos go into `frame`, and the collage settings above are not used
     frame: Frame | None = None
+
+    @model_validator(mode="after")
+    def photos_fit_on_a_strip(self):
+        if self.photos > 4 and not self.full:
+            raise ValueError("a strip has room for 4 photos")
+        return self
 
 
 class Event(BaseModel):
@@ -123,10 +144,7 @@ class Theme(BaseModel):
 
     color: Annotated[str, StringConstraints(pattern="^(default|#[0-9a-f]{6})$")] = "default"
     mode: Literal["dark", "light"] = "dark"
-    heading_font: Literal[
-        "figtree", "inter", "montserrat", "poppins", "nunito", "oswald", "bebas-neue", "playfair-display", "lora",
-        "cormorant-garamond", "dancing-script", "great-vibes", "pacifico",
-    ] = "figtree"
+    heading_font: HeadingFont = "figtree"
     body_font: Literal["figtree", "inter", "montserrat", "poppins", "nunito", "playfair-display", "lora"] = "inter"
     radius: Literal["none", "small", "medium", "large"] = "medium"
     text_size: Literal["small", "medium", "large", "extra-large"] = "medium"

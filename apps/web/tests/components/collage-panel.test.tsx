@@ -24,6 +24,7 @@ function Panel({ background, enabled = true }: { background: string | null; enab
       title=""
       font="inter"
       photoId={undefined}
+      orientation="landscape"
       onChange={(next) => {
         onChange(next);
         setCollage(next);
@@ -47,6 +48,45 @@ const choose = () =>
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+});
+
+async function setPhotos(count: number) {
+  const photos = screen.getByRole("textbox", { name: "Photos value" });
+  await userEvent.clear(photos);
+  await userEvent.type(photos, `${count}{Enter}`);
+}
+
+test("a full print suggests a grid for the number of photos, and staff can pick another", async () => {
+  render(<Panel background={null} />);
+  expect(screen.queryByRole("combobox", { name: "Grid columns" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Full 4x6" }));
+  await setPhotos(12);
+  expect(onChange).toHaveBeenLastCalledWith({ ...COLLAGE, full: true, photos: 12 });
+  const grid = screen.getByRole("combobox", { name: "Grid columns" });
+  expect(grid).toHaveTextContent(/^Auto \(\d\)/);
+  await userEvent.click(grid);
+  await userEvent.click(await screen.findByRole("option", { name: "4" }));
+  expect(onChange).toHaveBeenLastCalledWith({ ...COLLAGE, full: true, photos: 12, columns: 4 });
+  await setPhotos(10);
+  expect(onChange).toHaveBeenLastCalledWith({ ...COLLAGE, full: true, photos: 10 });
+  await userEvent.click(screen.getByRole("button", { name: "2 strips" }));
+  expect(onChange).toHaveBeenLastCalledWith({ ...COLLAGE, photos: 4 });
+});
+
+test("staff write a title and a subtitle, and pick their fonts and place", async () => {
+  render(<Panel background={null} />);
+  await userEvent.type(screen.getByRole("textbox", { name: "Title" }), "Blair");
+  await userEvent.type(screen.getByRole("textbox", { name: "Subtitle" }), "Bridesmaid?");
+  await userEvent.click(screen.getByRole("button", { name: "Title on top" }));
+  await userEvent.click(screen.getByRole("combobox", { name: "Title font" }));
+  await userEvent.click(await screen.findByRole("option", { name: "Great Vibes" }));
+  expect(onChange).toHaveBeenLastCalledWith({
+    ...COLLAGE,
+    title: "Blair",
+    subtitle: "Bridesmaid?",
+    title_on_top: true,
+    title_font: "great-vibes",
+  });
 });
 
 test("a background photo takes the place of the color, in the size for prints", async () => {
@@ -137,14 +177,22 @@ test("an expired sign-in while adding a frame asks for the PIN", async () => {
   expect(onChange).toHaveBeenCalledOnce();
 });
 
-test("the collage settings are disabled while guests get one photo", async () => {
+test("one photo is plain or a polaroid, without the settings of a collage", async () => {
   render(<Panel background={null} enabled={false} />);
-  const settings = () => screen.getByRole("combobox", { name: "Frame design", hidden: true });
-  expect(settings().closest("[inert]")).not.toBeNull();
-  expect(screen.getByText(/^Guests get one photo\./)).toBeVisible();
+  expect(screen.getByText(/^Guests get one photo,/)).toBeVisible();
+  expect(screen.queryByRole("combobox")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Polaroid" }));
+  expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_COLLAGE, polaroid: true });
+  expect(screen.queryByRole("combobox", { name: "Background" })).toBeNull();
+  expect(screen.getByLabelText("Color code")).toHaveValue("#ffffff");
+  expect(screen.getByRole("textbox", { name: "Caption" })).toBeVisible();
+  expect(screen.queryByRole("textbox", { name: "Border (mm) value" })).toBeNull();
+  expect(screen.queryByRole("textbox", { name: "Gap (mm) value" })).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "Frame design" })).toBeNull();
+  expect(screen.queryByRole("textbox", { name: "Photos value" })).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Collage" }));
-  expect(settings().closest("[inert]")).toBeNull();
+  expect(screen.getByRole("combobox", { name: "Frame design" })).toHaveTextContent("Plain");
   await userEvent.click(screen.getByRole("button", { name: "One photo" }));
-  expect(settings().closest("[inert]")).not.toBeNull();
-  expect(screen.getByRole("button", { name: "Frame" }).closest("[inert]")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Plain" }));
+  expect(onChange).toHaveBeenLastCalledWith(DEFAULT_COLLAGE);
 });

@@ -40,6 +40,7 @@ export function SettingsPage({ page, draft, choices, settings, photoId, onSigned
           title={event.title.trim()}
           font={theme.heading_font}
           photoId={photoId}
+          orientation={orientation}
           onChange={(next) => edit({ collage: next })}
           onSignedOut={onSignedOut}
         />

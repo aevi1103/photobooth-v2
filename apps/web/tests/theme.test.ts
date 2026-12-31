@@ -20,7 +20,10 @@ test("the app and the camera service know the same theme settings", () => {
       ...python.match(new RegExp(`${field}: Literal\\[([\\s\\S]*?)\\]`))![1].matchAll(/"(.+?)"/g),
     ].map(([, id]) => id);
   expect(choices("mode")).toEqual(Object.keys(MODES));
-  expect(choices("heading_font")).toEqual(Object.keys(FONTS));
+  const fonts = readFileSync("../camera/booth/settings.py", "utf8").match(
+    /HeadingFont = Literal\[([\s\S]*?)\]/,
+  )![1];
+  expect([...fonts.matchAll(/"(.+?)"/g)].map(([, id]) => id)).toEqual(Object.keys(FONTS));
   expect(choices("body_font")).toEqual(Object.keys(BODY_FONTS));
   expect(choices("radius")).toEqual(Object.keys(RADII));
   expect(choices("text_size")).toEqual(Object.keys(TEXT_SIZES));

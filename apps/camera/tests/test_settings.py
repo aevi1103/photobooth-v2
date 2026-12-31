@@ -46,7 +46,8 @@ def test_defaults_and_choices(client):
     assert body["settings"] == {
         "exposure": {"shutter": "1/125", "aperture": "f/5.6", "iso": "200"}, "brightness": 0, "countdown": 3,
         "orientation": "landscape",
-        "collage": {"enabled": False, "photos": 3, "design": "plain", "border": 3, "color": "#ffffff", "background": None, "framed": False,
+        "collage": {"enabled": False, "polaroid": False, "polaroid_color": "#ffffff", "photos": 3, "full": False, "columns": 0, "design": "plain", "border": 3, "gap": 2, "title": "", "title_font": "theme",
+                    "title_on_top": False, "subtitle": "", "subtitle_font": "caveat", "color": "#ffffff", "background": None, "framed": False,
                     "frame": None},
         "filters": [], "hidden": [], "default_filter": "none",
         "event": {"id": None, "title": "", "details": "", "image": None}, "theme": {
@@ -64,7 +65,8 @@ def test_settings_reach_the_camera_and_survive_a_restart(client, cam, store):
     new = {
         "exposure": {"shutter": "1/60", "aperture": "f/8", "iso": "800"}, "brightness": 25, "countdown": 10,
         "orientation": "portrait-left",
-        "collage": {"enabled": True, "photos": 4, "design": "film", "border": 8, "color": "#000000", "background": None, "framed": False,
+        "collage": {"enabled": True, "polaroid": True, "polaroid_color": "#c70036", "photos": 12, "full": True, "columns": 4, "design": "polaroid", "border": 8, "gap": 0, "title": "Karla", "title_font": "great-vibes",
+                    "title_on_top": True, "subtitle": "Will you be my bridesmaid?", "subtitle_font": "lora", "color": "#000000", "background": None, "framed": False,
                     "frame": None},
         "filters": [SOFT], "hidden": ["mono"], "default_filter": SOFT["id"],
         "theme": {
@@ -140,9 +142,17 @@ def test_exposure_cannot_change_during_a_photo(client, booth):
         {"countdown": 2},
         {"collage": {"photos": 1}},
         {"collage": {"photos": 5}},
+        {"collage": {"gap": 9}},
+        {"collage": {"title": "x" * 61}},
+        {"collage": {"subtitle": "x" * 81}},
+        {"collage": {"title_font": "comic-sans"}},
+        {"collage": {"subtitle_font": "theme"}},
+        {"collage": {"photos": 13, "full": True}},
+        {"collage": {"full": True, "columns": 5}},
         {"collage": {"design": "baroque"}},
         {"collage": {"border": 9}},
         {"collage": {"color": "white"}},
+        {"collage": {"polaroid_color": "white"}},
         {"collage": {"background": "../status"}},
         {"collage": {"frame": {"image": "../status", "boxes": 6, "photos": 6}}},
         {"collage": {"frame": {"image": ID, "boxes": 6, "photos": 7}}},

@@ -19,6 +19,7 @@ export const FONTS = {
   "dancing-script": "Dancing Script",
   "great-vibes": "Great Vibes",
   pacifico: "Pacifico",
+  caveat: "Caveat",
 };
 /** The ones that stay readable as small text. */
 export const BODY_FONTS = {

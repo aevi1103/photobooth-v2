@@ -1,36 +1,40 @@
 import { useState } from "react";
 import { Choice } from "@/components/choice";
-import { SliderRow } from "@/components/slider-row";
-import { ToggleChoice } from "@/components/toggle-choice";
+import type { Orientation } from "@/lib/orientation";
 import { DESIGNS } from "../constants/collage";
-import type { Collage } from "../types/collage";
+import { collageTexts } from "../lib/texts";
+import type { Collage, Font } from "../types/collage";
 import { CollageBackground } from "./collage-background";
+import { CollageGrid } from "./collage-grid";
+import { CollageSpacing } from "./collage-spacing";
+import { CollageText } from "./collage-text";
 
 const BACKGROUNDS = { color: "Color", photo: "Photo" };
-const PHOTO_COUNTS = { 2: "2", 3: "3", 4: "4" } as Record<string, string>;
 
 type Props = {
   collage: Collage;
+  title: string;
+  font: Font;
+  orientation: Orientation;
   onChange: (part: Partial<Collage>) => void;
   onSignedOut: () => void;
 };
 
-export function CollageStrip({ collage, onChange, onSignedOut }: Props) {
+export function CollageLook(props: Props) {
+  const { collage, title, font, orientation, onChange, onSignedOut } = props;
   const [choosingPhoto, setChoosingPhoto] = useState(false);
   const onPhoto = choosingPhoto || collage.background !== null;
   return (
     <>
-      <div className="grid grid-cols-[4fr_4fr_3fr] gap-3">
-        <div className="grid gap-0.5">
-          <span className="text-base text-muted-foreground">Photos</span>
-          <ToggleChoice
-            name="Photos"
-            value={String(collage.photos)}
-            options={PHOTO_COUNTS}
-            className="grid-cols-3"
-            onChange={(count) => onChange({ photos: Number(count) })}
+      <div className="grid auto-cols-fr grid-flow-col gap-3">
+        {collage.full && (
+          <CollageGrid
+            collage={collage}
+            texts={collageTexts(collage, title, font)}
+            orientation={orientation}
+            onChange={onChange}
           />
-        </div>
+        )}
         <Choice
           name="Frame design"
           value={collage.design}
@@ -47,15 +51,8 @@ export function CollageStrip({ collage, onChange, onSignedOut }: Props) {
           }}
         />
       </div>
-      <SliderRow
-        name="Border (mm)"
-        value={collage.border}
-        min={0}
-        max={8}
-        step={1}
-        whole
-        onChange={(border) => onChange({ border })}
-      />
+      <CollageSpacing collage={collage} onChange={onChange} />
+      <CollageText collage={collage} title={title} font={font} onChange={onChange} />
       <CollageBackground
         collage={collage}
         onPhoto={onPhoto}

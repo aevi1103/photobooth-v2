@@ -3,6 +3,7 @@ import { ast, defineRule, registerDiagnostic } from "@biomejs/runtime/plugin";
 const TOP_FOLDERS = ["app", "components", "hooks", "lib", "features", "tests", "e2e", "lint"];
 const FEATURE_FOLDERS = ["components", "services", "types", "constants", "lib", "hooks"];
 const FEATURE_IMPORTS = {
+  collage: ["theme"],
   booth: ["collage", "event", "filters", "theme"],
   gallery: ["event"],
   staff: ["booth", "collage", "event", "filters", "gallery", "theme"],

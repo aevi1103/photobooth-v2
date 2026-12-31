@@ -1,5 +1,6 @@
 import {
   Bebas_Neue,
+  Caveat,
   Cormorant_Garamond,
   Dancing_Script,
   Figtree,
@@ -66,6 +67,8 @@ const pacifico = Pacifico({
   preload: false,
 });
 
+const caveat = Caveat({ subsets: ["latin"], variable: "--font-caveat", preload: false });
+
 export const fontVariables = [
   figtree,
   inter,
@@ -80,6 +83,7 @@ export const fontVariables = [
   dancingScript,
   greatVibes,
   pacifico,
+  caveat,
 ]
   .map(({ variable }) => variable)
   .join(" ");

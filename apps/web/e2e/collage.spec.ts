@@ -9,6 +9,7 @@ import {
   openBooth,
   openPage,
   photos,
+  pick,
   pickedFilter,
   picture,
   printedPaper,
@@ -51,7 +52,7 @@ test("staff set up a collage, a guest takes it, and staff print it", async ({ pa
   await signIn(page);
   await openPage(page, "Capture mode");
   await button(page, "Collage").click();
-  await button(page, "3").click();
+  await page.getByLabel("Photos value", { exact: true }).fill("3");
   await page.getByRole("combobox", { name: "Frame design", exact: true }).click();
   await page.getByRole("option", { name: "Film strip", exact: true }).click();
   await page.getByLabel("Border (mm) value", { exact: true }).fill("5");
@@ -63,9 +64,19 @@ test("staff set up a collage, a guest takes it, and staff print it", async ({ pa
   await expect(button(page, "Undo")).toHaveCount(0);
   expect((await settings(request)).collage).toEqual({
     enabled: true,
+    polaroid: false,
+    polaroid_color: "#ffffff",
     photos: 3,
+    full: false,
+    columns: 0,
     design: "film",
     border: 5,
+    gap: 2,
+    title: "",
+    title_font: "theme",
+    title_on_top: false,
+    subtitle: "",
+    subtitle_font: "caveat",
     color: "#c70036",
     background: null,
     framed: false,
@@ -134,6 +145,172 @@ test("staff set up a collage, a guest takes it, and staff print it", async ({ pa
   await button(page, "Close").click();
   await expect(button(page, "Print")).toHaveCount(0);
 });
+
+test("a full print holds more photos in the suggested grid", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await showEvent(request, { title: "Ana & Ben" });
+  await signIn(page);
+  await openPage(page, "Capture mode");
+  await button(page, "Collage").click();
+  const count = page.getByLabel("Photos value", { exact: true });
+  await button(page, "Full 4x6").click();
+  const design = page.getByRole("combobox", { name: "Frame design", exact: true });
+  await design.click();
+  await page.getByRole("option", { name: "Polaroid", exact: true }).click();
+  for (const photos of [6, 12]) {
+    await count.fill(String(photos));
+    await count.press("Enter");
+    await page.waitForTimeout(500);
+    await expectFits(page);
+    await page.screenshot({ path: `test-results/screens/collage-polaroid-${photos}.png` });
+  }
+  await design.click();
+  await page.getByRole("option", { name: "Plain", exact: true }).click();
+  for (const photos of [2, 12, 5]) {
+    await count.fill(String(photos));
+    await count.press("Enter");
+    await page.waitForTimeout(500);
+    await expectFits(page);
+    await page.screenshot({ path: `test-results/screens/collage-full-setting-${photos}.png` });
+  }
+  await expect(page.getByRole("combobox", { name: "Grid columns" })).toContainText("Auto (2)");
+  await button(page, "Save").click();
+  await expect(button(page, "Undo")).toHaveCount(0);
+  expect((await settings(request)).collage).toMatchObject({ photos: 5, full: true, columns: 0 });
+
+  await openBooth(page);
+  await button(page, "Touch to start").click();
+  await expect(page.getByText("Photo 5 of 5")).toBeVisible({ timeout: 60_000 });
+  await reviewing(page);
+  await expect(guestPicture(page)).toBeVisible();
+  await page.waitForTimeout(1_000);
+  await page.screenshot({ path: "test-results/screens/collage-full-review.png" });
+  await button(page, "Done").click();
+  await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({ timeout: 15_000 });
+  const [collage] = await photos(request);
+  expect(collage).toMatchObject({ kind: "collage", width: 2400, height: 3600 });
+  const [left, middleOfLast, right] = await pixels(page, collage.id, [
+    [0.1, 0.72],
+    [0.5, 0.72],
+    [0.9, 0.72],
+  ]);
+  for (const color of [left, right]) expect(near(color, [255, 255, 255]), `${color}`).toBe(true);
+  expect(near(middleOfLast, [255, 255, 255]), `${middleOfLast}`).toBe(false);
+});
+
+test("guests get polaroids on a full print", async ({ page, request }) => {
+  test.setTimeout(90_000);
+  await showEvent(request, { title: "Ana & Ben" });
+  const collage = { enabled: true, photos: 4, full: true, design: "polaroid", color: "#c70036" };
+  const data = { ...(await settings(request)), collage };
+  expect((await request.put(`${mine().camera}/settings`, { data })).status()).toBe(200);
+  await openBooth(page);
+  await button(page, "Touch to start").click();
+  await reviewing(page);
+  await expect(guestPicture(page)).toBeVisible();
+  await page.waitForTimeout(1_000);
+  await page.screenshot({ path: "test-results/screens/collage-polaroid-review.png" });
+  await button(page, "Done").click();
+  await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({ timeout: 15_000 });
+  const [saved] = await photos(request);
+  expect(saved).toMatchObject({ kind: "collage", width: 2400, height: 3600 });
+  const [corner, photo] = await pixels(page, saved.id, [
+    [0.002, 0.002],
+    [0.25, 0.15],
+  ]);
+  expect(near(corner, [199, 0, 54]), `${corner}`).toBe(true);
+  expect(near(photo, [255, 255, 255]), `${photo}`).toBe(false);
+});
+
+test("one photo is printed as a polaroid", async ({ page, request }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await showEvent(request, { title: "Ana & Ben" });
+  await signIn(page);
+  await openPage(page, "Capture mode");
+  await button(page, "Polaroid").click();
+  await page.getByLabel("Caption", { exact: true }).fill("Best day ever...");
+  await expect(page.getByLabel("Color code", { exact: true })).toHaveValue("#ffffff");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "test-results/screens/polaroid-single-white.png" });
+  await page.getByLabel("Color code", { exact: true }).fill("#c70036");
+  await page.waitForTimeout(500);
+  await expectFits(page);
+  await page.screenshot({ path: "test-results/screens/polaroid-single-setting.png" });
+  await button(page, "Save").click();
+  await expect(button(page, "Undo")).toHaveCount(0);
+  expect((await settings(request)).collage).toMatchObject({
+    enabled: false,
+    polaroid: true,
+    polaroid_color: "#c70036",
+    color: "#ffffff",
+    subtitle: "Best day ever...",
+  });
+
+  const before = (await status(request)).photo_count;
+  await openBooth(page);
+  await button(page, "Touch to start").click();
+  await reviewing(page);
+  await expect(guestPicture(page)).toBeVisible();
+  expect((await status(request)).photo_count).toBe(before + 1);
+  await page.waitForTimeout(1_000);
+  await page.screenshot({ path: "test-results/screens/polaroid-single-review.png" });
+  await button(page, "Done").click();
+  await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({ timeout: 15_000 });
+  const [saved] = await photos(request);
+  expect(saved).toMatchObject({ kind: "collage", width: 2400, height: 3600 });
+  const [corner, footer, photo] = await pixels(page, saved.id, [
+    [0.002, 0.002],
+    [0.05, 0.95],
+    [0.5, 0.3],
+  ]);
+  for (const color of [corner, footer]) expect(near(color, [199, 0, 54]), `${color}`).toBe(true);
+  expect(near(photo, [199, 0, 54]), `${photo}`).toBe(false);
+});
+
+for (const onTop of [false, true]) {
+  test(`a strip has its title ${onTop ? "above" : "below"} the photos and a subtitle`, async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await signIn(page);
+    await openPage(page, "Capture mode");
+    await button(page, "Collage").click();
+    const count = page.getByLabel("Photos value", { exact: true });
+    await count.fill(onTop ? "3" : "4");
+    await count.press("Enter");
+    if (onTop) await button(page, "Title on top").click();
+    await page.getByLabel("Title", { exact: true }).fill(onTop ? "Blair" : "KARLA");
+    await pick(page, "Title font", onTop ? "Great Vibes" : "Playfair Display");
+    await page.getByLabel("Subtitle", { exact: true }).fill("Will you be my bridesmaid?");
+    await pick(page, "Subtitle font", onTop ? "Great Vibes" : "Caveat");
+    await page.waitForTimeout(1_000);
+    await expectFits(page);
+    await page.screenshot({ path: `test-results/screens/strip-text-setting-${onTop}.png` });
+    await button(page, "Save").click();
+    await expect(button(page, "Undo")).toHaveCount(0);
+
+    await openBooth(page);
+    await button(page, "Touch to start").click();
+    await expect(page.getByText(onTop ? "Photo 3 of 3" : "Photo 4 of 4")).toBeVisible({
+      timeout: 45_000,
+    });
+    await reviewing(page);
+    await expect(guestPicture(page)).toBeVisible();
+    await page.waitForTimeout(1_000);
+    await page.screenshot({ path: `test-results/screens/strip-text-review-${onTop}.png` });
+    await button(page, "Done").click();
+    await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible({
+      timeout: 15_000,
+    });
+    const [saved] = await photos(request);
+    const [top] = await pixels(page, saved.id, [[0.05, 0.04]]);
+    expect(near(top, [255, 255, 255]), `${top}`).toBe(onTop);
+  });
+}
 
 test("a photo that fails in the middle is taken again, the others stay", async ({
   page,

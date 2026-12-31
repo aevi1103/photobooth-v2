@@ -1,18 +1,21 @@
 import { loadPhoto } from "@/lib/load-photo";
-import type { Collage } from "../types/collage";
+import type { Orientation } from "@/lib/orientation";
+import type { Collage, Font, Texts } from "../types/collage";
 import {
   activeFrame,
   drawCollage,
+  type Fonts,
   loadBackground,
-  loadTitleFont,
+  loadFonts,
   type Picture,
-  type TitleFont,
+  printOf,
 } from "./collage";
 import { drawFramed, type LoadedFrame, loadFrame } from "./frame";
+import { collageFonts } from "./texts";
 
 export type SampleParts = {
   photo: Picture;
-  font: TitleFont;
+  fonts: Fonts;
   background: ImageBitmap | null;
   frame: LoadedFrame | null;
 };
@@ -35,18 +38,17 @@ async function loadThumbnail(photoId: string | undefined): Promise<Picture> {
 
 export async function loadSampleParts(
   photoId: string | undefined,
-  title: string,
-  font: string,
+  font: Font,
   collage: Collage,
 ): Promise<SampleParts> {
   const chosen = activeFrame(collage);
-  const [photo, titleFont, background, frame] = await Promise.all([
+  const [photo, fonts, background, frame] = await Promise.all([
     loadThumbnail(photoId),
-    loadTitleFont(title, font),
-    loadBackground(collage.background),
+    loadFonts("Aő", collageFonts(collage, font)),
+    loadBackground(printOf(collage).background),
     chosen && loadFrame(chosen.image),
   ]);
-  return { photo, font: titleFont, background, frame };
+  return { photo, fonts, background, frame };
 }
 
 export function closeSampleParts({ background, frame }: SampleParts) {
@@ -57,11 +59,12 @@ export function closeSampleParts({ background, frame }: SampleParts) {
 /** The whole print, with the same photo in every place. */
 export function drawSample(
   canvas: HTMLCanvasElement,
-  { photo, font, background, frame }: SampleParts,
+  { photo, fonts, background, frame }: SampleParts,
   collage: Collage,
-  title: string,
+  texts: Texts,
+  orientation: Orientation,
 ) {
   const context = canvas.getContext("2d")!;
   if (frame) drawFramed(context, () => photo, frame, 1);
-  else drawCollage(context, () => photo, collage, title, font, background);
+  else drawCollage(context, () => photo, printOf(collage), texts, fonts, background, orientation);
 }

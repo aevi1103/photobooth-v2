@@ -1,9 +1,7 @@
 import { ColorField } from "@/components/color-field";
 import { ImagePicker } from "@/components/image-picker";
-import { QUICK_COLORS } from "@/lib/color";
+import { FRAME_COLORS } from "../constants/collage";
 import type { Collage } from "../types/collage";
-
-const FRAME_COLORS = { White: "#ffffff", Black: "#000000", ...QUICK_COLORS };
 
 type Props = {
   collage: Collage;
@@ -31,8 +29,10 @@ export function CollageBackground({ collage, onPhoto, onChange, onSignedOut }: P
         onSignedOut={onSignedOut}
       />
       <p className="text-base text-muted-foreground">
-        The photo fills each strip, behind the guests' photos. A tall photo fits best: the sides of
-        a wide one are cut off.
+        {collage.full
+          ? "The photo fills the whole print, behind the guests' photos."
+          : "The photo fills each strip, behind the guests' photos."}{" "}
+        A tall photo fits best: the sides of a wide one are cut off.
       </p>
     </div>
   );

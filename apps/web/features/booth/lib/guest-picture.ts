@@ -4,9 +4,12 @@ import {
   drawCollage,
   isCollage,
   loadBackground,
-  loadTitleFont,
+  loadFonts,
+  printOf,
 } from "@/features/collage/lib/collage";
 import { drawFramed, loadFrame, photoWidth } from "@/features/collage/lib/frame";
+import { collageLayout } from "@/features/collage/lib/layout";
+import { collageFonts, collageTexts } from "@/features/collage/lib/texts";
 import {
   type LookPicture,
   loadPhotoPicture,
@@ -21,28 +24,32 @@ export type GuestPicture = LookPicture & { id: string; path: string };
 /** `preview` is quick to filter again and again. */
 type ReviewPicture = GuestPicture & { preview: LookPicture };
 
-const STRIP_PHOTO_WIDTH = 1800; // enough for the largest place on a strip, and quick to filter again
 const PREVIEW_WIDTH = 1600;
 const originalPath = (id: string) => `/api/photos/${id}/original`;
 
 async function loadCollage(
   ids: string[],
-  { collage, event, theme, orientation }: GuestSettings,
+  { collage: saved, event, theme, orientation }: GuestSettings,
 ): Promise<LookPicture> {
+  const collage = printOf(saved);
   const chosen = activeFrame(collage);
   const frame = chosen && (await loadFrame(chosen.image));
+  const texts = collageTexts(collage, event.title, theme.heading_font);
+  const layout = collageLayout(collage, texts, orientation);
+  const resizeWidth = photoWidth(frame ?? { boxes: layout.photos }, orientation);
   const images: ImageBitmap[] = [];
   // One at a time: a full-size photo takes 100 MB while it is opened.
   for (const id of ids) {
     images.push(
       await loadPhoto(originalPath(id), {
-        resizeWidth: frame ? photoWidth(frame, orientation) : STRIP_PHOTO_WIDTH,
+        resizeWidth,
         resizeQuality: "high",
       }),
     );
   }
-  const [font, background] = await Promise.all([
-    loadTitleFont(event.title, theme.heading_font),
+  const written = [...texts.above, ...texts.below].map(({ text }) => text).join("");
+  const [fonts, background] = await Promise.all([
+    loadFonts(written, collageFonts(collage, theme.heading_font)),
     loadBackground(collage.background),
   ]);
   const filtered = document.createElement("canvas");
@@ -58,7 +65,7 @@ async function loadCollage(
         return filtered;
       };
       if (frame) drawFramed(context, photo, frame, ids.length);
-      else drawCollage(context, photo, collage, event.title, font, background);
+      else drawCollage(context, photo, collage, texts, fonts, background, orientation);
     }),
     toJpeg: () => toJpeg(canvas),
     destroy() {

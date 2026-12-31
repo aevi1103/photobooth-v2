@@ -14,6 +14,7 @@ import {
   openBooth,
   openPage,
   photos,
+  pick,
   pickedFilter,
   pickFilter,
   picture,
@@ -279,9 +280,19 @@ test("changes the camera settings, and Undo drops unsaved ones", async ({ page, 
     orientation: "landscape",
     collage: {
       enabled: false,
+      polaroid: false,
+      polaroid_color: "#ffffff",
       photos: 3,
+      full: false,
+      columns: 0,
       design: "plain",
       border: 3,
+      gap: 2,
+      title: "",
+      title_font: "theme",
+      title_on_top: false,
+      subtitle: "",
+      subtitle_font: "caveat",
       color: "#ffffff",
       background: null,
       framed: false,
@@ -335,12 +346,6 @@ const saveFilter = async (page: Page) => {
 };
 const row = (page: Page, name: string) => page.getByRole("row").filter({ has: button(page, name) });
 const shown = (page: Page, name: string) => row(page, name).getByRole("checkbox");
-
-async function pick(page: Page, name: string, option: string) {
-  await page.getByRole("combobox", { name, exact: true }).click();
-  await page.getByRole("option", { name: option, exact: true }).click();
-  await expect(page.getByRole("option")).toHaveCount(0); // closed, so the next list is not mixed up with this one
-}
 
 test("copies a whole Fujifilm recipe", async ({ page, request }) => {
   await signIn(page);

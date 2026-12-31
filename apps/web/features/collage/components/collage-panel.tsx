@@ -1,31 +1,43 @@
 import { ToggleChoice } from "@/components/toggle-choice";
+import type { Orientation } from "@/lib/orientation";
 import { makesPrint, modeOf } from "../lib/collage";
-import type { Collage, Mode } from "../types/collage";
+import type { Collage, Font, Mode } from "../types/collage";
 import { CollageFrame } from "./collage-frame";
 import { CollageSample } from "./collage-sample";
-import { CollageStrip } from "./collage-strip";
+import { CollageSettings } from "./collage-settings";
 
 const GUESTS_GET: Record<Mode, string> = { photo: "One photo", collage: "Collage", frame: "Frame" };
+const STRIPS_NOTE = "One 4x6 inch print, cut into two strips.";
+const POLAROID_NOTE =
+  "The whole 4x6 inch print is the polaroid, with the square middle of the photo.";
+const FULL_NOTE = "One full 4x6 inch print.";
+const FRAME_NOTE = "One 4x6 inch print, with the newest photo in every box.";
 const NO_PRINT = {
-  photo: "Guests get one photo. The other settings are only for a collage.",
+  photo: "Guests get one photo, without a border or title.",
   frame: "Choose a frame image. Until then, guests get one photo.",
 };
 
 type Props = {
   collage: Collage;
   title: string;
-  font: string;
+  font: Font;
   photoId: string | undefined;
+  orientation: Orientation;
   onChange: (collage: Collage) => void;
   onSignedOut: () => void;
 };
 
-export function CollagePanel({ collage, title, font, photoId, onChange, onSignedOut }: Props) {
+export function CollagePanel({ collage, onChange, onSignedOut, ...sample }: Props) {
   const mode = modeOf(collage);
+  const notes = {
+    photo: POLAROID_NOTE,
+    collage: collage.full ? FULL_NOTE : STRIPS_NOTE,
+    frame: FRAME_NOTE,
+  };
   const change = (part: Partial<Collage>) => onChange({ ...collage, ...part });
   return (
-    <div className="grid grid-cols-[3fr_2fr] items-start gap-6 p-1">
-      <div className="grid gap-4">
+    <div className="grid h-full grid-cols-[3fr_2fr] grid-rows-[minmax(0,1fr)] gap-6">
+      <div data-scrolls className="grid content-start gap-4 overflow-y-auto p-1 pr-4">
         <ToggleChoice
           name="Guests get"
           value={mode}
@@ -40,21 +52,22 @@ export function CollagePanel({ collage, title, font, photoId, onChange, onSigned
             onSignedOut={onSignedOut}
           />
         ) : (
-          <div inert={mode === "photo"} className="grid gap-4 inert:opacity-50">
-            <CollageStrip collage={collage} onChange={change} onSignedOut={onSignedOut} />
-          </div>
+          <CollageSettings
+            collage={collage}
+            title={sample.title}
+            font={sample.font}
+            orientation={sample.orientation}
+            onChange={change}
+            onSignedOut={onSignedOut}
+          />
         )}
       </div>
       {mode !== "collage" && !makesPrint(collage) ? (
         <p className="self-center text-center text-lg text-muted-foreground">{NO_PRINT[mode]}</p>
       ) : (
-        <div className="grid justify-items-center gap-3">
-          <CollageSample collage={collage} title={title} font={font} photoId={photoId} />
-          <p className="text-center text-base text-muted-foreground">
-            {mode === "frame"
-              ? "One 4x6 inch print, with the newest photo in every box."
-              : "One 4x6 inch print, cut into two strips. The title is that of the event."}
-          </p>
+        <div className="grid content-start justify-items-center gap-3 py-1">
+          <CollageSample collage={collage} {...sample} />
+          <p className="text-center text-base text-muted-foreground">{notes[mode]}</p>
         </div>
       )}
     </div>

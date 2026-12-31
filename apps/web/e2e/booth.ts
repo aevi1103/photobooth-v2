@@ -199,3 +199,9 @@ export const expectLivePicture = (page: Page) =>
   expect
     .poll(() => livePicture(page).evaluate((canvas: HTMLCanvasElement) => canvas.width))
     .toBe(1024);
+
+export async function pick(page: Page, name: string, option: string) {
+  await page.getByRole("combobox", { name, exact: true }).click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+  await expect(page.getByRole("option")).toHaveCount(0); // closed, so the next list is not mixed up with this one
+}
