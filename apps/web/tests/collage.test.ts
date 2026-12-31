@@ -167,7 +167,7 @@ test("one photo can be printed as a polaroid", () => {
 });
 
 test.each(["landscape", "portrait", "portrait-left"] as const)(
-  "a polaroid is the whole print, with a square photo from a %s camera",
+  "a polaroid is the whole print, with an upright photo from a %s camera",
   (orientation) => {
     const collage = printOf({
       ...DEFAULT_COLLAGE,
@@ -180,10 +180,11 @@ test.each(["landscape", "portrait", "portrait-left"] as const)(
     expect(width).toBe(PAPER.width);
     expect(photos).toHaveLength(1);
     const [{ x, y, ...photo }] = photos;
-    expect(photo.width).toBe(photo.height);
+    expect(photo.width / photo.height).toBeCloseTo(3 / 4);
     expect(x * 2 + photo.width).toBeCloseTo(PAPER.width);
     expect(y).toBeGreaterThan(x);
-    expect(below!.height).toBeGreaterThan(y);
+    expect(below!.height).toBeGreaterThan(2 * y);
+    expect(below!.y).toBeCloseTo(y + photo.height);
     expect(below!.y + below!.height).toBeCloseTo(PAPER.height);
   },
 );

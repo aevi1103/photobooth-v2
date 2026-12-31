@@ -22,7 +22,7 @@ const STRIP_SHAPES: Record<number, number> = { 2: 1, 3: 5 / 4 };
 const CARD_EDGE = 0.05;
 const CARD_BOTTOM = 0.15;
 
-const ONE_CARD = { top: 0.13, edge: 0.058 };
+const ONE_CARD = { top: 0.12, edge: 0.09, photoShape: 3 / 4 };
 
 const cardShape = (photoShape: number) =>
   1 / ((1 - 2 * CARD_EDGE) / photoShape + CARD_EDGE + CARD_BOTTOM);
@@ -91,13 +91,15 @@ function onePolaroid(texts: Texts): Layout {
   const { width, height } = PAPER;
   const x = width * ONE_CARD.edge;
   const y = width * ONE_CARD.top;
-  const side = width - 2 * x;
-  const footer = y + side;
+  const photo = { width: width - 2 * x, height: (width - 2 * x) / ONE_CARD.photoShape };
+  const footer = y + photo.height;
   return {
     width,
-    photos: [{ x, y, width: side, height: side }],
+    photos: [{ x, y, ...photo }],
     above: null,
-    below: texts.below.length ? { x, y: footer, width: side, height: height - footer } : null,
+    below: texts.below.length
+      ? { x, y: footer, width: photo.width, height: height - footer }
+      : null,
   };
 }
 

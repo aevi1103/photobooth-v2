@@ -9,7 +9,7 @@ import { CollageSettings } from "./collage-settings";
 const GUESTS_GET: Record<Mode, string> = { photo: "One photo", collage: "Collage", frame: "Frame" };
 const STRIPS_NOTE = "One 4x6 inch print, cut into two strips.";
 const POLAROID_NOTE =
-  "The whole 4x6 inch print is the polaroid, with the square middle of the photo.";
+  "The whole 4x6 inch print is the polaroid, with the upright middle of the photo.";
 const FULL_NOTE = "One full 4x6 inch print.";
 const FRAME_NOTE = "One 4x6 inch print, with the newest photo in every box.";
 const NO_PRINT = {
