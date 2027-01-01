@@ -1,4 +1,4 @@
-# Photo booth v2
+# MogShot
 
 Guests take a real flash photo with a Fujifilm X-T3, pick a filter and finish by themselves.
 

@@ -5,7 +5,7 @@ import { themeClasses, themeStyle } from "@/features/theme/lib/theme";
 import { fontVariables } from "./fonts";
 import "./globals.css";
 
-export const metadata: Metadata = { title: "Photo Booth" };
+export const metadata: Metadata = { title: "MogShot" };
 export const viewport: Viewport = { userScalable: false };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
